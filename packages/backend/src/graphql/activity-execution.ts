@@ -37,6 +37,7 @@ const discovery = new Set([
   'userBetaLinks',
   'globalCommentFeed',
 ]);
+const player = new Set(['climbLogs', 'followingClimbAscents', 'climbVideos', 'betaLinks']);
 const detail = new Set([
   'climbLogs',
   'followingClimbAscents',
@@ -91,8 +92,7 @@ export function activityFields(args: ExecutionArgs) {
     if (!history.has(name) && !discovery.has(name) && !detail.has(name)) {
       continue;
     }
-    // Chart bars and calendar cells are aggregates. Keep the summary resolver's
-    // own request cap, even if the distributed detail quota is unavailable.
+    let guestSummary = false;
     if (name === 'profileSummary') {
       const type = args.schema.getType('ProfileSummary') as GraphQLObjectType;
       const selected = collectSubfields(args.schema, fragments, variables, type, nodes);
@@ -100,7 +100,11 @@ export function activityFields(args: ExecutionArgs) {
         .filter(([, fields]) => ['topSends', 'recap', 'yearRecap'].includes(fields[0].name.value))
         .map(([key]) => key);
       if (!keys.length) {
-        continue;
+        if (ctx?.isAuthenticated && ctx.userId) {
+          continue;
+        }
+        // Meter the target even for a charts-only request from a guest.
+        guestSummary = true;
       }
       individualKeys.set(alias, keys);
     }
@@ -180,6 +184,8 @@ export function activityFields(args: ExecutionArgs) {
     }
     read.fields++;
     read.legacy = (read.fields === 1 || read.legacy) && name === 'userTicks';
+    read.player = (read.fields === 1 || !!read.player) && player.has(name);
+    read.aggregatesOnly = (read.fields === 1 || !!read.aggregatesOnly) && guestSummary;
     names.push(alias);
   }
   return read.fields ? { read, names, individualKeys } : null;

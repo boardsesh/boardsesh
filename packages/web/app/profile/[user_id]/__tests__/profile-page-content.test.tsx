@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
 import { render, screen } from '@testing-library/react';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import ProfilePageContent from '../profile-page-content';
 import { useProfileData } from '../hooks/use-profile-data';
@@ -106,6 +107,9 @@ function mockProfileDataReturn(overrides?: Partial<ReturnType<typeof useProfileD
     setSelectedBoard: vi.fn(),
     overviewBars: null,
     activityCount: 0,
+    allowCustomDates: true,
+    refreshingCharts: false,
+    chartFailure: null,
     unifiedTimeframe: 'all' as const,
     setUnifiedTimeframe: vi.fn(),
     fromDate: '',
@@ -200,6 +204,30 @@ describe('ProfilePageContent', () => {
     expect(screen.queryByTestId('profile-logbook')).toBeNull();
     expect(screen.queryByTestId('nav-card-statistics')).toBeNull();
     expect(screen.queryByTestId('nav-card-sessions')).toBeNull();
+  });
+
+  it('renders public send totals and board names before the charts arrive', () => {
+    const layout = {
+      layoutKey: 'kilter-1',
+      layoutId: 1,
+      boardType: 'kilter',
+      displayName: 'Kilter',
+      color: 'red',
+      count: 6,
+      grades: {},
+      percentage: 50,
+    };
+    mockUseProfileData.mockReturnValue(
+      mockProfileDataReturn({
+        profile: makeProfile(),
+        statisticsSummary: {
+          totalAscents: 12,
+          layoutPercentages: [layout, { ...layout, layoutKey: 'kilter-2', layoutId: 2 }],
+        },
+      }),
+    );
+    const html = renderToStaticMarkup(<ProfilePageContent userId="user-2" />);
+    expect(html).toContain('12 climbs sent on Kilter. See the logbook.');
   });
 
   it('renders Statistics and Sessions navigation cards', () => {

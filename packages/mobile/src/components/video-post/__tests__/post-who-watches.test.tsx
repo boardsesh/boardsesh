@@ -12,7 +12,9 @@ describe('public beta with a separate log audience', () => {
     phone.logbook = [log('today', 2)];
     phone.audiences = { today: audience };
     await open(2);
-    expect(document.body.textContent).toContain('Beta videos on public climbs are public, even on a private account.');
+    expect(document.body.textContent).toContain(
+      'On a public climb, anyone can watch your beta video and see your name, even if your account is private.',
+    );
     expect(row()).toMatch(new RegExp(`^Sent in 4 · Today · ${words}$`));
     await tapPost();
     expect([isSent(), phone.posts[0].isBoundToLog]).toEqual([true, audience !== 'public']);

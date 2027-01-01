@@ -1,4 +1,4 @@
-import { requirePublicBetaNotice } from '../shared/beta-publication';
+import { requirePublicBetaNotice, tickWithApprovedBeta } from '../shared/beta-publication';
 import { setContentPrivacy, betaPrivacyEntityId, resourceAccessCondition } from '../../../services/privacy';
 import { v4 as uuidv4 } from 'uuid';
 import { eq, and, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -630,7 +630,7 @@ export const tickMutations = {
     requireAuthenticated(ctx);
 
     // Validate input with business rules
-    const validatedInput = validateInput(SaveTickInputSchema, input, 'input');
+    const validatedInput = validateInput(SaveTickInputSchema, tickWithApprovedBeta(input), 'input');
 
     const userId = ctx.userId!;
     logger.info(
@@ -945,9 +945,6 @@ export const tickMutations = {
     // fatal: the user explicitly chose this URL for this climb and should see
     // the "post a separate reel" message.
     const tickVideoUrl = videoUrlForTickStatus(validatedInput.status, validatedInput.videoUrl);
-    if (tickVideoUrl) {
-      requirePublicBetaNotice(validatedInput.confirmPublicBeta);
-    }
     const attachedVideoUrl = tickVideoUrl ? await canonicalizeBetaVideoUrl(ctx, tickVideoUrl) : tickVideoUrl;
     const betaPlan: BetaLinkInsertPlan = attachedVideoUrl
       ? await validateAndEnrichBetaLinkInsert(ctx, validatedInput.boardType, climbUuid, attachedVideoUrl, {

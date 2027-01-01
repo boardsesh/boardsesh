@@ -31,8 +31,8 @@ export type ProfileOgSummary = {
    * have none. Drives the search-first page title ("Marco's Kilter Sessions").
    */
   topBoardType: string | null;
-  /** The hardest send a stranger may see, or null when there is none to name. */
-  hardestSend: { climbName: string; grade: string | null } | null;
+  /** Highest grade in the anonymous profile histogram, with no individual climb or tick data. */
+  highestGrade: string | null;
   /** Distinct climbs sent, hidden climbs included, as the public profile counts them. */
   sentClimbCount: number;
   /** Boards with at least one send, most sends first. */
@@ -52,9 +52,21 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
   const userProfileStats = await getAnonymousProfileStats(userId);
 
   const sendsByBoard = new Map<string, number>();
+  let highestDifficulty = -1;
+  let highestGrade: string | null = null;
   for (const layout of userProfileStats.layoutStats) {
     if (layout.distinctClimbCount <= 0) {
       continue;
+    }
+    for (const { grade, count } of layout.gradeCounts) {
+      const difficulty = Number(grade);
+      if (count > 0 && difficulty > highestDifficulty) {
+        const label = formatCardGrade(layout.boardType, difficulty);
+        if (label) {
+          highestDifficulty = difficulty;
+          highestGrade = label;
+        }
+      }
     }
     sendsByBoard.set(layout.boardType, (sendsByBoard.get(layout.boardType) ?? 0) + layout.distinctClimbCount);
   }
@@ -63,7 +75,7 @@ export const getProfileOgSummary = cache(async (userId: string): Promise<Profile
   return {
     displayName: publicProfile.displayName?.trim() || null,
     topBoardType: sentBoardTypes[0] ?? null,
-    hardestSend: null,
+    highestGrade,
     sentClimbCount: userProfileStats.totalDistinctClimbs,
     sentBoardTypes,
     version: buildOgContentVersion(

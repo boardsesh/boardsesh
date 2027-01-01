@@ -63,7 +63,9 @@ export function useYouProfileData(userId: string | undefined) {
   );
   const profileStatsQuery = useUserProfileStats(userId, { onScreen });
   const percentileQuery = useUserClimbPercentile(userId, { onScreen });
-  const charts = chartsQuery.data;
+  // A placeholder belongs to the previous filter. Only show it while
+  // the replacement is actively loading and the refresh indicator is on.
+  const charts = chartsQuery.isPlaceholderData && !chartsQuery.isFetching ? undefined : chartsQuery.data;
   const statisticsSummary = useMemo(
     () =>
       buildStatisticsSummary(
@@ -85,19 +87,22 @@ export function useYouProfileData(userId: string | undefined) {
     void percentileQuery.refetch();
   }, [chartsQuery, profileStatsQuery, percentileQuery]);
 
-  // With `networkMode: 'offlineFirst'`, an offline fetch pauses instead of
-  // failing, so `isPending` stays true forever and `loading` below would spin
-  // for good. This is what the Progress tab renders instead.
-  const offline = useOfflineQueryState([chartsQuery, profileStatsQuery]);
+  // The totals can succeed even if the server lacks chart support. They
+  // should never hide the chart request's pause, failure or retry action.
+  const offline = useOfflineQueryState({
+    data: charts,
+    status: chartsQuery.status,
+    fetchStatus: chartsQuery.fetchStatus,
+    error: chartsQuery.error,
+  });
 
-  // `!userId` (the brief post-login window before useProfile resolves) counts
-  // as loading so the Progress tab shows a spinner instead of flashing the
-  // empty state, then the charts. Only the chart request gates the spinner: the
-  // all-board totals have their own loading and error states in the header, so
-  // a slow or paused totals request can't hold the whole tab on a spinner.
-  const loading = !offline.isBlocked && (!userId || chartsQuery.isPending);
+  const loading = !offline.isBlocked && (!userId || !charts);
 
-  const refreshing = chartsQuery.isRefetching || profileStatsQuery.isRefetching || percentileQuery.isRefetching;
+  const refreshing =
+    (chartsQuery.isPlaceholderData && chartsQuery.isFetching) ||
+    chartsQuery.isRefetching ||
+    profileStatsQuery.isRefetching ||
+    percentileQuery.isRefetching;
 
   const hasActiveFilters = timeframe !== 'all' || selectedBoard !== 'all';
 

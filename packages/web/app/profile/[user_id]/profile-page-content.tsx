@@ -10,6 +10,7 @@ import TimelineOutlined from '@mui/icons-material/TimelineOutlined';
 import FitnessCenterOutlined from '@mui/icons-material/FitnessCenterOutlined';
 import ShowChartOutlined from '@mui/icons-material/ShowChartOutlined';
 import { useTranslation } from 'react-i18next';
+import { boardTypeLabel } from '@boardsesh/board-constants';
 import { EmptyState } from '@/app/components/ui/empty-state';
 import { ProfileHeaderShareInjector } from '@/app/components/profile-header-bridge/profile-header-bridge-context';
 import { CssBarChart } from '@/app/components/charts/css-bar-chart';
@@ -42,7 +43,7 @@ export default function ProfilePageContent({
   initialIsOwnProfile,
   initialNotFound,
 }: ProfilePageContentProps) {
-  const { t } = useTranslation('profile');
+  const { t, i18n } = useTranslation('profile');
   const { t: tSettings } = useTranslation('settings');
 
   const { loading, notFound, profile, setProfile, isOwnProfile, statisticsSummary, overviewBars } = useProfileData(
@@ -93,12 +94,24 @@ export default function ProfilePageContent({
     );
   }
 
+  // This summary is already available in the initial HTML. Detailed charts
+  // and the logbook still use the visitor's credentials in the browser.
+  const boards = [...new Set(statisticsSummary.layoutPercentages.map((layout) => layout.boardType))];
   return (
     <Box className={styles.layout}>
       <ProfileHeaderShareInjector displayName={sharedDisplayName} isActive={Boolean(profile)} />
       <Box component="main" className={styles.content}>
         {profile && (
           <UserCard userId={userId} profile={profile} isOwnProfile={isOwnProfile} onProfileUpdate={setProfile} />
+        )}
+
+        {statisticsSummary.totalAscents > 0 && boards.length > 0 && (
+          <Typography component="p" variant="body2">
+            {t('metadata.profile.ogDescriptionCount', {
+              count: statisticsSummary.totalAscents,
+              boards: new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(boards.map(boardTypeLabel)),
+            })}
+          </Typography>
         )}
 
         {/* Overview: last 3 months activity */}

@@ -202,6 +202,18 @@ describe('an app from before likes and replies', () => {
       });
       // The legacy anonymous document must not reach the database.
       expect(transaction).not.toHaveBeenCalled();
+      const legacy = await execute({
+        schema,
+        document: parse('query ($input: ClimbLogsInput!) { climbLogs(input: $input) { items { uuid } hasMore } }'),
+        variableValues: { input: { boardType: BOARD, climbUuid: CLIMB } },
+        contextValue: { connectionId: 'conn-old', isAuthenticated: true, userId: VIEWER },
+      });
+      expect(legacy.errors).toBeUndefined();
+      expect(legacy.data?.climbLogs).toMatchObject({ items: [{ uuid: log }] });
+      // One live overlap read, one page. No social counts or distinct-person count.
+      expect(transaction).toHaveBeenCalledTimes(2);
+      const { checkRateLimit } = await import('../utils/rate-limiter');
+      expect(checkRateLimit).toHaveBeenCalledWith(`${VIEWER}:climbLogs`, 180);
     } finally {
       select.mockRestore();
       transaction.mockRestore();

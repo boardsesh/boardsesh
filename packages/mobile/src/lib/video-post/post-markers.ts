@@ -34,6 +34,7 @@ export type PostMarker = Pick<PostView, 'id' | 'climb' | 'logUuid' | 'edit' | 'c
   version: 1;
   /** Why it is not in the queue, once that was tried. */
   problem: JobProblem | null;
+  needsConfirmation?: true;
   /** Null for a video that this app cannot resume, including a temporary file from the picker. */
   send: SavedSend | null;
 };
@@ -204,6 +205,9 @@ function parseMarker(stored: unknown): PostMarker | null {
   }
   const edit = parseVideoEdit(savedEdit, clipMs);
   const { words, canTryAgain } = fields(problem) ?? {};
+  const original = wifiSend === undefined ? send : wifiSend;
+  const draft = fields(original);
+  const needsConfirmation = fields(stored)?.needsConfirmation === true || (draft && draft.confirmPublicBeta !== true);
   return (
     edit && {
       version,
@@ -214,7 +218,8 @@ function parseMarker(stored: unknown): PostMarker | null {
       clipMs,
       bytes,
       problem: typeof words === 'string' ? { words, canTryAgain: canTryAgain === true } : null,
-      send: wifiSend === undefined ? parseSend(send, false) : parseSend(wifiSend, true),
+      ...(needsConfirmation && { needsConfirmation: true as const }),
+      send: needsConfirmation ? null : parseSend(original, wifiSend !== undefined),
     }
   );
 }

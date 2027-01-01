@@ -5,21 +5,10 @@ import type { OfflineQueryState } from '../../hooks/use-offline-query-state';
 import { ScrollEdgeListReset, type ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import { useTranslation } from 'react-i18next';
-import { openSignIn } from '../../lib/routing/open-sign-in';
-import { useScopedRouter } from '../../lib/routing/scoped-navigation';
-import { Button } from '../Button';
 import { ActivityIndicator } from '../ActivityIndicator';
 import { ReadableColumn } from '../ReadableColumn';
 import type { LogbookScreenListRow } from './logbook-list-rows';
 import { LogbookEmptyState, LogbookLoadState, logbookShowsPlacard, type LogbookFeedState } from './LogbookLoadState';
-export function SignInForHistory() {
-  const { t } = useTranslation('feed');
-  const router = useScopedRouter();
-  return (
-    <Button variant="tonal" size="medium" title={t('olderLogsSignIn')} onPress={() => openSignIn(router, 'root')} />
-  );
-}
 export type LogbookViewProps = {
   userId?: string;
   viewerIsOwner: boolean;
@@ -35,7 +24,6 @@ export type LogbookViewProps = {
   headerHeight: number;
   scrollHeaderInset: number;
   paddingBottom: number;
-  requiresSignIn?: boolean;
   offline: OfflineQueryState;
   isFiltered: boolean;
   listRows: LogbookScreenListRow[];
@@ -62,7 +50,6 @@ export function LogbookView({
   headerHeight,
   scrollHeaderInset,
   paddingBottom,
-  requiresSignIn,
   offline,
   isFiltered,
   listRows,
@@ -75,7 +62,6 @@ export function LogbookView({
   handleClearFilters,
   feed,
 }: LogbookViewProps) {
-  const signInPrompt = requiresSignIn ? <SignInForHistory /> : null;
   const { brandColors } = useTheme();
   const renderLogbookLoadState = () => {
     if (logbookShowsPlacard({ userId, offline, feed })) {
@@ -125,9 +111,7 @@ export function LogbookView({
               <View style={styles.footer}>
                 <ActivityIndicator size="small" />
               </View>
-            ) : (
-              signInPrompt
-            )
+            ) : null
           }
           ListEmptyComponent={
             <LogbookEmptyState

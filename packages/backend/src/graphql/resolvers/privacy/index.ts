@@ -30,7 +30,7 @@ import {
 } from '../../../events/board-access-notifications';
 import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { logger } from '../../../utils/logger';
-import { contentOwner, findAudienceHolder, holdLogsOfAudience, setAudienceOf } from './content-owner';
+import { contentOwner, findAudienceHolder, holdLogsOfAudience, fixedAudience, setAudienceOf } from './content-owner';
 import { notFound } from './errors';
 import {
   approvePrivacyFollowRequest,
@@ -237,7 +237,7 @@ export const privacyQueries = {
     ctx: ConnectionContext,
   ) => {
     if (asked.entityType === 'climb' || isPublicBeta(asked.entityType)) {
-      return { audience: 'public', isExplicit: false, canEdit: false };
+      return fixedAudience(asked, ctx.isAuthenticated ? ctx.userId : null);
     }
     const viewerId = actor(ctx);
     const holder = await findAudienceHolder(asked.entityType, asked.entityId, viewerId);

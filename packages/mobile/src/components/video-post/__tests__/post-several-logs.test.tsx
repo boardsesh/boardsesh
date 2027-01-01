@@ -37,7 +37,7 @@ describe('the visibility of the attached logs', () => {
       'Only your followers see the log: Mountain b',
     ]);
     expect(phone.choose.mock.lastCall?.[0].message).toContain(
-      'Beta videos on public climbs are public, even on a private account.',
+      'On a public climb, anyone can watch your beta video and see your name, even if your account is private.',
     );
   });
 

@@ -94,7 +94,11 @@ describe('comments on a video', () => {
     // Whoever agreed for their videos agreed to nothing about comments.
     await acceptRules(newcomer.userId, 1);
     await expect(comment(id, newcomer)).rejects.toMatchObject(rules);
-    await climbVideoMutations.acceptClimbVideoRules(null, { version: CLIMB_VIDEO_RULES_VERSION }, newcomer);
+    await climbVideoMutations.acceptClimbVideoRules(
+      null,
+      { version: CLIMB_VIDEO_RULES_VERSION, displayedVersion: CLIMB_VIDEO_RULES_VERSION },
+      newcomer,
+    );
     const { uuid } = await comment(id, newcomer);
     await db.delete(schema.climbVideoRulesAcceptances);
     await expect(edit(uuid, 'Changed', newcomer)).rejects.toMatchObject(rules);

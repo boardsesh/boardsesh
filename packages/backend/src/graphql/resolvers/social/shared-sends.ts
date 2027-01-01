@@ -56,6 +56,9 @@ export function sharedSendsQuery(viewerUserId: string, boardType: string, canoni
       SELECT old.alias_uuid, my_climbs.climb_uuid FROM my_climbs
       JOIN board_climb_aliases old ON old.board_type = ${boardType} AND old.canonical_uuid = my_climbs.climb_uuid
     ),
+    restricted AS MATERIALIZED (
+      SELECT entity_id FROM content_privacy WHERE entity_type = 'tick' AND audience <> 'public'
+    ),
     candidates AS MATERIALIZED (
       SELECT DISTINCT candidate.user_id
       FROM boardsesh_ticks candidate
@@ -72,12 +75,14 @@ export function sharedSendsQuery(viewerUserId: string, boardType: string, canoni
       AND other_tick.status IN ('flash', 'send')
     JOIN matching_uuids matched ON matched.climb_uuid = other_tick.climb_uuid
     WHERE (SELECT count(*) FROM my_climbs) >= ${MIN_SHARED_CLIMBS}
-      AND ${notAuroraTwinDuplicate(otherTick)}
-      AND NOT EXISTS (
-        SELECT 1 FROM content_privacy tick_privacy
-        WHERE tick_privacy.entity_type = 'tick' AND tick_privacy.entity_id = other_tick.uuid
-          AND tick_privacy.audience <> 'public'
-      )
+      AND other_tick.uuid NOT IN (SELECT entity_id FROM restricted WHERE entity_id IS NOT NULL)
+      -- DISTINCT already counts a twin pair once. A second lookup matters
+      -- only if the preferred twin could be a restricted log. A direct twin
+      -- always shares its user, board, climb and send status.
+      AND CASE WHEN other_tick.user_id IN (
+        SELECT r.user_id FROM restricted JOIN boardsesh_ticks r ON r.uuid = restricted.entity_id
+        WHERE r.board_type = ${boardType}
+      ) THEN ${notAuroraTwinDuplicate(otherTick)} ELSE TRUE END
     GROUP BY other_tick.user_id
     HAVING count(DISTINCT matched.canonical) >= ${MIN_SHARED_CLIMBS}
   `;

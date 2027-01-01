@@ -26,7 +26,7 @@ vi.mock('@/app/lib/seo/dynamic-og-data', () => ({
   getProfileOgSummary: async () => ({
     displayName: 'Marco',
     topBoardType: 'kilter',
-    hardestSend: null,
+    highestGrade: null,
     sentClimbCount: 0,
     sentBoardTypes: [],
     version: 'v1',
@@ -71,7 +71,7 @@ vi.mock('@/app/lib/seo/dynamic-og-data', () => ({
 vi.mock('@/app/components/providers/i18n-provider', () => ({
   default: ({ children }: { children: unknown }) => children,
 }));
-vi.mock('../session/[sessionId]/session-detail-content', () => ({ default: () => null }));
+vi.mock('../session/[sessionId]/session-detail-loader', () => ({ default: () => null }));
 
 const setterPage = await import('@/app/(site)/setter/[setter_username]/page');
 const sessionPage = await import('@/app/(site)/session/[sessionId]/page');

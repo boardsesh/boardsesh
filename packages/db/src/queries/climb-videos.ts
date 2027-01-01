@@ -8,10 +8,23 @@ import { notBlockedCondition, ownedOrPublicClimbCondition } from './privacy';
 
 type ViewerId = string | null | undefined;
 
-// "notice" starts the announcement and requires informed posting on current
-// clients. Only "public" opens previously restricted posts, after notice.
-export const publicBetaEnabled = () => process.env.BOARDSESH_PUBLIC_BETA === 'public';
-export const publicBetaNotice = () => publicBetaEnabled() || process.env.BOARDSESH_PUBLIC_BETA === 'notice';
+// Only an unset switch permits older clients to post without confirmation. A typo
+// keeps the earlier read rules and requires the notice, even for a blank value.
+let reportedInvalidMode = false;
+function publicBetaMode() {
+  const mode = process.env.BOARDSESH_PUBLIC_BETA;
+  if (mode === undefined || mode === 'notice' || mode === 'public') {
+    return mode;
+  }
+  if (!reportedInvalidMode) {
+    console.error('Invalid BOARDSESH_PUBLIC_BETA. Using notice mode.');
+    reportedInvalidMode = true;
+  }
+  return 'notice';
+}
+
+export const publicBetaEnabled = () => publicBetaMode() === 'public';
+export const publicBetaNotice = () => publicBetaMode() !== undefined;
 
 const isOwn = (viewerId: ViewerId) => sql`COALESCE(${videos.userId} = ${viewerId ?? null}, false)`;
 

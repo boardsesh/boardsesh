@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { SSR_AUTHENTICATED_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
@@ -29,7 +30,7 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('graphql-request', () => ({
-  gql: (strings: TemplateStringsArray, ...values: unknown[]) =>
+  gql: (strings: TemplateStringsArray, ...values: string[]) =>
     strings.reduce((result, chunk, index) => result + chunk + (values[index] ?? ''), ''),
   GraphQLClient: vi.fn(function () {
     return { request: vi.fn() };
@@ -41,6 +42,9 @@ vi.mock('@/app/lib/graphql/client', () => ({
 }));
 
 vi.mock('../session-detail-content', () => ({ default: () => null }));
+vi.mock('@/app/hooks/use-session-detail', () => ({
+  useSessionDetail: () => ({ session: null, isLoading: true, isError: false }),
+}));
 
 vi.mock('@/app/lib/backend-url', () => ({
   getPublicBackendHttpUrl: () => 'https://ws.boardsesh.com',
@@ -235,6 +239,18 @@ describe('session page metadata', () => {
     expect(getOpenGraphImageUrl(image) ?? '').not.toContain(secretRecap);
   });
 
+  it('renders the public summary and no private recap in the first HTML', async () => {
+    getSessionOgSummaryMock.mockResolvedValue({
+      ...makeSessionOgSummary({ sessionName: 'A good day', participantNames: ['Mia'], totalSends: 3 }),
+      notes: 'private text',
+    } as Awaited<ReturnType<typeof getSessionOgSummary>>);
+    const html = renderToStaticMarkup(await pageModule.default({ params: Promise.resolve({ sessionId: 'public' }) }));
+    expect(html).toContain('<h1>A good day</h1>');
+    expect(html).toContain('Mia');
+    expect(html).toContain('3 sends');
+    expect(html).not.toContain('private text');
+  });
+
   it('requests only workouts on the server with a deadline and leaves session results to the viewer', async () => {
     const request = vi.fn().mockResolvedValue({ sessionWorkouts: [] });
     vi.mocked(GraphQLClient)
@@ -250,7 +266,7 @@ describe('session page metadata', () => {
       expect(GraphQLClient).toHaveBeenCalledTimes(1);
       expect(vi.mocked(GraphQLClient).mock.calls[0]?.[1]?.signal).toBe(timeout.mock.results[0]?.value);
       expect(request).toHaveBeenCalledExactlyOnceWith(GET_SESSION_WORKOUTS, { sessionId });
-      expect(page).toMatchObject({ props: { children: { props: { sessionId, session: null, workouts: [] } } } });
+      expect(page).toMatchObject({ props: { children: { props: { sessionId, workouts: [] } } } });
     } finally {
       timeout.mockRestore();
     }
@@ -264,7 +280,7 @@ describe('session page metadata', () => {
     const sessionId = 'session-slow';
     try {
       const page = await pageModule.default({ params: Promise.resolve({ sessionId }) });
-      expect(page).toMatchObject({ props: { children: { props: { sessionId, session: null, workouts: [] } } } });
+      expect(page).toMatchObject({ props: { children: { props: { sessionId, workouts: [] } } } });
     } finally {
       error.mockRestore();
     }

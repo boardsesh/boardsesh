@@ -102,7 +102,6 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
       headerHeight={headerHeight}
       scrollHeaderInset={scrollHeaderInset}
       paddingBottom={paddingBottom}
-      requiresSignIn={logbookFeed.requiresSignIn}
       offline={logbookFeed.offline}
       isFiltered={isFiltered}
       listRows={logbookFeed.listRows}

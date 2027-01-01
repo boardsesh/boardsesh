@@ -5,6 +5,7 @@ import { CardActionRow } from '../../CardActionRow';
 import { Text } from '../../Text';
 import type { OfflineQueryReason } from '../../../hooks/use-offline-query-state';
 import { useTheme } from '../../../providers/theme-provider';
+import { formatDurationMinutes } from '../../../lib/format-duration-minutes';
 import { spacing } from '../../../theme/tokens';
 
 /**
@@ -14,18 +15,28 @@ import { spacing } from '../../../theme/tokens';
  */
 export const ClimbersBlocked = memo(function ClimbersBlocked({
   reason,
+  retryAfterSeconds,
   onRetry,
 }: {
   reason: OfflineQueryReason;
+  retryAfterSeconds?: number;
   onRetry: () => void;
 }) {
   const { t } = useTranslation('session');
+  const { t: tAuth } = useTranslation('auth');
   const { t: tCommon } = useTranslation('common');
   const { systemColors } = useTheme();
 
   // Literal keys per reason: the i18n linter rejects a computed key. A failed
   // request or our server being down is not a signal problem, and never says so.
   const words = (() => {
+    if (retryAfterSeconds !== undefined) {
+      const body =
+        retryAfterSeconds < 60
+          ? tAuth('login.toasts.retryInSeconds', { seconds: Math.ceil(retryAfterSeconds) })
+          : tAuth('login.toasts.retryAfter', { duration: formatDurationMinutes(Math.ceil(retryAfterSeconds / 60), t) });
+      return { title: tCommon('mobile.offlineState.errorTitle'), body };
+    }
     switch (reason) {
       case 'backend_unreachable':
         return {

@@ -108,6 +108,23 @@ describe('climb logs query keys', () => {
 });
 
 describe('useClimbLogs', () => {
+  it('shares three card reads across an immediate revisit by the same viewer only', async () => {
+    const { wrapper } = createHarness();
+    function useCard() {
+      return [useClimbLogs(listArgs()), useClimbLogs(listArgs({ withNotes: true })), useLikeMeClimbLogs(listArgs())];
+    }
+    const first = renderHook(useCard, { wrapper });
+    await waitFor(() => expect(first.result.current.every((query) => query.isSuccess)).toBe(true));
+    expect(mocks.request).toHaveBeenCalledTimes(3);
+    first.unmount();
+    const again = renderHook(useCard, { wrapper });
+    expect(again.result.current.every((query) => !query.isFetching && query.isSuccess)).toBe(true);
+    expect(mocks.request).toHaveBeenCalledTimes(3);
+    mocks.viewerId = 'another';
+    again.rerender();
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(6));
+  });
+
   it('asks the server directly for one row per climber, a page of 20', async () => {
     const { wrapper } = createHarness();
     const { result } = renderHook(() => useClimbLogs(listArgs({ angle: 40, withNotes: true })), { wrapper });

@@ -17,6 +17,26 @@ const isVideoId = (entityId: string) => ClimbVideoIdSchema.safeParse(entityId).s
 const isPosted = (videoId: string) => and(eq(videos.id, videoId), isNotNull(videos.postedAt));
 
 /**
+ * Older native players interpret canEdit=false as a missing log and poll every
+ * ten seconds. For their own hosted posts it means the audience is known.
+ * setContentAudience independently rejects edits before resolving any log.
+ */
+export async function fixedAudience(
+  { entityType, entityId }: { entityType: string; entityId: string },
+  viewerId?: string | null,
+) {
+  const fixed = { audience: 'public', isExplicit: false, canEdit: false };
+  if (entityType !== 'beta' || !viewerId || !isVideoId(entityId)) {
+    return fixed;
+  }
+  const [own] = await db
+    .select({ id: videos.id })
+    .from(videos)
+    .where(and(isPosted(entityId), eq(videos.userId, viewerId)));
+  return { ...fixed, canEdit: !!own };
+}
+
+/**
  * What holds the audience of this. It is the thing itself, except for a climb video on a
  * log: the two have one audience, and it is that of the log. Null while the video names a
  * log that isn't here, because then nobody can say yet who it is for.

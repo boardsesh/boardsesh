@@ -130,7 +130,7 @@ export async function settlePostedVideo(row: HostedBetaRow) {
 }
 
 /**
- * Detaches the video, then removes the files. Its likes and comments stay on its log.
+ * Detaches the video, then removes the files. Only a shared conversation stays on the log.
  * False when this climber has no such video.
  */
 export async function removeOwnVideo(id: string, userId: string) {

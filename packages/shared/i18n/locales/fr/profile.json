@@ -11,8 +11,6 @@
       "titleWithBoard": "Les sessions {{board}} de {{name}}",
       "ogTitleSent": "{{name}} a enchaîné du {{grade}}",
       "ogTitleNoSends": "{{name}} sur Boardsesh",
-      "ogDescriptionHardest_one": "{{climb}} est sa première croix sur {{boards}}. Ouvre le carnet.",
-      "ogDescriptionHardest_other": "{{climb}} est le plus dur de {{count}} blocs enchaînés sur {{boards}}. Ouvre le carnet.",
       "ogDescriptionCount_one": "{{count}} bloc enchaîné sur {{boards}}. Ouvre le carnet.",
       "ogDescriptionCount_other": "{{count}} blocs enchaînés sur {{boards}}. Ouvre le carnet.",
       "ogDescriptionNoSends": "Aucune croix pour l'instant. Découvre le profil."

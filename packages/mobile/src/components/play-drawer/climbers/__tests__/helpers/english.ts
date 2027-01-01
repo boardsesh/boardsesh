@@ -1,11 +1,12 @@
 // `useTranslation` over the real en-US catalogs, so a test reads what a climber reads.
+import auth from '../../../../../../../shared/i18n/locales/en-US/auth.json';
 import climbs from '../../../../../../../shared/i18n/locales/en-US/climbs.json';
 import common from '../../../../../../../shared/i18n/locales/en-US/common.json';
 import feed from '../../../../../../../shared/i18n/locales/en-US/feed.json';
 import session from '../../../../../../../shared/i18n/locales/en-US/session.json';
 import you from '../../../../../../../shared/i18n/locales/en-US/you.json';
 
-const catalogs: Record<string, unknown> = { climbs, common, feed, session, you };
+const catalogs: Record<string, unknown> = { auth, climbs, common, feed, session, you };
 
 function lookup(namespace: string, key: string): string | undefined {
   let node = catalogs[namespace];

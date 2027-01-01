@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import type { SessionDetail } from '@boardsesh/shared-schema';
+import SessionDetailLoader from '../[sessionId]/session-detail-loader';
 import SessionDetailContent from '../[sessionId]/session-detail-content';
 
 vi.mock('react-i18next', () => ({
@@ -28,10 +29,7 @@ vi.mock('@/app/hooks/use-session-workouts', () => ({
 }));
 
 vi.mock('@/app/hooks/use-session-detail', () => ({
-  useSessionDetail: ({ initialData }: { initialData: unknown }) => ({
-    session: initialData ?? null,
-    isLoading: false,
-  }),
+  useSessionDetail: () => ({ session: null, isLoading: false }),
 }));
 
 vi.mock('@/app/theme/theme-config', () => ({
@@ -297,7 +295,7 @@ describe('SessionDetailContent', () => {
   });
 
   it('shows "not found" when session is null', () => {
-    render(<SessionDetailContent session={null} />);
+    render(<SessionDetailLoader sessionId="missing" preview={null} workouts={[]} />);
     expect(screen.getByText('Session Not Found')).toBeTruthy();
   });
 

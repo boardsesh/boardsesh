@@ -235,7 +235,7 @@
     "urlPlaceholder": "URL de Instagram o TikTok",
     "urlLabel": "URL del vídeo de beta",
     "urlLabelForClimb": "URL del vídeo de beta para {{name}}",
-    "publicNotice": "El enlace será público, incluso con una cuenta privada. Tu registro mantiene su visibilidad.",
+    "publicNotice": "Acepto que cualquiera que pueda abrir este bloque vea mi enlace y mi nombre, aunque mi cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro.",
     "defaultHelper": "Pega una URL pública de Instagram (reel/post) o TikTok para que otros vean tu beta.",
     "cancel": "Cancelar",
     "steps": {

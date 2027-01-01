@@ -399,10 +399,11 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     postClimbVideo(input: PostClimbVideoInput!): ClimbVideoUpload!
     """
     The climber read the rules for videos and agrees. Once per version, and true
-    again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
-    counts now: ask climbVideoAccess again.
+    again after that. Send the version from climbVideoAccess and the version
+    of the displayed text bundled with this app. Missing or mismatched versions
+    fail with CLIMB_VIDEO_RULES.
     """
-    acceptClimbVideoRules(version: Int!): Boolean!
+    acceptClimbVideoRules(version: Int!, displayedVersion: Int): Boolean!
     "Delete your video for good. Also true when there is nothing to delete."
     deleteClimbVideo(id: ID!): Boolean!
     """

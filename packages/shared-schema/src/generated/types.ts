@@ -7977,8 +7977,9 @@ export type Mutation = {
   __typename?: 'Mutation';
   /**
    * The climber read the rules for videos and agrees. Once per version, and true
-   * again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
-   * counts now: ask climbVideoAccess again.
+   * again after that. Send the version from climbVideoAccess and the version
+   * of the displayed text bundled with this app. Missing or mismatched versions
+   * fail with CLIMB_VIDEO_RULES.
    */
   acceptClimbVideoRules: Scalars['Boolean']['output'];
   /**
@@ -9281,6 +9282,7 @@ export type Mutation = {
 
 /** Root mutation type for all write operations. */
 export type MutationAcceptClimbVideoRulesArgs = {
+  displayedVersion?: InputMaybe<Scalars['Int']['input']>;
   version: Scalars['Int']['input'];
 };
 

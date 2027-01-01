@@ -2,6 +2,9 @@
 
 import React, { useState, useCallback } from 'react';
 import Box from '@mui/material/Box';
+import LinearProgress from '@mui/material/LinearProgress';
+import Button from '@mui/material/Button';
+import { EmptyState } from '@/app/components/ui/empty-state';
 import { useTranslation } from 'react-i18next';
 import type {
   GetUserClimbPercentileQueryResponse,
@@ -33,6 +36,9 @@ export default function AnalyticsContent({
     selectedBoard,
     setSelectedBoard,
     activityCount,
+    allowCustomDates,
+    refreshingCharts,
+    chartFailure,
     unifiedTimeframe,
     setUnifiedTimeframe,
     fromDate,
@@ -84,19 +90,30 @@ export default function AnalyticsContent({
         hasActiveFilters={hasActiveFilters}
         isActive
       />
-      <Box component="main" className={styles.content}>
-        <StatsSummary
-          statisticsSummary={statisticsSummary}
-          hardestSend={hardestSend}
-          hardestFlash={hardestFlash}
-          loadingProfileStats={loadingProfileStats}
-          loadingAggregated={loadingAggregated}
-          weeklyBars={weeklyBars}
-          aggregatedStackedBars={aggregatedStackedBars}
-          aggregatedFlashRedpointBars={aggregatedFlashRedpointBars}
-          vPointsTimeline={vPointsTimeline}
-          percentile={percentile}
-        />
+      <Box component="main" className={styles.content} aria-busy={refreshingCharts}>
+        {refreshingCharts && <LinearProgress sx={{ position: 'absolute', insetInline: 0 }} />}
+        {chartFailure ? (
+          <EmptyState
+            description={
+              chartFailure.offline ? t('stats.boardOverview.totalsOffline') : t('stats.boardOverview.totalsError')
+            }
+          >
+            <Button onClick={chartFailure.retry}>{t('common:actions.retry')}</Button>
+          </EmptyState>
+        ) : (
+          <StatsSummary
+            statisticsSummary={statisticsSummary}
+            hardestSend={hardestSend}
+            hardestFlash={hardestFlash}
+            loadingProfileStats={loadingProfileStats}
+            loadingAggregated={loadingAggregated}
+            weeklyBars={weeklyBars}
+            aggregatedStackedBars={aggregatedStackedBars}
+            aggregatedFlashRedpointBars={aggregatedFlashRedpointBars}
+            vPointsTimeline={vPointsTimeline}
+            percentile={percentile}
+          />
+        )}
         <BoardStatsSection
           selectedBoard={selectedBoard}
           loading={loadingAggregated}
@@ -110,6 +127,7 @@ export default function AnalyticsContent({
           onClose={closeDrawer}
           selectedBoard={selectedBoard}
           onBoardChange={setSelectedBoard}
+          allowCustomDates={allowCustomDates}
           timeframe={unifiedTimeframe}
           onTimeframeChange={setUnifiedTimeframe}
           fromDate={fromDate}

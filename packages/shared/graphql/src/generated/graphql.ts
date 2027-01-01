@@ -7974,8 +7974,9 @@ export type Mutation = {
   __typename?: 'Mutation';
   /**
    * The climber read the rules for videos and agrees. Once per version, and true
-   * again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
-   * counts now: ask climbVideoAccess again.
+   * again after that. Send the version from climbVideoAccess and the version
+   * of the displayed text bundled with this app. Missing or mismatched versions
+   * fail with CLIMB_VIDEO_RULES.
    */
   acceptClimbVideoRules: Scalars['Boolean']['output'];
   /**
@@ -9278,6 +9279,7 @@ export type Mutation = {
 
 /** Root mutation type for all write operations. */
 export type MutationAcceptClimbVideoRulesArgs = {
+  displayedVersion?: InputMaybe<Scalars['Int']['input']>;
   version: Scalars['Int']['input'];
 };
 
@@ -22302,6 +22304,7 @@ export type PostClimbVideoMutation = {
 
 export type AcceptClimbVideoRulesMutationVariables = Exact<{
   version: Scalars['Int']['input'];
+  displayedVersion: Scalars['Int']['input'];
 }>;
 
 export type AcceptClimbVideoRulesMutation = { __typename?: 'Mutation'; acceptClimbVideoRules: boolean };
@@ -23891,7 +23894,6 @@ export type GetUserAscentsFeedWithSessionsQuery = {
     __typename?: 'AscentFeedResult';
     totalCount: number;
     hasMore: boolean;
-    requiresSignIn: boolean;
     items: Array<{
       __typename?: 'AscentFeedItem';
       uuid: string;
@@ -23968,7 +23970,6 @@ export type GetUserGroupedAscentsFeedWithSessionsQuery = {
     __typename?: 'GroupedAscentFeedResult';
     totalCount: number;
     hasMore: boolean;
-    requiresSignIn: boolean;
     nextGroupPage?: { __typename?: 'LogbookGroupPage'; offset: number; groupItemOffset: number } | null;
     groups: Array<{
       __typename?: 'GroupedAscentFeedItem';
@@ -27380,7 +27381,6 @@ export type GetUserAscentsFeedQuery = {
     __typename?: 'AscentFeedResult';
     totalCount: number;
     hasMore: boolean;
-    requiresSignIn: boolean;
     items: Array<{
       __typename?: 'AscentFeedItem';
       uuid: string;
@@ -33238,6 +33238,11 @@ export const AcceptClimbVideoRulesDocument = {
           variable: { kind: 'Variable', name: { kind: 'Name', value: 'version' } },
           type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
         },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'displayedVersion' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
       ],
       selectionSet: {
         kind: 'SelectionSet',
@@ -33250,6 +33255,11 @@ export const AcceptClimbVideoRulesDocument = {
                 kind: 'Argument',
                 name: { kind: 'Name', value: 'version' },
                 value: { kind: 'Variable', name: { kind: 'Name', value: 'version' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'displayedVersion' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'displayedVersion' } },
               },
             ],
           },
@@ -37583,7 +37593,6 @@ export const GetUserAscentsFeedWithSessionsDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },
@@ -37765,7 +37774,6 @@ export const GetUserGroupedAscentsFeedWithSessionsDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },
@@ -46411,7 +46419,6 @@ export const GetUserAscentsFeedDocument = {
                 },
                 { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'requiresSignIn' } },
               ],
             },
           },

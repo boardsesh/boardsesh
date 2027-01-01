@@ -489,7 +489,7 @@
       "cardLabelWithUser": "Video beta de @{{username}}",
       "cardLabel": "Video beta",
       "openError": "No se pudo abrir este enlace",
-      "publicNotice": "El enlace será público, incluso con una cuenta privada. Tu registro mantiene su visibilidad.",
+      "publicNotice": "Cualquiera que pueda abrir este bloque verá tu enlace y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro.",
       "urlInvalid": "Debe ser una URL de Instagram o TikTok",
       "shareTargetTitle": "Adjunta tu beta",
       "shareTargetPrompt": "Toca el bloque que escalaste",

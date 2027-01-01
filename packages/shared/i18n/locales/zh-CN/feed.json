@@ -235,7 +235,7 @@
     "urlPlaceholder": "Instagram 或 TikTok 链接",
     "urlLabel": "Beta 视频链接",
     "urlLabelForClimb": "{{name}} 的 Beta 视频链接",
-    "publicNotice": "即使你的账户是私密账户，此链接也将公开。日志的可见范围不变。",
+    "publicNotice": "即使我的账号是私密的，我也同意让任何能打开这条线路的人看到我的链接和名字。笔记、尝试次数和日期仍沿用攀爬记录的可见范围。",
     "defaultHelper": "粘贴公开的 Instagram 短视频、帖子或 TikTok 链接，让其他人看看你的 Beta。",
     "cancel": "取消",
     "copyAndOpenInstagram": "复制并打开 Instagram",

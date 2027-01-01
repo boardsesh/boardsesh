@@ -11,8 +11,6 @@
       "titleWithBoard": "{{name}}'s {{board}} Sessions",
       "ogTitleSent": "{{name}} sent {{grade}}",
       "ogTitleNoSends": "{{name}} on Boardsesh",
-      "ogDescriptionHardest_one": "{{climb}} is the first send on {{boards}}. See the logbook.",
-      "ogDescriptionHardest_other": "{{climb}} is the hardest of {{count}} climbs sent on {{boards}}. See the logbook.",
       "ogDescriptionCount_one": "{{count}} climb sent on {{boards}}. See the logbook.",
       "ogDescriptionCount_other": "{{count}} climbs sent on {{boards}}. See the logbook.",
       "ogDescriptionNoSends": "No sends logged yet. See the profile."

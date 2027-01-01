@@ -138,7 +138,6 @@ export const GET_USER_ASCENTS_FEED = gql`
       }
       totalCount
       hasMore
-      requiresSignIn
     }
   }
 `;
@@ -250,7 +249,6 @@ export type GetUserAscentsFeedQueryResponse = {
     items: AscentFeedItem[];
     totalCount: number;
     hasMore: boolean;
-    requiresSignIn?: boolean;
   };
 };
 

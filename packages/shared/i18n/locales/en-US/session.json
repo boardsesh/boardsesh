@@ -489,7 +489,7 @@
       "cardLabelWithUser": "Beta video by @{{username}}",
       "cardLabel": "Beta video",
       "openError": "Couldn't open this link",
-      "publicNotice": "The link will be public, even on a private account. Your log keeps its own audience.",
+      "publicNotice": "Anyone who can open this climb can see your link and your name, even if your account is private. Your log settings still apply to your notes, tries and date.",
       "urlInvalid": "Needs to be an Instagram or TikTok URL",
       "shareTargetTitle": "Attach your beta",
       "shareTargetPrompt": "Tap the climb you sent it on",

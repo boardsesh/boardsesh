@@ -2463,12 +2463,9 @@ export type ScreenshotBackendLogLine =
       uncoveredIds: readonly string[];
     }
   /**
-   * An operation with no recorded fixture at all, answered with its declared
-   * `REPLAY_DEFAULT_RESPONSES` entry. Its own event rather than a hit: it
-   * proves nothing about the recorded set, so it must not count toward "the
-   * app reached the replay backend".
+   * Defaults and charts derived from older tick fixtures are never recorded hits.
    */
-  | { event: 'default'; operationName: string; hash12: string }
+  | { event: 'default' | 'derived'; operationName: string; hash12: string }
   | { event: 'hit'; kind: 'static'; subject: string }
   | { event: 'hit'; kind: 'auth'; route: AuthRoute }
   | {
@@ -2541,8 +2538,9 @@ export function formatScreenshotBackendLine(line: ScreenshotBackendLogLine): str
             return `HIT auth ${line.route}`;
         }
         break;
+      case 'derived':
       case 'default':
-        return `DEFAULT graphql ${line.operationName} ${line.hash12}`;
+        return `${line.event.toUpperCase()} graphql ${line.operationName} ${line.hash12}`;
       case 'miss':
         switch (line.kind) {
           case 'graphql':
@@ -2588,7 +2586,7 @@ const READY_PATTERN =
 const HIT_GRAPHQL_PATTERN = /^HIT graphql (\S+) (\S+)(?: composed=(\d+)(?: uncovered=(\d+) ids=(.*))?)?$/;
 const HIT_STATIC_PATTERN = /^HIT static (\S+)$/;
 const HIT_AUTH_PATTERN = /^HIT auth (\S+)$/;
-const DEFAULT_GRAPHQL_PATTERN = /^DEFAULT graphql (\S+) (\S+)$/;
+const GENERATED_GRAPHQL_PATTERN = /^(DEFAULT|DERIVED) graphql (\S+) (\S+)$/;
 // `variables=` takes the rest of the line (single-line JSON) and stays optional
 // so a hash-only line still parses — an unparsed MISS line would vanish from
 // `findScreenshotBackendProblems` and pass a broken capture.
@@ -2661,9 +2659,10 @@ export function parseScreenshotBackendLogLine(line: string): ScreenshotBackendLo
     return { event: 'hit', kind: 'auth', route: hitAuth[1] };
   }
 
-  const defaulted = DEFAULT_GRAPHQL_PATTERN.exec(body);
+  const defaulted = GENERATED_GRAPHQL_PATTERN.exec(body);
   if (defaulted) {
-    return { event: 'default', operationName: defaulted[1], hash12: defaulted[2] };
+    const [, event, operationName, hash12] = defaulted;
+    return { event: event === 'DERIVED' ? 'derived' : 'default', operationName, hash12 };
   }
 
   const missGraphql = MISS_GRAPHQL_PATTERN.exec(body);

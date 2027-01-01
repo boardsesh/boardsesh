@@ -117,8 +117,11 @@ export async function selectProfileTickFacts(
   viewerUserId: string | null,
   window?: ProfileFactsWindow,
   includeCharts = false,
+  includeIndividual = true,
 ): Promise<ProfileFactRow[]> {
-  const rows = await withSerialPlan(db, (tx) => profileTickFactsQuery(tx, userId, viewerUserId, window, includeCharts));
+  const rows = await withSerialPlan(db, (tx) =>
+    profileTickFactsQuery(tx, userId, viewerUserId, window, includeCharts, includeIndividual),
+  );
   return rows.map(toFactRow);
 }
 
@@ -153,11 +156,12 @@ export function profileTickFactsQuery(
   viewerUserId: string | null,
   window?: ProfileFactsWindow,
   includeCharts = false,
+  includeIndividual = true,
 ) {
   const query = executor
     .select({
       uuid: ticks.uuid,
-      showIndividual: sql<boolean>`${historyCondition(userId, viewerUserId)}`,
+      showIndividual: includeIndividual ? sql<boolean>`${historyCondition(userId, viewerUserId)}` : sql<boolean>`false`,
       boardType: ticks.boardType,
       layoutId: dbSchema.boardClimbs.layoutId,
       climbUuid: canonicalClimbUuid,

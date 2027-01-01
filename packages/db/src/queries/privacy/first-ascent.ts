@@ -1,5 +1,5 @@
-import { Column, eq, getTableName, is, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
-import { approvedFollowerCondition, contentVisibilityCondition } from './account';
+import { Column, getTableName, is, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { contentVisibilityCondition } from './account';
 import type { ViewerId } from './viewer';
 
 type FirstAscentStats = {
@@ -13,7 +13,7 @@ type FirstAscentStats = {
 /**
  * One half of the first-ascent projection. The name and the date are twin
  * correlated subqueries with the same WHERE, ORDER BY and LIMIT, so both come
- * from the same tick, the earliest send eligible for this viewer.
+ * from the SAME picked tick: the earliest send this viewer may read.
  */
 function privateSafeFirstAscentField(
   stats: FirstAscentStats,
@@ -30,14 +30,13 @@ function privateSafeFirstAscentField(
     angle: qualify(stats.angle),
     stored: qualify(stats.stored),
   };
-  // Credit is visible across the catalogue. Outside the author's own
-  // audience it requires a note by a public account on that exact send.
-  const author = sql`privacy_fa_tick.user_id`;
-  const tickVisible = contentVisibilityCondition('tick', sql`privacy_fa_tick.uuid`, author, viewerId);
-  const discoverable = or(
-    viewerId ? eq(author, viewerId) : undefined,
-    approvedFollowerCondition(author, viewerId),
-    sql`(privacy_fa_profile.is_private IS NOT TRUE AND privacy_fa_tick.comment ~ '\\S')`,
+  // A first ascent is its author's activity: the session or wall it happened on
+  // never hides the name, only the author's account and the tick's own audience.
+  const tickVisible = contentVisibilityCondition(
+    'tick',
+    sql`privacy_fa_tick.uuid`,
+    sql`privacy_fa_tick.user_id`,
+    viewerId,
   );
   const picked =
     field === 'name'
@@ -63,7 +62,7 @@ function privateSafeFirstAscentField(
     WHERE privacy_fa_tick.board_type = ${correlated.boardType} AND privacy_fa_tick.climb_uuid = ${correlated.climbUuid}
       AND privacy_fa_tick.angle = ${correlated.angle} AND privacy_fa_tick.status IN ('flash', 'send')
       AND privacy_fa_tick.kilter_detached_at IS NULL
-      AND ${tickVisible} AND ${discoverable}
+      AND ${tickVisible}
     ORDER BY privacy_fa_tick.climbed_at ASC, privacy_fa_tick.id ASC LIMIT 1
   ) ELSE ${correlated.stored} END`;
 }
@@ -71,8 +70,9 @@ function privateSafeFirstAscentField(
 /**
  * First-ascent names are a tick projection, not a climb rule: public numeric
  * aggregates keep private ticks, but a send is only credited by name to a
- * viewer who may read and discover that tick. A hidden first send passes
- * the credit to the next eligible one. Pair it with {@link privateSafeFirstAscentAt},
+ * viewer who may read that tick. The name is the earliest send THIS viewer may
+ * read, so a hidden first send passes the credit to the next visible one
+ * instead of leaving it blank. Pair it with {@link privateSafeFirstAscentAt},
  * never with the stored `fa_at`.
  */
 export function privateSafeFirstAscentName(

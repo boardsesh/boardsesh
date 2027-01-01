@@ -369,7 +369,7 @@ describe('useProfileData', () => {
     expect(persistedOwnKeys).toEqual(
       expect.arrayContaining([
         ['userProfile', 'user-1'],
-        ['userTicks', 'user-1', 'charts', 'user-1', expect.any(Object)],
+        ['userTicks', 'user-1', 'charts', 'user-1:pending-login-identity', expect.any(Object)],
         ['userProfileStats', 'user-1'],
         ['userClimbPercentile', 'user-1'],
       ]),

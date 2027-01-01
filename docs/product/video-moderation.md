@@ -167,7 +167,9 @@ count.
 An admin's own videos are in the queue as well, with who reported them. There are too few admins to keep them out.
 
 A climber can delete their video while it waits. Then it leaves the queue, and the reports go with it. If it was hidden, so
-do its likes and comments. Otherwise those [move to its log](video-comments.md#one-conversation-with-the-log). The log keeps
+do its likes and comments. They [move to an attributed log](video-comments.md#one-conversation-with-the-log)
+only when the audiences allow it. In public mode the video and its log must both be publicly readable.
+Otherwise the video’s conversation is removed and the log’s own conversation stays intact. The log keeps
 `Video reported` with the video, who posted it and the reason, but never who reported it.
 
 Reports and take-downs are [counted](../operations/hosted-beta.md#what-to-watch) by reason, without the video, the climb

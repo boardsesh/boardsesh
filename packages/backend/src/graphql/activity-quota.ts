@@ -16,17 +16,38 @@ export function legacyChartsOpen(now = Date.now()): boolean {
   return !started || now < Date.parse(started) + 14 * DAY;
 }
 
+// Installed clients read all ten boards in parallel. New apps read one
+// aggregate. Neither a Progress visit nor the three Climbers sections should
+// spend the allowance for unrelated logbooks, comments or playback.
+const guestLegacy = { ...guest, slots: 12 };
+const accountLegacy = { ...signedIn, rows: 25000, bytes: 24 * MiB, daily: 50000 };
+const guestPlayer = { ...guest, requests: 60, rows: 600, bytes: 4 * MiB, daily: 6000, slots: 8 };
+const accountPlayer = { ...signedIn, requests: 360, rows: 6000, bytes: 24 * MiB, daily: 60000, slots: 18 };
+
 type Limits = typeof guest;
 type Bucket = { key: string; limits: Limits };
-export type ActivityRead = { fields: number; profiles: string[]; legacy: boolean };
+export type ActivityRead = {
+  fields: number;
+  profiles: string[];
+  legacy: boolean;
+  player?: boolean;
+  aggregatesOnly?: boolean;
+};
 const digest = (text: string) => createHash('sha256').update(text).digest('hex');
 
-function bucketsFor(ctx: ConnectionContext, legacy: boolean): Bucket[] {
+const allowances = {
+  '': { guest, account: signedIn },
+  ':legacy': { guest: guestLegacy, account: accountLegacy },
+  ':player': { guest: guestPlayer, account: accountPlayer },
+};
+
+function bucketsFor(ctx: ConnectionContext, lane: keyof typeof allowances): Bucket[] {
   const address = digest(ctx.trustedClientIp ?? 'unknown');
   if (!ctx.isAuthenticated || !ctx.userId) {
-    return [{ key: 'guest:' + address, limits: guest }];
+    const limits = allowances[lane].guest;
+    return [{ key: 'guest:' + address, limits }];
   }
-  const limits = legacy && legacyChartsOpen() ? { ...signedIn, rows: 3000 } : signedIn;
+  const limits = allowances[lane].account;
   return [
     { key: 'reader:' + digest(ctx.userId), limits },
     {
@@ -55,7 +76,9 @@ local profiles, limits = cjson.decode(ARGV[6]), cjson.decode(ARGV[7])
 local wait = 0
 for i,prefix in ipairs(KEYS) do
   local cap = limits[i]
-  local active, targets = prefix..':active', prefix..':profiles'
+  local targets = prefix..':profiles'
+  prefix = prefix..ARGV[8]
+  local active = prefix..':active'
   local minute = prefix..':m:'..math.floor(now / 60)
   local day = prefix..':d:'..math.floor(now / 86400)
   redis.call('ZREMRANGEBYSCORE', active, '-inf', now)
@@ -81,7 +104,9 @@ for i,prefix in ipairs(KEYS) do
 end
 if wait>0 then return wait end
 for i,prefix in ipairs(KEYS) do
-  local active, targets = prefix..':active', prefix..':profiles'
+  local targets = prefix..':profiles'
+  prefix = prefix..ARGV[8]
+  local active = prefix..':active'
   local minute = prefix..':m:'..math.floor(now / 60)
   local day = prefix..':d:'..math.floor(now / 86400)
   if action=='start' then
@@ -146,12 +171,24 @@ function recordRead(
 }
 
 export async function startActivityRead(ctx: ConnectionContext, read: ActivityRead) {
-  const buckets = bucketsFor(ctx, read.legacy);
+  // Separate workload counters, one distinct-profile window across all of them.
+  // Mixed documents always pay the ordinary allowance.
+  let lane: keyof typeof allowances = '';
+  if (read.legacy && legacyChartsOpen()) {
+    lane = ':legacy';
+  } else if (read.player) {
+    lane = ':player';
+  }
+  const buckets = bucketsFor(ctx, lane);
   const keys = buckets.map((bucket) => 'activity:{read}:' + bucket.key);
   const lease = randomUUID();
   const profiles = JSON.stringify([...new Set(read.profiles.map(digest))]);
   const limits = JSON.stringify(buckets.map((bucket) => bucket.limits));
+  let admittedLocally = false;
   const account = async (action: 'start' | 'finish', rows: number, bytes: number) => {
+    if (admittedLocally) {
+      return;
+    }
     let wait: number;
     try {
       if (!redisClientManager.isRedisConnected()) {
@@ -159,13 +196,32 @@ export async function startActivityRead(ctx: ConnectionContext, read: ActivityRe
       }
       const { publisher } = redisClientManager.getClients();
       wait = Number(
-        await publisher.eval(script, keys.length, ...keys, action, lease, read.fields, rows, bytes, profiles, limits),
+        await publisher.eval(
+          script,
+          keys.length,
+          ...keys,
+          action,
+          lease,
+          read.fields,
+          rows,
+          bytes,
+          profiles,
+          limits,
+          lane,
+        ),
       );
       if (!Number.isFinite(wait)) {
         throw new Error('Unavailable');
       }
     } catch {
       recordRead(ctx, read, 'unavailable');
+      // Aggregate-only summaries retain their per-process limit during outages.
+      // Never use local fallback for individual activity.
+      if (read.aggregatesOnly) {
+        // Recovery between start and finish cannot create a missing lease.
+        admittedLocally = true;
+        return;
+      }
       throw refusal(5, true);
     }
     if (wait || action === 'finish') {

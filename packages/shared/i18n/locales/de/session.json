@@ -489,7 +489,7 @@
       "cardLabelWithUser": "Beta-Video von @{{username}}",
       "cardLabel": "Beta-Video",
       "openError": "Dieser Link konnte nicht geöffnet werden",
-      "publicNotice": "Der Link wird auch bei einem privaten Konto öffentlich. Wer deinen Eintrag sehen kann, bleibt gleich.",
+      "publicNotice": "Alle, die diesen Boulder öffnen können, sehen deinen Link und deinen Namen, auch wenn dein Konto privat ist. Für deine Notizen, Versuche und das Datum gilt weiter die Sichtbarkeit des Eintrags.",
       "urlInvalid": "Muss ein Instagram- oder TikTok-Link sein",
       "shareTargetTitle": "Häng deine Beta an",
       "shareTargetPrompt": "Tipp den Boulder an, den du damit getoppt hast",

@@ -345,7 +345,7 @@
   },
   "videoRules": {
     "title": "Video rules",
-    "version": "Version {{version}}, December 28, 2026",
+    "version": "Version {{version}}, January 1, 2027",
     "intro": "You can post a video to a climb on Boardsesh, and comment on videos. You agree to these rules once, before your first video or comment. If there is something new to agree to, we ask you again before your next one.",
     "opening": "We're opening videos to a few climbers at a time, so you may not see them in your app yet.",
     "post": {
@@ -366,8 +366,8 @@
     },
     "watch": {
       "title": "Who can watch",
-      "everyone": "Videos are public. Everyone who can open the climb can watch, with or without an account.",
-      "account": "This includes earlier posts and posts from private accounts. A linked log keeps its own audience.",
+      "everyone": "When you post a public video, anyone who can open the climb can watch it and see your name, even if your account is private.",
+      "account": "Your log settings still apply to your notes, tries and date.",
       "wall": "On a private spray wall, only people who can see the wall can watch. If its owner makes the wall public, everyone can watch.",
       "share": "Climbers who can watch your video can put it next to one of their own and save or share the two as one video, also outside Boardsesh. That goes for private accounts and private spray walls too.",
       "remove": "You can delete your video whenever you want. If somebody saved a copy, we can't delete that one.",
@@ -403,7 +403,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: December 28, 2026",
+    "lastUpdated": "Last updated: January 1, 2027",
     "intro1": "Boardsesh is an open-source app for controlling climbing training boards (Kilter, Tension, MoonBoard) over Bluetooth. This policy explains what data we collect, why, and what we do with it.",
     "intro2ProductAnalytics": "The short version: we collect only what we need to make the app work. We do not sell your data, there are no ads in Boardsesh, and we do not share data with data brokers. We do advertise Boardsesh on Reddit and Instagram, and on our website analytics includes measuring those ads with Meta and Reddit, as described below.",
     "collect": {
@@ -443,7 +443,7 @@
     "videos": {
       "title": "Videos you post",
       "stored": "When you post a video to a climb, we store the video, its cover, its size and length, and its sound unless you turn that off. With it we store your account, the climb, the angle and the time you posted it. The file your phone sends can hold more, such as a part you cut off or the place where it was filmed. We make the video from that file and delete the file within about a week. Those details are not in the finished video, and nobody can watch the file itself.",
-      "watch": "Videos are public. Everyone who can open the climb can watch, with or without an account. This includes earlier posts and posts from private accounts. A linked log keeps its own audience. On a private spray wall, only people who can see the wall can watch. If its owner makes the wall public, everyone can watch. If someone loses access to a wall, a video they already opened can keep playing for them for up to two hours. Climbers who can watch your video can also save it next to one of their own and share that, also outside Boardsesh. We can’t delete those copies.",
+      "watch": "When you post a public video, anyone who can open the climb can watch it and see your name, even if your account is private. Your log settings still apply to your notes, tries and date. On a private spray wall, only people who can see the wall can watch. If its owner makes the wall public, everyone can watch. If someone loses access to a wall, a video they already opened can keep playing for them for up to two hours. Climbers who can watch your video can also save it next to one of their own and share that, also outside Boardsesh. We can’t delete those copies.",
       "reports": "If somebody reports a video, Boardsesh admins can watch it, and read the report and who sent it. We don't tell the climber who posted the video who that was. We keep a report as long as the video. If you delete your account, your reports stay without your name. If you ask us to look again at a video that we took down, we keep what you wrote at most as long as the video. If we stop you posting videos, we store that and when we did it, until we let you post again or you delete your account.",
       "deletion": "When you delete a video, nobody can play it any more and we delete its files. A phone that has already shown the cover can keep that picture for up to an hour. A video that we took down, or that the owner of a spray wall took off their wall, is deleted after 30 days, or once we've answered if you asked us to look again and that took longer. If you delete your account, your videos are deleted with it.",
       "rules": "We store which version of the video rules you agreed to, and when. We count how many videos are posted, ready, failed, reported and taken down, without who, which video or which climb.",

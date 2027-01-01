@@ -1,4 +1,4 @@
-import type { GraphQLResolveInfo } from 'graphql';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import { buildProgressCharts, climbKeyOf } from '@boardsesh/profile-stats';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type {
@@ -53,12 +53,24 @@ export const profileSummaryQueries = {
 
     const fields = selectedFieldNames(info);
     const chartInput = isFieldSelected(fields, 'charts') ? scope.charts : null;
+    if (
+      !viewerUserId &&
+      chartInput &&
+      (chartInput.timeframe === 'custom' ||
+        chartInput.angle != null ||
+        chartInput.fromDate != null ||
+        chartInput.toDate != null)
+    ) {
+      throw new GraphQLError('Sign in for custom chart dates or angles', { extensions: { code: 'UNAUTHENTICATED' } });
+    }
+    const chartsOnly = fields !== null && [...fields].every((name) => name === 'charts' || name === '__typename');
     const rows =
-      userId.trim() === '' ? [] : await selectProfileTickFacts(userId, viewerUserId, undefined, !!chartInput);
+      userId.trim() === ''
+        ? []
+        : await selectProfileTickFacts(userId, viewerUserId, undefined, !!chartInput, !chartsOnly);
     const charts = chartInput ? buildProgressCharts(rows, { ...scope, charts: chartInput }) : null;
     // The common Progress read needs neither board artwork nor a second walk
     // through every tick for the monthly and yearly recaps.
-    const chartsOnly = fields !== null && [...fields].every((name) => name === 'charts' || name === '__typename');
     const facts = chartsOnly ? [] : rows.map((row) => row.fact);
     const summary = summarizeProfileFacts(facts, scope, isOwner);
 

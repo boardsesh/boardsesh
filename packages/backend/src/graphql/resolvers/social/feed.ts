@@ -137,8 +137,8 @@ export const socialFeedQueries = {
       .limit(limit + 1)
       .offset(offset);
 
-    const hasMore = results.length > limit;
-    const resultRows = hasMore ? results.slice(0, limit) : results;
+    const hasMore = results.length > limit && offset + limit <= 1000;
+    const resultRows = results.slice(0, limit);
 
     const items = resultRows.map(
       ({
@@ -264,8 +264,8 @@ export const socialFeedQueries = {
       .limit(limit + 1)
       .offset(offset);
 
-    const hasMore = results.length > limit;
-    const resultRows = hasMore ? results.slice(0, limit) : results;
+    const hasMore = results.length > limit && offset + limit <= 1000;
+    const resultRows = results.slice(0, limit);
 
     const items = resultRows.map(
       ({

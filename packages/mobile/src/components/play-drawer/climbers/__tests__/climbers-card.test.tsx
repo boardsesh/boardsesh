@@ -309,6 +309,15 @@ describe('the Climbers card on a spray wall', () => {
 });
 
 describe('the Climbers card with no answer', () => {
+  it('shows the server delay when a reader needs to wait', async () => {
+    network.request = vi.fn().mockRejectedValue({
+      response: { errors: [{ extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 17 } }] },
+    });
+    renderCard();
+    expect(await screen.findByText('Too many attempts. Try again in 17 s.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
   it('says the request failed and tries again when asked', async () => {
     server.failing = () => true;
     renderCard();

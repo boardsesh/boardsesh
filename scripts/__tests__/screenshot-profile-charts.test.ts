@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { GET_PROFILE_CHARTS } from '../../packages/shared/graphql/src/operations/profile-summary';
 import { GET_USER_TICKS } from '../../packages/shared/graphql/src/operations/tick-pages';
 import { BOARD_TYPES } from '../../packages/shared/profile-stats/src/layouts';
-import { graphqlFixtureKey, type GraphqlFixtureFile } from '../lib/screenshot-fixtures';
+import {
+  formatScreenshotBackendLine,
+  parseScreenshotBackendLogLine,
+  graphqlFixtureKey,
+  type GraphqlFixtureFile,
+} from '../lib/screenshot-fixtures';
 import { replayProfileCharts } from '../lib/screenshot-profile-charts';
 
 const sha256Hex = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -58,6 +63,13 @@ function evidence() {
 }
 
 describe('Progress replay from recorded owner logbooks', () => {
+  it('distinguishes derived charts from exact fixture hits in capture logs', () => {
+    const entry = { event: 'derived', operationName: 'GetProfileCharts', hash12: '123456789abc' } as const;
+    const line = formatScreenshotBackendLine(entry);
+    expect(line).toContain('DERIVED graphql');
+    expect(parseScreenshotBackendLogLine(line)).toEqual(entry);
+  });
+
   it('returns selected aggregates across boards, preserving consensus grades and logged overrides', () => {
     const { replay } = evidence();
     const result = replay();

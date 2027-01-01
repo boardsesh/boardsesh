@@ -17,7 +17,7 @@ const post = (input: ReturnType<typeof makeInput>, ctx: ConnectionContext = clim
   climbVideoMutations.postClimbVideo(null, { input }, ctx);
 const remove = (id: string) => climbVideoMutations.deleteClimbVideo(null, { id }, climber());
 const accept = (version = CLIMB_VIDEO_RULES_VERSION, ctx: ConnectionContext = climber()) =>
-  climbVideoMutations.acceptClimbVideoRules(null, { version }, ctx);
+  climbVideoMutations.acceptClimbVideoRules(null, { version, displayedVersion: CLIMB_VIDEO_RULES_VERSION }, ctx);
 const access = (ctx: ConnectionContext = climber()) => climbVideoQueries.climbVideoAccess(null, {}, ctx);
 const accepted = () => db.select().from(acceptances).where(eq(acceptances.userId, world.people.owner));
 const acceptedBefore = () =>
@@ -51,6 +51,23 @@ describe('posting a video', () => {
     await expect(post(makeInput(), viewer(world.people.stranger))).rejects.toMatchObject(needsRules);
   });
 
+  it.each(['notice', 'public'])('keeps version acceptance separate from publishing in %s mode', async (mode) => {
+    vi.stubEnv('BOARDSESH_PUBLIC_BETA', mode);
+    const input = makeInput();
+    const confirmed = { ...input, confirmPublicBeta: true };
+    const needsConfirmation = refusedWith('PUBLIC_BETA_CONFIRMATION_REQUIRED');
+    await acceptedBefore();
+    await expect(post(input)).rejects.toMatchObject(needsConfirmation);
+    await expect(post(confirmed)).rejects.toMatchObject(needsRules);
+
+    // A current rules receipt still cannot stand in for confirming a video.
+    await accept((await access()).rulesVersion);
+    await expect(post(input)).rejects.toMatchObject(needsConfirmation);
+    expect(await world.row(input.id)).toBeUndefined();
+    expect(world.worker.calls).toEqual([]);
+    await expect(post(confirmed)).resolves.toMatchObject({ state: 'UPLOADING' });
+  });
+
   it('asks again for newer rules, but not about a video that was posted under the older ones', async () => {
     const input = makeInput();
     await accept();
@@ -69,6 +86,14 @@ describe('posting a video', () => {
 });
 
 describe('agreeing to the rules', () => {
+  it('never records the newer text when a bundle only echoes the server version', async () => {
+    const version = (await access()).rulesVersion;
+    for (const args of [{ version }, { version, displayedVersion: version - 1 }]) {
+      await expect(climbVideoMutations.acceptClimbVideoRules(null, args, climber())).rejects.toMatchObject(needsRules);
+    }
+    expect(await accepted()).toEqual([]);
+  });
+
   it('counts once, for the version that is there now', async () => {
     for (const version of [CLIMB_VIDEO_RULES_VERSION + 1, CLIMB_VIDEO_RULES_VERSION - 1, -1]) {
       await expect(accept(version)).rejects.toMatchObject(needsRules);

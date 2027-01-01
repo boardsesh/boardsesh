@@ -22,10 +22,7 @@ type PageProps = {
 
 type ProfileTranslate = Awaited<ReturnType<typeof getServerTranslation>>['t'];
 
-/**
- * What a chat app shows above the card: the hardest send, as the card's hero
- * does. Separate from the search title, which leads with what people type.
- */
+// Share the highest public grade without a separate individual history read.
 function buildProfileShareCopy(
   summary: ProfileOgSummary,
   displayName: string,
@@ -36,17 +33,9 @@ function buildProfileShareCopy(
     summary.sentBoardTypes.map(boardTypeLabel),
   );
   const count = summary.sentClimbCount;
-  const { hardestSend } = summary;
-
-  if (hardestSend?.grade) {
-    return {
-      ogTitle: t('metadata.profile.ogTitleSent', { name: displayName, grade: hardestSend.grade }),
-      ogDescription: t('metadata.profile.ogDescriptionHardest', { count, climb: hardestSend.climbName, boards }),
-    };
-  }
-  const ogTitle = t('metadata.profile.ogTitleNoSends', { name: displayName });
-  // Sends with none to name: every one can be on a community-hidden climb,
-  // which a card never features but the public stats still count.
+  const ogTitle = summary.highestGrade
+    ? t('metadata.profile.ogTitleSent', { name: displayName, grade: summary.highestGrade })
+    : t('metadata.profile.ogTitleNoSends', { name: displayName });
   if (count > 0) {
     return { ogTitle, ogDescription: t('metadata.profile.ogDescriptionCount', { count, boards }) };
   }

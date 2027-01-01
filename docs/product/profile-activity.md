@@ -17,7 +17,10 @@ The guest preview is picked once across board types before applying the page
 cursor, search, date, grade, status, setter or layout. The same rule applies
 to named sends, benchmark examples and synthetic daily groups. Chart totals
 use the existing summary window of up to 20,000 eligible entries. A chart
-request needs no raw history in the browser or app.
+request needs no raw history in the browser or app. Guest Progress charts
+accept preset timeframes. Custom dates and angle filters require sign-in.
+Public first-ascent credit pairs the name and date of the earliest send the
+viewer can read, including a send without a note.
 
 ## How the lists differ
 
@@ -56,11 +59,26 @@ before delivery.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Guest | 30 | 300 | 2 | 3,000 | 10 | 4 |
 | Account | 120 | 1,200 | 8 | 12,000 | 60 | 12 |
+| Guest, player | 60 | 600 | 4 | 6,000 | 10 | 8 |
+| Account, player | 360 | 6,000 | 24 | 60,000 | 60 | 18 |
+| Guest, older Progress | 30 | 300 | 2 | 3,000 | 10 | 12 |
+| Account, older Progress | 120 | 25,000 | 24 | 50,000 | 60 | 12 |
+
+The distinct profile count spans all rows of this table for the same reader,
+including guest chart queries. The other counters are separate so a ten-board
+Progress read or a busy player cannot use up the ordinary feed allowance.
+Only documents containing exclusively `userTicks` during compatibility, or
+exclusively `climbLogs`, `followingClimbAscents`, `climbVideos` and `betaLinks`,
+get their respective limits. Mixed reads use the ordinary limit. Per-operation
+caps also apply. Signed-in `climbLogs` allows 180 calls per minute. A test
+with 40 climbs and three Climbers sections plus a beta list per climb uses
+160 fields and 4,000 rows. This is a simulated request mix.
 
 A limited query returns `RATE_LIMITED` and `retryAfterSeconds`. A missing
 ledger returns `SERVICE_UNAVAILABLE`. Owner history uses a separate local
 request limit. Aggregate charts and owner sync and export paths remain
-available. Offset-based discovery stops at offset 1,000. Follow normal
+available. Redis reconnects with a maximum five-second interval. Aggregate-only
+charts keep their local limit during an outage. Offset-based discovery stops at offset 1,000. Follow normal
 cursors for signed-in profile history.
 
 ## Rollout
@@ -75,9 +93,13 @@ cursors for signed-in profile history.
    timestamp closes it. The grace period ends after 14 days.
 4. During compatibility, the old `userTicks` request can read a complete
    guest preview only when it contains all the public history. Signed-in
-   nonowners get at most 2,500 entries per board and a temporary 3,000-record
-   minute limit for this operation. Overflows and expired nonowner requests
-   return `UPDATE_REQUIRED` so a partial chart cannot be mistaken for a total.
+   nonowners get at most 2,500 entries per board. The owner’s legacy chart
+   request has a separate 20,000-row ceiling per board. Installed clients
+   without group continuations can read complete grouped pages up to 2,500
+   entries for their own logbook and 1,000 for other profiles during the
+   grace period. Owners keep this allowance after the deadline. Overflows
+   and retired nonowner `userTicks` requests return `UPDATE_REQUIRED` so a
+   partial result cannot be mistaken for a total.
 5. Check the per-minute `[Activity] Read quota` summaries for refusals,
    unavailable reads and old clients. To reopen bounded compatibility, clear
    the rollout timestamp. Keep the public video notice and activation on

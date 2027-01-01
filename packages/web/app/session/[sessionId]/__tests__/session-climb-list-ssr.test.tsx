@@ -7,9 +7,8 @@ import type { SessionWorkoutResult } from '@boardsesh/graphql/operations/session
 import SessionDetailContent from '../session-detail-content';
 
 /**
- * The share page's headline promise: the HTML a crawler (or anyone pasting the
- * link) receives already carries one real climb anchor per logged climb,
- * pointing at the board the tick was logged on.
+ * The loaded detail keeps one real climb anchor per logged climb.
+ * The initial page, which contains only the public summary, is tested in page-metadata.
  *
  * Neither `@/app/components/climb-list/static-climb-list` nor
  * `@/app/hooks/use-board-details-map` is mocked here — the sibling
@@ -37,10 +36,6 @@ vi.mock('@/app/components/i18n/locale-link', () => ({
 
 vi.mock('next-auth/react', () => ({
   useSession: () => ({ data: null, status: 'unauthenticated' }),
-}));
-
-vi.mock('@/app/hooks/use-session-detail', () => ({
-  useSessionDetail: ({ initialData }: { initialData: unknown }) => ({ session: initialData ?? null, isLoading: false }),
 }));
 
 vi.mock('@/app/hooks/use-session-workouts', () => ({

@@ -1,3 +1,4 @@
+import { CLIMB_VIDEO_RULES_VERSION } from '@boardsesh/shared-schema';
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -29,6 +30,7 @@ type VideoRulesOptions = {
 export function useVideoRules({ about = 'post', nested }: VideoRulesOptions = {}) {
   const { i18n } = useTranslation('video');
   const access = useClimbVideoAccess();
+  const needsUpdate = access.rulesVersion > CLIMB_VIDEO_RULES_VERSION;
   const generation = useAuthGeneration();
   const client = useQueryClient();
   const { effectiveOffline } = useConnectivity();
@@ -47,7 +49,7 @@ export function useVideoRules({ about = 'post', nested }: VideoRulesOptions = {}
     [show],
   );
   const agree = async () => {
-    if (isBusy.current || !asked) {
+    if (isBusy.current || !asked || needsUpdate) {
       return;
     }
     isBusy.current = true;
@@ -81,7 +83,7 @@ export function useVideoRules({ about = 'post', nested }: VideoRulesOptions = {}
         visible={visible}
         isAgreeing={isAgreeing}
         isOffline={effectiveOffline}
-        trouble={trouble}
+        trouble={needsUpdate ? 'update' : trouble}
         onAgree={() => void agree()}
         onReadRules={() => void openExternalUrl(videoRulesUrl(i18n.language), 'video-rules')}
         onClose={close}

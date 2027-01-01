@@ -116,8 +116,7 @@ void describe('privateSafeFirstAscentName', () => {
     const sendQuery = rendered.slice(rendered.indexOf('FROM boardsesh_ticks privacy_fa_tick'));
     const beforePick = sendQuery.slice(0, sendQuery.indexOf('ORDER BY privacy_fa_tick.climbed_at ASC'));
     assert.match(beforePick, /content_privacy/);
-    assert.match(beforePick, /privacy_fa_tick\.user_id = \$\d+ or EXISTS \(SELECT 1 FROM user_follows/i);
-    assert.match(beforePick, /privacy_fa_profile\.is_private IS NOT TRUE AND privacy_fa_tick\.comment ~ '\\S'/);
+    assert.doesNotMatch(beforePick, /privacy_fa_tick\.comment/);
     assert.doesNotMatch(rendered, /THEN COALESCE\(privacy_fa_profile\.display_name, privacy_fa_user\.name\) ELSE NULL/);
     // The stored credit is still distrusted for a climb that has, or once had, a Boardsesh author.
     assert.match(rendered, /privacy_fa_owned\.user_id IS NOT NULL OR privacy_fa_owned\.is_boardsesh_authored/);

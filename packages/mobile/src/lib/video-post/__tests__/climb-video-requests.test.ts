@@ -10,7 +10,7 @@ import {
   visitWithTypeInfo,
   type DocumentNode,
 } from 'graphql';
-import { typeDefs } from '@boardsesh/shared-schema';
+import { CLIMB_VIDEO_RULES_VERSION, typeDefs } from '@boardsesh/shared-schema';
 
 const { server } = vi.hoisted(() => ({
   server: {
@@ -134,7 +134,11 @@ beforeEach(() => {
 describe('requests about climb videos, reports and blocks', () => {
   it.each<[string, () => Promise<unknown>, object | undefined]>([
     ['climbVideoAccess', () => requests.climbVideoAccess(), undefined],
-    ['acceptClimbVideoRules', () => requests.acceptClimbVideoRules(3), { version: 3 }],
+    [
+      'acceptClimbVideoRules',
+      () => requests.acceptClimbVideoRules(3),
+      { version: 3, displayedVersion: CLIMB_VIDEO_RULES_VERSION },
+    ],
     ['postClimbVideo', () => requests.postClimbVideo(post), { input: post }],
     ['climbVideos', () => requests.climbVideos('kilter', 'abc'), { boardName: 'kilter', climbUuid: 'abc' }],
     ['userVideos', () => requests.userVideos('kim', 20, 40), { userId: 'kim', limit: 20, offset: 40 }],

@@ -24,14 +24,14 @@ const ctx = (userId: string) => ({ userId, isAuthenticated: true, connectionId: 
 beforeAll(async () => {
   await db.insert(schema.users).values(users.map((id) => ({ id, name: id, email: `${id}@test.invalid` })));
   await db.insert(schema.userProfiles).values([
-    { userId: privateSender, isPrivate: true, privacyRevision: 1 },
+    { userId: privateSender, isPrivate: true, privacyRevision: 2 },
     { userId: noted, isPrivate: false, displayName: 'Visible sender' },
   ]);
   await db.insert(schema.userFollows).values([
     { followerId: follower, followingId: quiet },
     { followerId: blocked, followingId: noted },
   ]);
-  await db.insert(schema.userBlocks).values({ blockerId: noted, blockedId: blocked });
+  await db.insert(schema.userBlocks).values([quiet, noted].map((blockerId) => ({ blockerId, blockedId: blocked })));
   await db.insert(schema.boardClimbs).values([
     { ...scope, uuid: climbUuid, name: 'App climb', userId: setter, isListed: true },
     { ...scope, uuid: imported, name: 'Manufacturer climb', isListed: true },
@@ -87,7 +87,7 @@ describe('first-ascent credits in downloaded stats', () => {
   it.each([
     ['the sender', quiet, quiet, 1],
     ['an approved follower', follower, quiet, 3],
-    ['the setter who follows nobody', setter, 'Visible sender', 4],
+    ['a non-follower reading a public send without a note', setter, quiet, 3],
   ] as const)('pairs the first eligible name and date for %s', async (_, viewer, name, day) => {
     const rows = await pull(viewer);
     expect(rows.find((row) => row.climb_uuid === climbUuid)).toMatchObject({
@@ -100,16 +100,16 @@ describe('first-ascent credits in downloaded stats', () => {
     });
   });
 
-  it('returns neither field when the only eligible sender has blocked the viewer', async () => {
+  it('returns neither field when both eligible senders have blocked the viewer', async () => {
     const rows = await pull(blocked);
     expect(rows.find((row) => row.climb_uuid === climbUuid)).toMatchObject({ fa_username: null, fa_at: null });
   });
 
-  it('picks the same noted send for snapshot supplements and the exact saved-climb mirror', async () => {
+  it('picks the same unannotated send for snapshot supplements and the exact saved-climb mirror', async () => {
     const credit = {
       climb_uuid: climbUuid,
-      fa_username: 'Visible sender',
-      fa_at: expect.stringContaining(when(4).slice(0, 19)),
+      fa_username: quiet,
+      fa_at: expect.stringContaining(when(3).slice(0, 19)),
     };
     expect(await pull(setter, true)).toContainEqual(expect.objectContaining(credit));
     const mirrored = await syncQueries.syncClimbDocuments(undefined, { ...scope, climbUuid }, ctx(setter));

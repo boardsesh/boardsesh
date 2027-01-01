@@ -1421,7 +1421,8 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
         try {
           const charts = replayProfileCharts(query, parsedBody.variables, manifest, readFixture, sha256Hex);
           if (charts) {
-            return hit(JSON.stringify(charts));
+            emit({ event: 'derived', operationName, hash12 });
+            return sendResponse(JSON.stringify(charts));
           }
         } catch {
           return missGraphql(operationName, 'unreadable-fixture');
@@ -1430,8 +1431,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       const replayDefault = hasRecordedFixture ? null : replayDefaultResponse(operationName);
       if (replayDefault) {
         emit({ event: 'default', operationName, hash12 });
-        sendResponse(JSON.stringify(replayDefault.response));
-        return;
+        return sendResponse(JSON.stringify(replayDefault.response));
       }
       missGraphql(operationName, 'no-fixture');
       return;

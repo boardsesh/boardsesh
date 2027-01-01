@@ -64,6 +64,27 @@ beforeEach(() => {
 });
 
 describe('You page read freshness', () => {
+  it('keeps Progress mounted for a filter change and clears it for another profile', async () => {
+    const { wrapper } = makeWrapper();
+    const { result, rerender } = renderHook(
+      ({ userId, boardType }) =>
+        useProfileCharts(userId, {
+          period: 'allTime',
+          boardType,
+          charts: { gradeFormat: 'v-grade', comparisonMode: 'trailing', timeframe: 'all' },
+        }),
+      { wrapper, initialProps: { userId: 'user-1', boardType: 'kilter' } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    requestMock.mockImplementation(() => new Promise(() => {}));
+    rerender({ userId: 'user-1', boardType: 'tension' });
+    expect(result.current.isPending).toBe(false);
+    expect(result.current.isPlaceholderData).toBe(true);
+    expect(result.current.data?.activityCount).toBe(0);
+    rerender({ userId: 'user-2', boardType: 'tension' });
+    expect(result.current.data).toBeUndefined();
+  });
+
   it('retires a mounted chart immediately when a different viewer signs in', async () => {
     const { wrapper } = makeWrapper();
     requestMock.mockResolvedValueOnce({ profileSummary: { charts: { activityCount: 42 } } });

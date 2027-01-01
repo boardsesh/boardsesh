@@ -36,8 +36,8 @@ What happens to it:
 |---|---|---|
 | The video comes on a log, or on another one | Go along with the video | Stay |
 | The video is hidden or taken down | Gone until it is back | Stay |
-| Its climber deletes the video | Move to the log, with the reports and the notices | Stay |
-| The same, but it was hidden, on no log, or the climber goes unnamed there | Go with the video | Stay |
+| Its climber deletes a visible video with an attributed log | Move to the log with reports and notices. In public mode both must be publicly readable. | Stay |
+| The video was hidden, missing its log, anonymous there, or in public mode linked to a restricted log | Remove the video’s comments, likes and notices | Stay |
 | A taken-down video runs out after 30 days | Go with the video | Stay |
 | The log is deleted, and the video stays | Stay | Go with the log |
 

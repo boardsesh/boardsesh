@@ -186,6 +186,21 @@ describe('after the app was closed', () => {
       ['preparing', false],
     ]);
     expect(jobs.leftovers().map(({ send }) => send.confirmPublicBeta)).toEqual([true]);
+    for (const app of [jobs, start()]) {
+      expect(
+        app
+          .views()
+          .slice(0, 2)
+          .map((v) => v.status),
+      ).toEqual(
+        Array(2).fill({
+          kind: 'failed',
+          reason: 'public-confirmation',
+          canTryAgain: false,
+        }),
+      );
+      expect(app.tryAgain(uuid(11))).toBeNull();
+    }
   });
 
   it('leaves Wi-Fi jobs visible but unable to upload in an older app', () => {

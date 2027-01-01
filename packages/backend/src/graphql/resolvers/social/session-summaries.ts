@@ -5,6 +5,7 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { getGradeLabel, sessionCoMemberCondition } from '@boardsesh/db/queries';
 import { getLayoutDisplayName } from '@boardsesh/profile-stats';
 import type { ConnectionContext, LogbookSession } from '@boardsesh/shared-schema';
+import { legacyChartsOpen } from '../../activity-quota';
 import { db } from '../../../db/client';
 import { boardIdentityVisibleCondition, userActivityVisibilityCondition } from '../../../services/privacy';
 import { AscentFeedInputSchema } from '../../../validation/schemas';
@@ -414,12 +415,23 @@ export const logbookSessionFeedQueries = {
     ctx?: ConnectionContext,
     info?: GraphQLResolveInfo,
   ) => {
-    const result = await tickQueries.userGroupedAscentsFeed(parent, args, ctx);
-    if (result.nextGroupPage && !isFieldSelected(selectedFieldNames(info), 'nextGroupPage')) {
+    const viewer = sessionViewerId(ctx);
+    const canContinue = isFieldSelected(selectedFieldNames(info), 'nextGroupPage');
+    // A deployed client advances by whole groups. Keep complete rows within
+    // a finite allowance until it can continue in the middle of a group.
+    let rowLimit = 100;
+    if (!canContinue && viewer) {
+      if (viewer === args.userId) {
+        rowLimit = 2500;
+      } else if (legacyChartsOpen()) {
+        rowLimit = 1000;
+      }
+    }
+    const result = await tickQueries.userGroupedAscentsFeed(parent, { ...args, rowLimit }, ctx);
+    if (result.nextGroupPage && !canContinue) {
       // A client advancing by group count would silently skip the rest of a split group.
       throw new GraphQLError('Update to continue this logbook', { extensions: { code: 'UPDATE_REQUIRED' } });
     }
-    const viewer = sessionViewerId(ctx);
     const requiresSignIn =
       !viewer &&
       !result.hasMore &&

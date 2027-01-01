@@ -36,24 +36,23 @@ describe('useSessionDetail', () => {
     mockRequest.mockResolvedValue({ sessionDetail: memberCopy });
   });
 
-  it('refetches the signed-out server copy once a signed-in viewer’s token is in', async () => {
+  it('loads a signed-in viewer’s copy when their token is ready', async () => {
     mockUseWsAuthToken.mockReturnValue({ token: 'test-token', isAuthenticated: true, isLoading: false, error: null });
 
-    const { result } = renderHook(() => useSessionDetail({ sessionId: 'session-1', initialData: serverCopy }), {
+    const { result } = renderHook(() => useSessionDetail({ sessionId: 'session-1' }), {
       wrapper: createQueryWrapper(),
     });
 
-    expect(result.current.session).toBe(serverCopy);
+    expect(result.current.session).toBeNull();
     await waitFor(() => expect(result.current.session).toEqual(memberCopy));
     expect(mockRequest).toHaveBeenCalledTimes(1);
   });
 
   it('refetches when the token arrives after the first render', async () => {
     mockUseWsAuthToken.mockReturnValue({ token: null, isAuthenticated: false, isLoading: true, error: null });
-    const { result, rerender } = renderHook(
-      () => useSessionDetail({ sessionId: 'session-1', initialData: serverCopy }),
-      { wrapper: createQueryWrapper() },
-    );
+    const { result, rerender } = renderHook(() => useSessionDetail({ sessionId: 'session-1' }), {
+      wrapper: createQueryWrapper(),
+    });
     expect(mockRequest).not.toHaveBeenCalled();
 
     mockUseWsAuthToken.mockReturnValue({ token: 'test-token', isAuthenticated: true, isLoading: false, error: null });
@@ -82,17 +81,5 @@ describe('useSessionDetail', () => {
     });
     expect(result.current.isError).toBe(true);
     expect(mockRequest).not.toHaveBeenCalled();
-  });
-
-  it('keeps the server copy for a signed-out reader', () => {
-    vi.mocked(useSessionUserId).mockReturnValue(null);
-    mockUseWsAuthToken.mockReturnValue({ token: null, isAuthenticated: false, isLoading: false, error: null });
-
-    const { result } = renderHook(() => useSessionDetail({ sessionId: 'session-1', initialData: serverCopy }), {
-      wrapper: createQueryWrapper(),
-    });
-
-    expect(mockRequest).not.toHaveBeenCalled();
-    expect(result.current.session).toBe(serverCopy);
   });
 });

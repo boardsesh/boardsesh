@@ -879,7 +879,7 @@ export const tickQueries = {
    */
   userGroupedAscentsFeed: async (
     _: unknown,
-    { userId, input }: { userId: string; input?: Record<string, unknown> },
+    { userId, input, rowLimit = 100 }: { userId: string; input?: Record<string, unknown>; rowLimit?: number },
     ctx?: ConnectionContext,
   ): Promise<{
     groups: unknown[];
@@ -982,7 +982,6 @@ export const tickQueries = {
       sql` `,
     )} END`;
     const skip = validatedInput.groupItemOffset ?? 0;
-    const rowLimit = 100;
     const tickRows = await db
       .select({
         tick: dbSchema.boardseshTicks,

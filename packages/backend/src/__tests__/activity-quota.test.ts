@@ -27,6 +27,9 @@ const schema = buildSchema(`
     sessionDetail(sessionId:ID!):SessionDetail
     userTicksPage(userId:ID!):[Group!]!
     profileSummary(userId:ID!):ProfileSummary!
+    userTicks(userId:ID!):[Tick!]!
+    climbLogs:[Tick!]!
+    betaLinks:[Tick!]!
     searchUsers(offset:Int):[Tick!]!
   }
 `);
@@ -44,6 +47,9 @@ function operation(
     rootValue: {
       userTicksPage: () => [{ logs }],
       searchUsers: () => logs,
+      userTicks: () => logs,
+      climbLogs: () => logs,
+      betaLinks: () => logs,
       profileSummary: () => ({ charts: logs, topSends: logs }),
     },
   };
@@ -146,6 +152,13 @@ it('allows aggregate-only charts and verified owners when shared admission is do
       operation(ctx, 371, '{profileSummary(userId:"one"){bars:charts{uuid}}}'),
     );
     expect(charts.errors).toBeUndefined();
+    const request = operation(ctx, 1, '{profileSummary(userId:"one"){charts{uuid}}}');
+    const recovered = await executeActivity(request, () => {
+      state.mockReturnValue(true);
+      return execute(request);
+    });
+    expect(recovered.errors).toBeUndefined();
+    state.mockReturnValue(false);
     const featured = await executeSocketActivity(
       operation(ctx, 1, '{profileSummary(userId:"one"){bars:topSends{uuid}}}'),
     );
@@ -198,4 +211,62 @@ it('meters signed-in daily previews even for a grade-only selection', () => {
   expect(
     activityFields(operation({ ...ctx, isAuthenticated: true, userId: 'reader' }, 1, query))?.read.profiles,
   ).toEqual(['somebody']);
+});
+
+it('handles ten installed Progress board queries without blocking a later feed read', async () => {
+  vi.stubEnv('LOGBOOK_CLIENT_ROLLOUT_AT', '');
+  for (const ctx of [visitor(), { ...visitor(), isAuthenticated: true, userId: randomUUID() }]) {
+    const spans = Array.from({ length: 10 }, (_, index) =>
+      executeSocketActivity(
+        operation(ctx, ctx.isAuthenticated ? ([2000, 1200][index] ?? 0) : 2, '{userTicks(userId:"other"){uuid}}'),
+      ),
+    );
+    for (const result of await Promise.all(spans)) {
+      expect(result.errors).toBeUndefined();
+    }
+    expect((await executeSocketActivity(operation(ctx, 20, '{searchUsers{uuid}}'))).errors).toBeUndefined();
+  }
+});
+
+it('shares the distinct profile cap across guest charts, legacy requests and both transports', async () => {
+  const ctx = visitor();
+  for (let i = 0; i < 10; i++) {
+    const result = await executeSocketActivity(operation(ctx, 1, `{profileSummary(userId:"u${i}"){charts{uuid}}}`));
+    expect(result.errors).toBeUndefined();
+  }
+  const result = await executeSocketActivity(operation(ctx, 1, '{userTicks(userId:"last"){uuid}}'));
+  expect(result.errors?.[0].extensions.code).toBe('RATE_LIMITED');
+});
+
+it('keeps mixed aliases on the ordinary allowance and never exempts them during outages', async () => {
+  const ctx = visitor();
+  for (const query of [
+    '{climbLogs{uuid} userTicksPage(userId:"other"){logs{uuid}}}',
+    '{userTicks(userId:"other"){uuid} searchUsers{uuid}}',
+    '{profileSummary(userId:"other"){charts{uuid}} betaLinks{uuid}}',
+  ]) {
+    expect(activityFields(operation(ctx, 1, query))?.read).toMatchObject({
+      legacy: false,
+      player: false,
+      aggregatesOnly: false,
+    });
+  }
+});
+
+it('keeps the player usable across 40 climbs without consuming the feed allowance', async () => {
+  const ctx = { ...visitor(), userId: randomUUID(), isAuthenticated: true };
+  const play = (count: number) => executeSocketActivity(operation(ctx, count, '{climbLogs{uuid}}'));
+  for (let i = 0; i < 40; i++) {
+    const card = await Promise.all([
+      play(20),
+      play(20),
+      play(50),
+      executeSocketActivity(operation(ctx, 10, '{betaLinks{uuid}}')),
+    ]);
+    for (const result of card) {
+      expect(result.errors).toBeUndefined();
+    }
+  }
+  expect((await play(6001)).errors?.[0].extensions.code).toBe('RATE_LIMITED');
+  expect((await executeSocketActivity(operation(ctx, 50))).errors).toBeUndefined();
 });

@@ -223,11 +223,16 @@ export const climbVideoMutations = {
     return describeUpload(video, clip, ctx.userId);
   },
 
-  acceptClimbVideoRules: async (_: unknown, { version }: { version: number }, ctx: ConnectionContext) => {
+  acceptClimbVideoRules: async (
+    _: unknown,
+    { version, displayedVersion }: { version: number; displayedVersion?: number | null },
+    ctx: ConnectionContext,
+  ) => {
     requireAuthenticated(ctx);
     await applyRateLimit(ctx, 10, 'climb-video-rules');
-    // Nobody can agree to rules they were not shown, an older version or one to come.
-    if (version !== CLIMB_VIDEO_RULES_VERSION) {
+    // Older apps echo the server version while showing bundled text. This receipt
+    // never replaces the public sharing decision checked separately in reserveVideo.
+    if (version !== CLIMB_VIDEO_RULES_VERSION || displayedVersion !== version) {
       throw refusal('CLIMB_VIDEO_RULES');
     }
     await acceptRules(ctx.userId!, version);

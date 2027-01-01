@@ -7,6 +7,7 @@ import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import {
   GET_PROFILE_CHARTS,
   type GetProfileChartsQueryResponse,
+  type ProfileChartData,
   type ProfileSummaryInput,
   GET_USER_PROFILE_STATS,
   type GetUserProfileStatsQueryVariables,
@@ -28,7 +29,13 @@ import {
   buildStatisticsSummary,
   colorVPointsTimeline,
 } from '../utils/chart-data-builders';
-import { guardedFetch, isSessionSuperseded, shouldRetryQuery } from '@/app/lib/auth/session-guard';
+import {
+  guardedFetch,
+  isSessionSuperseded,
+  sessionViewerKey,
+  sessionViewerOf,
+  shouldRetryQuery,
+} from '@/app/lib/auth/session-guard';
 
 type InitialData = {
   initialProfile?: UserProfile;
@@ -58,7 +65,7 @@ const PROFILE_STALE_TIME_MS = 30 * 1000;
 // Only the browser needs to match the lifetime of the persisted IDB cache.
 const PROFILE_GC_TIME_MS = typeof window === 'undefined' ? Infinity : PERSIST_MAX_AGE_MS;
 const STATS_QUERY_KEYS = ['userTicks', 'userProfileStats', 'userClimbPercentile'];
-const ACTIVITY_QUERY_KEYS = new Set([...STATS_QUERY_KEYS, 'userBetaLinks']);
+const ACTIVITY_QUERY_KEYS = new Set([...STATS_QUERY_KEYS, 'userBetaLinks', 'ascentsFeed']);
 
 export function useProfileData(userId: string, initialData?: InitialData) {
   const { data: session, status: sessionStatus } = useBrowserSession();
@@ -69,7 +76,9 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   const isRestoring = useIsRestoring();
 
   const [selectedBoard, setSelectedBoard] = useState<string>('all');
-  const [unifiedTimeframe, setUnifiedTimeframe] = useState<UnifiedTimeframeType>('all');
+  const [timeframe, setUnifiedTimeframe] = useState<UnifiedTimeframeType>('all');
+  const allowCustomDates = !!session?.user?.id;
+  const unifiedTimeframe = !allowCustomDates && timeframe === 'custom' ? 'all' : timeframe;
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
 
@@ -205,6 +214,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // partial data), but their failures shouldn't be silent in logs/Sentry.
 
   const timeZone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
+  const chartViewer = sessionViewerKey(sessionViewerOf(session));
   const chartInput: ProfileSummaryInput = {
     period: 'allTime',
     boardType: selectedBoard === 'all' ? null : selectedBoard,
@@ -213,14 +223,20 @@ export function useProfileData(userId: string, initialData?: InitialData) {
       comparisonMode: 'trailing',
       timeframe: unifiedTimeframe,
       gradeFormat,
-      fromDate: fromDate || null,
-      toDate: toDate || null,
+      fromDate: unifiedTimeframe === 'custom' ? fromDate || null : null,
+      toDate: unifiedTimeframe === 'custom' ? toDate || null : null,
     },
   };
-  const chartsQuery = useQuery({
+  const chartsQuery = useQuery<ProfileChartData>({
     // Preserve the invalidation prefix while keeping old raw-tick caches and
     // every viewer, zone and chart scope in separate entries.
-    queryKey: ['userTicks', userId, 'charts', session?.user?.id ?? null, chartInput],
+    queryKey: ['userTicks', userId, 'charts', chartViewer, chartInput] as const,
+    placeholderData: (previous, query) => {
+      if (!activityEnabled || !query || query.state.isInvalidated) {
+        return undefined;
+      }
+      return query.queryKey[1] === userId && query.queryKey[3] === chartViewer ? previous : undefined;
+    },
     enabled: activityEnabled,
     queryFn: async ({ signal }) => {
       const response = await createGraphQLHttpClient(token).request<GetProfileChartsQueryResponse>({
@@ -328,7 +344,14 @@ export function useProfileData(userId: string, initialData?: InitialData) {
 
   const profileStats = activityVisible ? (profileStatsQuery.data ?? null) : null;
   const percentile = activityVisible ? (percentileQuery.data ?? null) : null;
-  const charts = activityVisible ? chartsQuery.data : undefined;
+  // A paused filter request no longer shows a refresh indicator. Do not
+  // let the previous scope's chart stand in as the result for this one.
+  const showChart = activityEnabled && (!chartsQuery.isPlaceholderData || chartsQuery.isFetching);
+  const charts = showChart ? chartsQuery.data : undefined;
+  const chartsUnavailable = activityEnabled && !charts && (chartsQuery.isPaused || chartsQuery.isError);
+  const chartFailure = chartsUnavailable
+    ? { offline: chartsQuery.isPaused, retry: () => void chartsQuery.refetch() }
+    : null;
 
   const setProfile = useCallback(
     (next: UserProfile) => {
@@ -344,7 +367,7 @@ export function useProfileData(userId: string, initialData?: InitialData) {
   // data to render — if SSR seeded `initialData` we want to render immediately
   // even while the persister is still hydrating from IDB in the background.
   const loading = !notFound && !profile && (maskGrant || isRestoring || profileQuery.isPending);
-  const loadingAggregated = activityVisible && !chartsQuery.data && (isRestoring || chartsQuery.isPending);
+  const loadingAggregated = activityVisible && !charts && !chartFailure && (isRestoring || chartsQuery.isPending);
   const loadingProfileStats = activityVisible && !profileStats && (isRestoring || profileStatsQuery.isPending);
 
   const statisticsSummary = useMemo(
@@ -371,6 +394,9 @@ export function useProfileData(userId: string, initialData?: InitialData) {
     setSelectedBoard,
 
     // Unified filters
+    allowCustomDates,
+    refreshingCharts: showChart && chartsQuery.isPlaceholderData,
+    chartFailure,
     unifiedTimeframe,
     setUnifiedTimeframe,
     fromDate,

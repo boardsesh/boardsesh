@@ -36,7 +36,7 @@ import { resetAllRateLimits } from '../utils/rate-limiter';
 // set it: a private account, a followers-only tick on it, or an author who has
 // since deleted their account changes nothing. A draft is its owner's alone,
 // by uuid too. An unlisted climb is out of the lists but still opens by uuid.
-// First-ascent credit follows the earliest send this viewer may discover.
+// First-ascent credit follows the earliest send this viewer may read.
 // Who set a published, listed climb is public with it (#6418): its account id,
 // and the account behind its setter name, go to everyone. What a private
 // account keeps private is its activity.
@@ -463,7 +463,7 @@ describeWithDatabase('a published climb is public everywhere (real DB)', () => {
     }
   });
 
-  it('credits and dates the first send the viewer may discover', async () => {
+  it('credits and dates the first send the viewer may read', async () => {
     const firstAscent = async (ctx: ConnectionContext) => {
       const [row] = await climbQueries.climbStatsForAngles(
         undefined,

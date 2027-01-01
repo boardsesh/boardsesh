@@ -4,6 +4,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import CircularProgress from '@mui/material/CircularProgress';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -74,6 +76,7 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
   const { t } = useTranslation('feed');
   const resolvedSubmitLabel = submitLabel ?? t('betaVideos.shareBeta');
   const [url, setUrl] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
   const [isLaunchingInstagram, setIsLaunchingInstagram] = useState(false);
   const { token } = useWsAuthToken();
   const queryClient = useQueryClient();
@@ -95,7 +98,11 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
 
   useEffect(() => {
     setUrl('');
-  }, [resetTrigger]);
+  }, [resetTrigger, boardType, climbUuid]);
+
+  useEffect(() => {
+    setConfirmed(false);
+  }, [resetTrigger, boardType, climbUuid, angle, tickUuid, token]);
 
   const trimmed = url.trim();
   const validationError = trimmed && !isBetaVideoUrl(trimmed) ? BETA_VIDEO_URL_VALIDATION_MESSAGE : null;
@@ -113,7 +120,7 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
           link: trimmed,
           angle: angle ?? undefined,
           tickUuid: tickUuid ?? undefined,
-          confirmPublicBeta: true,
+          confirmPublicBeta: confirmed,
         },
       };
       await client.request<AttachBetaLinkMutationResponse>(ATTACH_BETA_LINK, variables);
@@ -129,6 +136,7 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
       track('Beta Video Added', { boardType, climbUuid, tickUuid, platform });
       showMessage(t('betaVideos.addedToast'), 'success');
       setUrl('');
+      setConfirmed(false);
       onSuccess?.();
     },
     onError: (error) => {
@@ -142,7 +150,8 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
     },
   });
 
-  const canSubmit = !!trimmed && !validationError && !mutation.isPending;
+  const canConfirm = !!token && !!trimmed && !validationError && !mutation.isPending;
+  const canSubmit = canConfirm && confirmed;
 
   const handleCopyAndOpenInstagram = async () => {
     if (!instagramCaption || isLaunchingInstagram) {
@@ -182,27 +191,41 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
 
   const urlFieldLabel = climbName ? t('betaVideos.urlLabelForClimb', { name: climbName }) : t('betaVideos.urlLabel');
   const urlField = (
-    <TextField
-      autoFocus={autoFocus}
-      fullWidth
-      placeholder={t('betaVideos.urlPlaceholder')}
-      label={showStepsGuide ? undefined : urlFieldLabel}
-      inputProps={showStepsGuide ? { 'aria-label': urlFieldLabel } : undefined}
-      value={url}
-      onChange={(e) => setUrl(e.target.value)}
-      error={!!validationError}
-      helperText={
-        <>
-          {validationError ?? helperText ?? t('betaVideos.defaultHelper')} {t('betaVideos.publicNotice')}
-        </>
-      }
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' && canSubmit) {
-          e.preventDefault();
-          mutation.mutate();
+    <>
+      <TextField
+        autoFocus={autoFocus}
+        fullWidth
+        placeholder={t('betaVideos.urlPlaceholder')}
+        label={showStepsGuide ? undefined : urlFieldLabel}
+        inputProps={showStepsGuide ? { 'aria-label': urlFieldLabel } : undefined}
+        value={url}
+        disabled={mutation.isPending}
+        onChange={(event) => {
+          setUrl(event.target.value);
+          setConfirmed(false);
+        }}
+        error={!!validationError}
+        helperText={validationError ?? helperText ?? t('betaVideos.defaultHelper')}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            if (canSubmit) {
+              mutation.mutate();
+            }
+          }
+        }}
+      />
+      <FormControlLabel
+        control={
+          <Checkbox checked={confirmed} disabled={!canConfirm} onChange={(_, checked) => setConfirmed(checked)} />
         }
-      }}
-    />
+        label={
+          <Typography variant="body2" color="text.primary">
+            {t('betaVideos.publicNotice')}
+          </Typography>
+        }
+      />
+    </>
   );
 
   const instagramButton = instagramCaption ? (
@@ -219,7 +242,13 @@ const AttachBetaLinkForm: React.FC<AttachBetaLinkFormProps> = ({
 
   const cancelButton =
     showCancel && onCancel ? (
-      <Button onClick={onCancel} disabled={mutation.isPending}>
+      <Button
+        onClick={() => {
+          setConfirmed(false);
+          onCancel();
+        }}
+        disabled={mutation.isPending}
+      >
         {t('betaVideos.cancel')}
       </Button>
     ) : null;

@@ -45,6 +45,7 @@ export default function BeforeYouPostSheet({
   const { t } = useTranslation('video');
   const { systemColors, brandColors } = useTheme();
   const troubles: Record<RulesTrouble, string> = {
+    update: t('rules.update'),
     newer: t('rules.newer'),
     busy: t('rules.busy'),
     failed: t('rules.failed'),
@@ -83,7 +84,7 @@ export default function BeforeYouPostSheet({
             kind: 'send',
             label: t('rules.agree'),
             onPress: onAgree,
-            disabled: isOffline,
+            disabled: isOffline || trouble === 'update',
             loading: isAgreeing,
             prominent: true,
           }}

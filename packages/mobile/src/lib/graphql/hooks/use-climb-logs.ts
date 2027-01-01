@@ -18,6 +18,8 @@ export type ClimbLogsPage = GetClimbLogsQueryResponse['climbLogs'] & {
 };
 
 const PAGE_SIZE = 20;
+// The card and full list share the same viewer-scoped results during a short visit.
+const VISIT_MS = 30_000;
 /** The most the server ranks for `likeMe`. It hands them back in one answer, with no cursor. */
 const LIKE_ME_LIMIT = 50;
 const EMPTY_PAGE: ClimbLogsPage = { items: [], cursor: null, hasMore: false };
@@ -119,7 +121,7 @@ export function useClimbLogs({
       }),
     getNextPageParam: (lastPage) => (lastPage.hasMore ? (lastPage.cursor ?? undefined) : undefined),
     enabled: enabled && ready && !!climbUuid,
-    staleTime: 0,
+    staleTime: boardName === 'spray' ? 0 : VISIT_MS,
   });
 }
 
@@ -155,8 +157,7 @@ export function useLikeMeClimbLogs({
         limit: LIKE_ME_LIMIT,
       }),
     enabled: enabled && isAuthenticated && !!viewerId && !!climbUuid && boardName !== 'spray',
-    // Recheck eligibility whenever this query is mounted again.
-    staleTime: 0,
+    staleTime: VISIT_MS,
   });
 }
 

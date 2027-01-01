@@ -11,8 +11,6 @@
       "titleWithBoard": "Le session di {{name}} su {{board}}",
       "ogTitleSent": "{{name}} ha chiuso un {{grade}}",
       "ogTitleNoSends": "{{name}} su Boardsesh",
-      "ogDescriptionHardest_one": "{{climb}} è il primo blocco chiuso su {{boards}}. Guarda il diario.",
-      "ogDescriptionHardest_other": "{{climb}} è il più duro di {{count}} blocchi chiusi su {{boards}}. Guarda il diario.",
       "ogDescriptionCount_one": "{{count}} blocco chiuso su {{boards}}. Guarda il diario.",
       "ogDescriptionCount_other": "{{count}} blocchi chiusi su {{boards}}. Guarda il diario.",
       "ogDescriptionNoSends": "Ancora nessuna ripetizione registrata. Guarda il profilo."

@@ -79,7 +79,6 @@ export const GET_USER_ASCENTS_FEED_WITH_SESSIONS = gql`
       }
       totalCount
       hasMore
-      requiresSignIn
     }
   }
 `;
@@ -178,7 +177,6 @@ export const GET_USER_GROUPED_ASCENTS_FEED_WITH_SESSIONS = gql`
       }
       totalCount
       hasMore
-      requiresSignIn
     }
   }
 `;

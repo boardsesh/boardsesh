@@ -75,6 +75,26 @@ async function checkCardSend(climbUuid: string, climbName: string) {
 }
 
 describe('the session feed card names the climbs sent in the session', () => {
+  it('pages by the newest visible send, includes tied sends once, and keeps all eligible totals', async () => {
+    const other = '64550000-0000-4000-8000-000000000006';
+    await db.execute(sql`INSERT INTO board_sessions (id, board_path, created_by_user_id, name, is_public, status)
+      VALUES (${other}, 'kilter/1/10/1,20/40', ${CLIMBER}, 'Other session', true, 'ended')`);
+    await db.execute(sql`UPDATE boardsesh_ticks SET comment = 'on the climb'`);
+    await db.execute(sql`UPDATE boardsesh_ticks SET session_id=${other},climbed_at='2026-10-01 11:00:00'
+      WHERE uuid=${UNLISTED_TICK}`);
+    await db.execute(sql`UPDATE boardsesh_ticks SET climbed_at='2026-10-01 11:00:00' WHERE uuid=${PUBLIC_TICK}`);
+    await db.execute(sql`INSERT INTO content_privacy (entity_type, entity_id, owner_id, audience)
+      VALUES ('tick',${HIDDEN_TICK},${CLIMBER},'only_me')`);
+    const read = (cursor?: string) =>
+      sessionFeedQueries.sessionGroupedFeed(null, { input: { limit: 1, cursor } }, context(SETTER));
+    const first = await read();
+    expect(first.sessions).toMatchObject([{ sessionId: other, totalSends: 1 }]);
+    expect(first.hasMore).toBe(true);
+    const second = await read(first.cursor!);
+    expect(second.sessions).toMatchObject([{ sessionId: SESSION, totalSends: 2 }]);
+    expect(second.hasMore).toBe(false);
+  });
+
   it('names a draft on a session card for the climber and an approved follower', async () => {
     await checkCardSend(DRAFT, 'Sent draft');
   });

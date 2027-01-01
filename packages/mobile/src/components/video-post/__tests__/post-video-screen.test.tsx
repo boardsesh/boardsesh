@@ -319,7 +319,7 @@ describe('Post', () => {
     await tap('Next');
     expect(screen.getByTestId('details-watchers').textContent).toContain(line);
     expect(screen.getByTestId('details-post').closest('footer')?.textContent).toContain(
-      'Beta videos on public climbs are public, even on a private account. Your log keeps its own audience.',
+      'On a public climb, anyone can watch your beta video and see your name, even if your account is private. Your log settings still apply to your notes, tries and date.',
     );
   });
 

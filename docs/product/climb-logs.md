@@ -97,7 +97,9 @@ The Climbers card and list are described in
   log is not touched, one that does stays as old as it was, and a page still loading gets
   the change when it lands (`patch-query-data.ts`). A like or a comment on a video of that log
   [goes the same way](video-comments.md#on-a-log), through `one-conversation.ts`.
-- **What asks for the logs again.** Opening the card or list checks eligibility again.
+- **What asks for the logs again.** The app reuses results for the same viewer for
+  30 seconds, except spray wall logs which it checks immediately. The server
+  rechecks eligibility on each request.
   Saving, editing or deleting a log and changes to who you follow can also change
   which rows qualify.
 - **Videos on a log.** A log with a video shows

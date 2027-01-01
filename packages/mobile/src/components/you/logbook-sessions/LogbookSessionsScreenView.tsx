@@ -30,7 +30,6 @@ import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 import { ActivityIndicator } from '../../ActivityIndicator';
 import { ReadableColumn } from '../../ReadableColumn';
-import { SignInForHistory } from '../LogbookView';
 import { logbookScreenOptions } from '../LogbookScreenView';
 import { LogbookEmptyState, LogbookLoadState, logbookShowsPlacard, type LogbookFeedState } from '../LogbookLoadState';
 import { LogbookControlsContext } from './logbook-controls-slot';
@@ -46,7 +45,6 @@ export type LogbookSessionsScreenViewProps = {
   offline: OfflineQueryState;
   feed: LogbookFeedState;
   isFiltered: boolean;
-  requiresSignIn?: boolean;
   rows: LogbookSessionScreenRow[];
   stickyHeaderIndices: number[];
   renderItem: FlashListProps<LogbookSessionScreenRow>['renderItem'];
@@ -72,7 +70,6 @@ export function LogbookSessionsScreenView({
   offline,
   feed,
   isFiltered,
-  requiresSignIn,
   rows,
   stickyHeaderIndices,
   renderItem,
@@ -87,7 +84,6 @@ export function LogbookSessionsScreenView({
   listRef,
   onLoad,
 }: LogbookSessionsScreenViewProps) {
-  const signInPrompt = requiresSignIn ? <SignInForHistory /> : null;
   const { systemColors, brandColors } = useTheme();
   const glassBar = useNativeRootHeader();
   const headerBlurEffect = useHeaderBlurEffect();
@@ -185,9 +181,7 @@ export function LogbookSessionsScreenView({
             <View style={styles.footer}>
               <ActivityIndicator size="small" />
             </View>
-          ) : (
-            signInPrompt
-          )
+          ) : null
         }
         ListEmptyComponent={
           <>

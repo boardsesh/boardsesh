@@ -271,7 +271,9 @@ export const climbLogsQueries = {
     info?: GraphQLResolveInfo,
   ) => {
     const validatedInput = validateInput(ClimbLogsInputSchema, input, 'input');
-    await applyRateLimit(ctx, 60, 'climbLogs');
+    // The player asks for three lists on each climb. Keep room for forty
+    // distinct climbs and paging, subject to the shared record and byte caps.
+    await applyRateLimit(ctx, ctx.isAuthenticated && ctx.userId ? 180 : 60, 'climbLogs');
 
     // Outside the try block: a cursor nobody can decode is the caller's
     // mistake, not a DB error, and it must not quietly restart at page one.

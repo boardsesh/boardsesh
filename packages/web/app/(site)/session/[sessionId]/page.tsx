@@ -7,12 +7,11 @@ import {
   type GetSessionWorkoutsQueryResponse,
   type SessionWorkoutResult,
 } from '@boardsesh/graphql/operations/session-workouts';
-import SessionDetailContent from '@/app/session/[sessionId]/session-detail-content';
+import SessionDetailLoader from '@/app/session/[sessionId]/session-detail-loader';
 import { createNoIndexMetadata, createPageMetadata } from '@/app/lib/seo/metadata';
-import { getSessionOgSummary } from '@/app/lib/seo/dynamic-og-data';
+import { getSessionOgSummary, type SessionOgSummary } from '@/app/lib/seo/dynamic-og-data';
 import { buildSessionOgImageUrl, buildSessionRecapShareCopy } from '@/app/lib/seo/session-share-copy';
 import { getServerTranslation } from '@/app/lib/i18n/server';
-import { getLocale } from '@/app/lib/i18n/get-locale';
 import I18nProvider from '@/app/components/providers/i18n-provider';
 import { SSR_AUTHENTICATED_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
 import { webClientIdentityHeaders } from '@/app/lib/client-identity';
@@ -40,28 +39,17 @@ const fetchSessionWorkouts = React.cache(async (sessionId: string): Promise<Sess
   }
 });
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { sessionId: rawSessionId } = await params;
-  const sessionId = decodeURIComponent(rawSessionId);
-  const summary = await getSessionOgSummary(sessionId).catch((err: unknown) => {
-    // Metadata is best effort: a slow summary read falls back to the not-found
-    // metadata instead of failing the whole render.
-    console.error('[SessionDetailPage] Failed to build metadata:', sessionId, err);
+// The indexable page and share metadata use the same public snapshot.
+const readSummary = React.cache(async (sessionId: string) => {
+  try {
+    return await getSessionOgSummary(sessionId);
+  } catch (err) {
+    console.error('[SessionDetailPage] Failed to load summary:', sessionId, err);
     return null;
-  });
-  const { t, locale } = await getServerTranslation('session');
-  const path = `/session/${encodeURIComponent(sessionId)}`;
-
-  if (!summary?.found) {
-    return createNoIndexMetadata({
-      title: t('metadata.detail.notFoundTitle'),
-      description: t('metadata.detail.notFoundDescription'),
-      path,
-      locale,
-      imagePath: null,
-    });
   }
+});
 
+function describeSession(summary: SessionOgSummary, t: Awaited<ReturnType<typeof getServerTranslation>>['t']) {
   const participantNames = summary.participantNames.join(', ');
   const sessionName = summary.sessionName;
 
@@ -75,6 +63,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       : t('detail.sessionNameOnBoardsesh', { name: sessionName });
   }
 
+  return description;
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { sessionId: rawSessionId } = await params;
+  const sessionId = decodeURIComponent(rawSessionId);
+  const summary = await readSummary(sessionId);
+  const { t, locale } = await getServerTranslation('session');
+  const path = `/session/${encodeURIComponent(sessionId)}`;
+
+  if (!summary?.found) {
+    return createNoIndexMetadata({
+      title: t('metadata.detail.notFoundTitle'),
+      description: t('metadata.detail.notFoundDescription'),
+      path,
+      locale,
+      imagePath: null,
+    });
+  }
+
+  const { sessionName } = summary;
+  const description = describeSession(summary, t);
   const { ogTitle, ogDescription } = buildSessionRecapShareCopy(summary, locale, t);
   // Null when there is no recap card to draw: no image beats a broken one.
   const imageUrl = buildSessionOgImageUrl(sessionId, summary, 'recap');
@@ -98,14 +108,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SessionDetailPage({ params }: Props) {
   const { sessionId: rawSessionId } = await params;
   const sessionId = decodeURIComponent(rawSessionId);
-  const [workouts, locale] = await Promise.all([fetchSessionWorkouts(sessionId), getLocale()]);
-
-  // `climbs` is seeded alongside `session` because StaticClimbRow's ClimbTitle
-  // reads that namespace on the server. Without it the share page's first HTML
-  // carries raw `card.title.*` keys until the lazy catalog fetch lands.
+  const [workouts, summary, { t, locale }] = await Promise.all([
+    fetchSessionWorkouts(sessionId),
+    readSummary(sessionId),
+    getServerTranslation('session'),
+  ]);
+  const preview = summary?.found ? (
+    <header>
+      <h1>{summary.sessionName}</h1>
+      <p>{describeSession(summary, t)}</p>
+    </header>
+  ) : null;
   return (
     <I18nProvider locale={locale} namespaces={['session', 'climbs']}>
-      <SessionDetailContent session={null} sessionId={sessionId} workouts={workouts} />
+      <SessionDetailLoader sessionId={sessionId} workouts={workouts} preview={preview} />
     </I18nProvider>
   );
 }

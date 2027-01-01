@@ -36,5 +36,7 @@ export async function hasOlderActivity(userId: string) {
 }
 
 export function historyCondition(userId: string, viewerId: string | null) {
-  return viewerId ? userActivityVisibilityCondition(ticks.userId, viewerId) : guestPreviewCondition(userId);
+  // Callers constrain ticks.user_id to this profile. With a constant the
+  // planner can decide profile access once, even on a very long logbook.
+  return viewerId ? userActivityVisibilityCondition(sql`${userId}::text`, viewerId) : guestPreviewCondition(userId);
 }

@@ -345,7 +345,7 @@
   },
   "videoRules": {
     "title": "Normas para los vídeos",
-    "version": "Versión {{version}}, 28 de diciembre de 2026",
+    "version": "Versión {{version}}, 1 de enero de 2027",
     "intro": "En Boardsesh puedes publicar un vídeo en un bloque y comentar los vídeos. Aceptas estas normas una sola vez, antes de tu primer vídeo o comentario. Si hay algo nuevo que aceptar, te volvemos a preguntar antes del siguiente.",
     "opening": "Estamos abriendo los vídeos a unos pocos escaladores cada vez, así que puede que aún no los veas en tu app.",
     "post": {
@@ -366,8 +366,8 @@
     },
     "watch": {
       "title": "Quién puede verlos",
-      "everyone": "Los vídeos son públicos. Los puede ver cualquiera que pueda abrir el bloque, con o sin cuenta.",
-      "account": "Esto incluye los vídeos anteriores y los de cuentas privadas. Los registros vinculados mantienen su visibilidad.",
+      "everyone": "Cuando compartes un vídeo públicamente, cualquiera que pueda abrir el bloque puede ver el vídeo y tu nombre, aunque tu cuenta sea privada.",
+      "account": "Las notas, los intentos y la fecha conservan la visibilidad del registro.",
       "wall": "En un Spraywall privado solo puede ver los vídeos quien vea el Spraywall. Si se hace público, los verá todo el mundo.",
       "share": "Quien puede ver tu vídeo puede ponerlo junto a uno suyo y guardar o compartir los dos como un solo vídeo, también fuera de Boardsesh. Eso vale también para cuentas privadas y Spraywalls privados.",
       "remove": "Puedes eliminar tu vídeo cuando quieras. Si alguien guardó una copia, esa no la podemos borrar.",
@@ -403,7 +403,7 @@
   },
   "privacy": {
     "title": "Política de Privacidad",
-    "lastUpdated": "Última actualización: 28 de diciembre de 2026",
+    "lastUpdated": "Última actualización: 1 de enero de 2027",
     "intro1": "Boardsesh es una app de código abierto para controlar plafones de entrenamiento de escalada (Kilter, Tension, MoonBoard) por Bluetooth. Esta política explica qué datos recogemos, por qué y qué hacemos con ellos.",
     "intro2ProductAnalytics": "Resumen rápido: solo recogemos lo necesario para que la app funcione. No vendemos tus datos, no hay anuncios en Boardsesh y no compartimos datos con brokers de datos. Sí anunciamos Boardsesh en Reddit e Instagram, y en nuestra web la analítica incluye medir esos anuncios con Meta y Reddit, como explicamos más abajo.",
     "collect": {
@@ -443,7 +443,7 @@
     "videos": {
       "title": "Vídeos que publicas",
       "stored": "Cuando publicas un vídeo en un bloque, guardamos el vídeo, su portada, su tamaño y duración, y su sonido si no lo quitas. Junto a él guardamos tu cuenta, el bloque, el ángulo y la hora a la que lo publicaste. El archivo que envía tu teléfono puede contener más, como una parte que recortaste o el lugar donde se grabó. Hacemos el vídeo con ese archivo y borramos el archivo en una semana, más o menos. Esos datos no están en el vídeo final, y nadie puede ver el archivo original.",
-      "watch": "Los vídeos son públicos. Los puede ver cualquiera que pueda abrir el bloque, con o sin cuenta. Esto incluye los vídeos anteriores y los de cuentas privadas. Los registros vinculados mantienen su visibilidad. En un Spraywall privado solo puede ver los vídeos quien vea el Spraywall. Si se hace público, los verá todo el mundo. Si alguien pierde el acceso al Spraywall, un vídeo que ya haya abierto puede seguir reproduciéndose hasta dos horas. Quien puede ver tu vídeo también puede guardarlo junto a uno suyo y compartirlo, también fuera de Boardsesh. Esas copias no las podemos borrar.",
+      "watch": "Cuando compartes un vídeo públicamente, cualquiera que pueda abrir el bloque puede ver el vídeo y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro. En un Spraywall privado solo puede ver los vídeos quien vea el Spraywall. Si se hace público, los verá todo el mundo. Si alguien pierde el acceso al Spraywall, un vídeo que ya haya abierto puede seguir reproduciéndose hasta dos horas. Quien puede ver tu vídeo también puede guardarlo junto a uno suyo y compartirlo, también fuera de Boardsesh. Esas copias no las podemos borrar.",
       "reports": "Si alguien denuncia un vídeo, los admins de Boardsesh pueden verlo, leer la denuncia y saber quién la envió. No le decimos quién fue a quien publicó el vídeo. Guardamos la denuncia mientras exista el vídeo. Si borras tu cuenta, tus denuncias se quedan sin tu nombre. Si nos pides que revisemos de nuevo un vídeo que retiramos, guardamos lo que nos escribiste como máximo mientras exista el vídeo. Si te impedimos publicar vídeos, guardamos ese dato y su fecha hasta que te dejemos publicar de nuevo o borres tu cuenta.",
       "deletion": "Cuando eliminas un vídeo, nadie puede volver a reproducirlo y borramos sus archivos. Un teléfono que ya mostró la portada puede conservar esa imagen hasta una hora. Un vídeo que retiramos, o que quien es dueño de un Spraywall quitó de su Spraywall, se borra a los 30 días, o cuando te hayamos respondido si pediste otra revisión y tardamos más. Si borras tu cuenta, tus vídeos se borran con ella.",
       "rules": "Guardamos qué versión de las normas para los vídeos aceptaste y cuándo. Contamos cuántos vídeos se publican, están listos, fallan, se denuncian y se retiran, sin guardar de quién, qué vídeo ni qué bloque.",

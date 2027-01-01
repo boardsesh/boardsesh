@@ -12,6 +12,7 @@ import {
   GET_ACTIVITY_FEED,
   GET_SESSION_GROUPED_FEED,
   type GetProfileChartsQueryResponse,
+  type ProfileChartData,
   type ProfileSummaryInput,
   type GetUserTickCountsByBoardQueryResponse,
   type GetUserProfileStatsQueryResponse,
@@ -66,7 +67,7 @@ export function useProfileCharts(
   options?: YouPageQueryOptions,
 ) {
   const generation = useAuthGeneration();
-  return useQuery({
+  return useQuery<ProfileChartData>({
     queryKey: ['userTicks', userId, 'charts', generation, input],
     queryFn: async ({ signal }) => {
       const response = await getHttpClient().request<GetProfileChartsQueryResponse>({
@@ -83,6 +84,13 @@ export function useProfileCharts(
       return response.profileSummary.charts;
     },
     enabled: !!userId && options?.onScreen !== false,
+    // Keep the Progress list mounted through a filter change, never across viewers or profiles.
+    placeholderData: (previous, query) => {
+      if (!userId || !query || query.state.isInvalidated) {
+        return undefined;
+      }
+      return query.queryKey[1] === userId && query.queryKey[3] === generation ? previous : undefined;
+    },
     staleTime: YOU_PAGE_STALE_TIME_MS,
     refetchOnWindowFocus: false,
   });

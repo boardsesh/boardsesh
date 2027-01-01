@@ -63,7 +63,7 @@ describe('public previews reauthorize through the backend', () => {
       topBoardType: 'kilter',
       sentBoardTypes: ['kilter', 'tension'],
       sentClimbCount: 14,
-      hardestSend: null,
+      highestGrade: '7b/V8',
       version: buildOgContentVersion('Alex', null, cardStats, null, null),
     });
     expect(anonymousStats).toHaveBeenCalledExactlyOnceWith('owner');
@@ -76,7 +76,7 @@ describe('public previews reauthorize through the backend', () => {
 
     expect(await getProfileOgSummary('owner')).toMatchObject({
       displayName: null,
-      hardestSend: null,
+      highestGrade: null,
       topBoardType: null,
     });
   });

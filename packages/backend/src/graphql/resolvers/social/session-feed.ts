@@ -1,4 +1,4 @@
-import { discoveryTickCondition } from '../shared/discovery-ticks';
+import { discoveryTickCondition, homeSessionPage } from '../shared/discovery-ticks';
 import { guestPreviewCondition } from '../ticks/guest-preview';
 import { dailyCardTickSql, openableSessionSql } from '../shared/daily-card-visibility';
 import { commentPrivacyCondition, sessionTickVisibleCondition, tickPrivacyCondition } from '../shared/activity-privacy';
@@ -162,11 +162,12 @@ export async function getSessionFeed(
     const tickScope = tickScopeFilter(boardIdFilter, pagination?.snapshotAt);
     const readableTick = sql`AND ${cardTick}`;
     // Count only eligible logs on cards. Full totals belong to the session summary.
-    const sessionCardFilter = sql`
-        AND ${openableSessionSql('t', viewerUserId)}
-        ${readableTick}
-        ${tickScope}
-      `;
+    const visible = sql`${openableSessionSql('t', viewerUserId)} ${readableTick}`;
+    const home =
+      !participantFilterEnabled && boardIdFilter === null && !pagination
+        ? homeSessionPage(viewerUserId, visible, offset, limit)
+        : null;
+    const sessionCardFilter = home?.filter ?? sql`AND ${visible} ${tickScope}`;
     // Profile cards count only the selected climber's eligible logs.
     const sessionUserFilter = userId !== null ? sql`AND t.user_id = ${userId}` : sql``;
     // Home's selected-board feed also needs logs outside listed sessions.
@@ -358,17 +359,14 @@ export async function getSessionFeed(
         )
         `;
 
-    // session_base hash-aggregates the ENTIRE boardsesh_ticks table by
-    // session_id whenever no user/board filter is set — i.e. the public home
-    // feed — and with daily highlights adds a second pass plus a window
-    // function. That is exactly the parallel-hash shape that exhausts /dev/shm,
-    // on an unauthenticated endpoint with no rate limit (#4105).
+    // Home selects session ids before computing totals. Scoped feeds can
+    // still include many days, so keep parallel hash joins out of /dev/shm.
     sessionRows = await withSerialPlan(db, async (tx) => {
       await tx.execute(sql`SET LOCAL jit = off`);
       return tx.execute(sql`
         WITH
         ${eligibleUsersCte}
-        ${eligibleSessionsCte}
+        ${home?.page ?? eligibleSessionsCte}
         session_base AS (
           SELECT
             t.session_id AS session_id,
@@ -383,7 +381,7 @@ export async function getSessionFeed(
               + COALESCE(SUM(t.attempt_count) FILTER (WHERE t.status = 'attempt'), 0)
             )::int AS total_attempts
           FROM boardsesh_ticks t
-          ${participantFilterEnabled ? sql`INNER JOIN eligible_sessions es ON es.session_id = t.session_id` : sql``}
+          ${home || participantFilterEnabled ? sql`INNER JOIN eligible_sessions es ON es.session_id = t.session_id` : sql``}
           WHERE t.session_id IS NOT NULL
             ${sessionCardFilter}
             ${sessionUserFilter}
@@ -412,7 +410,7 @@ export async function getSessionFeed(
         FROM combined
         ${pagination?.before ? sql`WHERE (session_last_tick, ('session:' || session_id) COLLATE "C") < (${pagination.before.occurredAt}::timestamptz AT TIME ZONE 'UTC', ${pagination.before.id} COLLATE "C")` : sql``}
         ORDER BY session_last_tick DESC, session_id COLLATE "C" DESC
-        OFFSET ${offset}
+        OFFSET ${home ? 0 : offset}
         LIMIT ${limit + 1}
       `);
     });

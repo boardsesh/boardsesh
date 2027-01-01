@@ -11,8 +11,6 @@
       "titleWithBoard": "{{name}} 的 {{board}} 攀爬活动",
       "ogTitleSent": "{{name}} 完攀了 {{grade}}",
       "ogTitleNoSends": "Boardsesh 上的 {{name}}",
-      "ogDescriptionHardest_one": "{{climb}} 是在 {{boards}} 上的首次完攀。查看攀爬记录。",
-      "ogDescriptionHardest_other": "{{climb}} 是在 {{boards}} 上完攀的 {{count}} 条线路中最难的一条。查看攀爬记录。",
       "ogDescriptionCount_one": "已在 {{boards}} 上完攀 {{count}} 条线路。查看攀爬记录。",
       "ogDescriptionCount_other": "已在 {{boards}} 上完攀 {{count}} 条线路。查看攀爬记录。",
       "ogDescriptionNoSends": "还没有完攀记录，看看个人主页。"

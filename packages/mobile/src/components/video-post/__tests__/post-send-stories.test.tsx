@@ -85,7 +85,10 @@ describe('the stories of Post', () => {
     ['post-send--outside-trim', 'This post includes parts outside your saved trim.'],
     ['post-send--needs-trim', 'Drag to pick up to 60 s'],
     ['post-send--not-cropped', 'crop'],
-    ['approved-sends--one', 'Beta videos on public climbs are public, even on a private account.'],
+    [
+      'approved-sends--one',
+      'On a public climb, anyone can watch your beta video and see your name, even if your account is private.',
+    ],
     ['approved-sends--mixed', 'Your video can show the board and gym names.'],
     ['approved-sends--no-board', 'Choose board'],
     ['approved-sends--board', 'Kilter Fullride · Blochaus'],

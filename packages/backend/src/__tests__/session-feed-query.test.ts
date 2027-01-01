@@ -264,8 +264,9 @@ describe('sessionGroupedFeed user filtering', () => {
     const mainQueryText = sqlToText(sessionFeedTestState.executeMock.mock.calls[0][0]);
     const gradeDistQueryText = sqlToText(sessionFeedTestState.executeMock.mock.calls[2][0]);
 
-    // No participant filter at all — every party session, whole-session aggregates.
-    expect(mainQueryText).not.toContain('eligible_sessions');
+    // No participant filter. Page by newest eligible send before computing totals.
+    expect(mainQueryText).toContain('eligible_sessions AS MATERIALIZED');
+    expect(mainQueryText).toContain('ORDER BY head.climbed_at DESC');
     expect(mainQueryText).not.toContain('AND t.user_id =');
     expect(gradeDistQueryText).not.toContain('AND t.user_id =');
 

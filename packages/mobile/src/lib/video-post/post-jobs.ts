@@ -77,13 +77,29 @@ const markerOf = (entry: Entry): PostMarker & { wifiSend?: SavedSend } => {
   const { id, climb, logUuid, edit, clipMs, bytes } = entry.view;
   // Older apps know that a null send cannot be resumed. They keep it visible as a failed post.
   const source = entry.send?.waitForWifi ? { send: null, wifiSend: entry.send } : { send: entry.send };
-  return { version: 1, id, climb, logUuid, edit, clipMs, bytes, problem: problemOf(entry), ...source };
+  const status = entry.view.status;
+  const needsConfirmation = status.kind === 'failed' && status.reason === 'public-confirmation';
+  return {
+    version: 1,
+    id,
+    climb,
+    logUuid,
+    edit,
+    clipMs,
+    bytes,
+    problem: problemOf(entry),
+    ...(needsConfirmation && { needsConfirmation: true }),
+    ...source,
+  };
 };
 
 function entryOf({ problem, send, ...marker }: PostMarker): Entry {
   const { id, climb, logUuid, edit, clipMs, bytes } = marker;
   const wrong = send ? problem : CANT_GO_ON;
-  const status = wrong ? failed(wrong) : PREPARING;
+  const prior = wrong ? failed(wrong) : PREPARING;
+  const status = marker.needsConfirmation
+    ? ({ kind: 'failed', reason: 'public-confirmation', canTryAgain: false } as const)
+    : prior;
   const view = { id, climb, logUuid, edit, clipMs, bytes, uri: '', isCut: false, percent: 0, status };
   return { job: null, view, stop: null, session: null, send, isLeftover: true };
 }

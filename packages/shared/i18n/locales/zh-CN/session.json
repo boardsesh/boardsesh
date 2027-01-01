@@ -489,7 +489,7 @@
       "cardLabelWithUser": "@{{username}} 的 Beta 视频",
       "cardLabel": "Beta 视频",
       "openError": "无法打开此链接",
-      "publicNotice": "即使你的账户是私密账户，此链接也将公开。日志的可见范围不变。",
+      "publicNotice": "任何能打开这条线路的人都能看到你的链接和名字，即使你的账号是私密的。笔记、尝试次数和日期仍沿用攀爬记录的可见范围。",
       "urlInvalid": "需要 Instagram 或 TikTok 链接",
       "shareTargetTitle": "附上你的 Beta",
       "shareTargetPrompt": "点选你完攀的线路",

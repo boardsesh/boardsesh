@@ -298,26 +298,39 @@ here. A log that comes later can turn out to be of another climb or board. The c
 
 #### Public beta and private logs
 
-Published beta on a public climb is public, including older uploads and links from private accounts.
-Access to the climb and wall, moderation, reports, blocks, the watching switch and approval by a person
-filmed by a friend still apply. Private originals, drafts in the app and pilot clips stay private.
+In public mode every published beta video on a public climb is public, including older posts and external
+links from private accounts. This includes an earlier Only me choice and a video waiting for its log to
+sync. Hosted posting had not shipped to customers when this policy was chosen. There is no per-row
+consent migration. Access to the climb and wall, moderation, reports, blocks, the watching switch and
+approval by a person filmed by a friend still apply. Private originals, drafts, unfinished uploads and
+pilot clips stay private.
 
 The log keeps its audience. Posting, changing a video's log and automatic matching never publish a log.
 The video gets no log ID, log comments or likes from a log the viewer cannot read. External links omit
 the log ID, board and angle copied from a restricted log. Only the author can change the log audience,
-using the log controls. In public mode `contentAudience(beta)` reports Public with no edit control and
-`setContentAudience(beta)` refuses changes. Earlier audience rows stay in place for rollback.
+using the log controls. In public mode `contentAudience(beta)` reports Public. Older players interpret
+`canEdit: false` on their own hosted post as a missing log and poll every ten seconds, so the server
+returns `canEdit: true` to the signed-in owner of that post. This compatibility value grants no write
+permission. `setContentAudience(beta)` refuses changes before resolving the linked log. Existing
+audience rows remain available for rollback.
 
 #### Enabling public beta
 
-Older external links detached from deleted logs may still carry a board and angle. The public view hides both when the board is present and excludes those links from inferred session matches. An angle without a board is indistinguishable from an angle the author supplied directly. Include these links in the notice and pre-release review.
+The server does not enforce the order below. Check every backend instance before proceeding. A direct
+switch to `public` opens all published posts at once. Mixed settings give inconsistent reads and posting
+requirements. An invalid value, including a blank, logs an error once per process and uses `notice`.
+
+Review historical external links, including links detached from deleted logs. If they still carry a board,
+the public view hides the board and angle and excludes them from inferred session matches. An angle
+without a board is indistinguishable from an angle the author supplied directly.
 
 1. Deploy the new input fields and rules before updating clients. Leave `BOARDSESH_PUBLIC_BETA` unset
    to keep the earlier video audience checks. Verify the watching switch for signed-out users independently.
 2. Ship the public posting notice on web and native, including supported native backports. Set
    `BOARDSESH_PUBLIC_BETA=notice` on all backend instances. Reads keep the earlier audience. New uploads,
-   retries and external links require `confirmPublicBeta: true`. A stale client gets
-   `PUBLIC_BETA_CONFIRMATION_REQUIRED`. Earlier queued items require a new decision by the author.
+   retries and explicit link attachments require `confirmPublicBeta: true`. Without it, the server returns
+   `PUBLIC_BETA_CONFIRMATION_REQUIRED`. An older `saveTick` still saves the log and skips its unconfirmed
+   `videoUrl` without fetching it. An unconfirmed queued video needs a fresh decision by its author.
 3. Notify affected authors before opening older posts, including external links and private accounts.
    Explain when a tagged board or gym name can appear on a public video and how to remove the tag.
    Give them time to remove posts or contact legal@boardsesh.com for help. Include any videos published
@@ -428,13 +441,16 @@ Before a first video, or a first comment on one, a climber agrees to the rules o
 can post.
 
 - `CLIMB_VIDEO_RULES_VERSION` in `packages/shared-schema/src/climb-video-rules.ts` is the version that counts.
-  The app shows the rules and sends that number with `acceptClimbVideoRules`. Any other number fails with
-  `CLIMB_VIDEO_RULES`, so nobody agrees to a text they didn't see.
+  The app sends that number and the version of its bundled text with `acceptClimbVideoRules`.
+  Both must match. Echoing version 4 without `displayedVersion` or showing an earlier text fails
+  with `CLIMB_VIDEO_RULES` and records no acceptance. A rules receipt never
+  proves that the climber saw the public sharing notice or approved a particular video.
 - `climb_video_rules_acceptances` keeps the account, the version and the time. Agreeing twice keeps the first
   time. The rows go with the account.
 - **To change the rules**, change the text in all languages. Raise the version in the same change when climbers
   have to agree to something new, and everybody is asked again before their next video. A better word doesn't
-  need that. An app that is out already sends the number the server names, so it keeps working.
+  need that. Ship the matching bundle so it can send the new text version in `displayedVersion`.
+  If the server needs a newer version, the app asks for an update and disables Agree.
 - Version 2, of 25 December 2026, added comments.
 - Version 3, of 28 December 2026, says that climbers who can watch a video can share it next to one of their own
   ([Compare tries](../product/compare-tries.md#sharing)). Someone who posted under an older version agrees to that
@@ -442,7 +458,8 @@ can post.
 - A comment on a log with a video asks for them too, but only in an app that can show them: it sends
   `canShowVideoRules` with `addComment`. 2.9.1 and older and www don't, and their comments on such a log go up without
   the rules, also under the video. [What that leaves refused](../product/video-comments.md#who-may-read-and-write).
-- Version 4 explains that posted beta is public even on private accounts. Posting still requires explicit confirmation in addition to accepting the rules.
+- Version 4 explains that posted beta is public even on private accounts. Both `notice` and `public` require
+  explicit confirmation for each upload request in addition to accepting the rules.
 
 ### Limits
 
@@ -610,8 +627,10 @@ sees and taps is in [video-swiping.md](../product/video-swiping.md#likes).
   much later, brings the old one back as it was and writes no second one. One that was read stays read.
 - **Comments** use the same entity. They have [a page of their own](../product/video-comments.md).
 
-A climber who deletes a video leaves its likes and comments on its log. When the row of a video goes, `forgetVideo`
-deletes the likes and comments that are still on it, the likes on those and the notices about them first. Nothing in the database links those rows to the video, so a new way to delete a video row has to do the same.
+In public mode, deleting a video transfers its likes, comments and notices to the attached log only when
+both the video and log are publicly readable and the log may identify the climber. Otherwise `forgetVideo`
+removes the video's conversation and leaves the log's own conversation intact. Earlier modes retain the
+shared log audience. No foreign key links these rows to the video, so every deletion path must clean them up.
 A like holds the video's row until it is written, so none can land after that. The code is
 `likes.ts` and `thread-likes.ts` in `packages/backend/src/services/hosted-beta`.
 
@@ -1346,8 +1365,8 @@ again. Swiping from one to the next is in [video-swiping.md](../product/video-sw
   (`plugins/android-app-links.js`). On iOS the app
   claims every www path and opens it itself.
 - **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down. For one on
-  a log it says that the log stays, with its likes and comments. Not on a Spraywall: on somebody else's a climber can
-  go unnamed, and then those go with the video. The app can't tell, so it promises nothing there.
+  a log, the log keeps its own likes and comments. The video's conversation transfers only when the audience
+  and attribution checks above permit it.
   One that is still in this phone's queue is taken back by the queue. The card goes at once, and stays gone
   when an older answer from the server still has it (`gone-videos.ts`).
 - **Deleted on another phone.** `REMOVED` means that, and never that we took a video down: that one stays

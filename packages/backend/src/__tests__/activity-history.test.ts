@@ -1,11 +1,12 @@
 import { parse, type GraphQLResolveInfo, type FieldNode, type OperationDefinitionNode } from 'graphql';
-import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
 import { logbookSessionFeedQueries } from '../graphql/resolvers/social/session-summaries';
+import { profileSummaryQueries } from '../graphql/resolvers/ticks/profile-summary/queries';
 import { socialFeedQueries } from '../graphql/resolvers/social/feed';
 
 const owner = 'preview-owner';
@@ -96,13 +97,23 @@ describe('individual logbook reads', () => {
     await expect(query(5, 'broken')).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
   });
 
-  it('asks clients without group continuations to update instead of skipping logs', async () => {
+  it('keeps full grouped pages for installed apps and protects the owner after rollout', async () => {
     const op = parse('{userGroupedAscentsFeed(userId:"preview-owner"){groups{key} hasMore}}')
       .definitions[0] as OperationDefinitionNode;
     const info = { fieldNodes: [op.selectionSet.selections[0] as FieldNode] } as unknown as GraphQLResolveInfo;
-    await expect(logbookSessionFeedQueries.userGroupedAscentsFeed(null, base, signedIn, info)).rejects.toMatchObject({
-      extensions: { code: 'UPDATE_REQUIRED' },
-    });
+    const read = (ctx: ConnectionContext) => logbookSessionFeedQueries.userGroupedAscentsFeed(null, base, ctx, info);
+    const count = async (ctx: ConnectionContext) =>
+      (await read(ctx)).groups.reduce<number>((sum, group) => sum + (group as { items: unknown[] }).items.length, 0);
+    try {
+      vi.stubEnv('LOGBOOK_CLIENT_ROLLOUT_AT', '');
+      expect(await count(signedIn)).toBe(201);
+      expect(await count(guest)).toBe(20);
+      vi.stubEnv('LOGBOOK_CLIENT_ROLLOUT_AT', '2000-01-01');
+      expect(await count({ ...signedIn, userId: owner })).toBe(203);
+      await expect(read(signedIn)).rejects.toMatchObject({ extensions: { code: 'UPDATE_REQUIRED' } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('continues within an oversized group and advances to the next group', async () => {
@@ -123,6 +134,29 @@ describe('individual logbook reads', () => {
   it('keeps public authored notes in discovery, rejects whitespace', async () => {
     const page = await socialFeedQueries.globalAscentsFeed(null, {}, guest);
     expect(page.items.map((item) => item.comment)).toEqual(['written note']);
+  });
+
+  it('requires sign-in for custom chart dates or angles but keeps presets public', async () => {
+    const charts = { timeframe: 'lastMonth', gradeFormat: 'font', comparisonMode: 'trailing' } as const;
+    const request = (ctx: ConnectionContext, filters: Record<string, unknown>) =>
+      profileSummaryQueries.profileSummary(
+        null,
+        { userId: owner, input: { period: 'allTime', charts: { ...charts, ...filters } } },
+        ctx,
+      );
+    for (const filters of [
+      { timeframe: 'custom' },
+      { angle: 0 },
+      { fromDate: '2026-01-01' },
+      { toDate: '2026-01-02' },
+    ]) {
+      await expect(request(guest, filters)).rejects.toMatchObject({ extensions: { code: 'UNAUTHENTICATED' } });
+    }
+    expect((await request(guest, {})).charts).toBeTruthy();
+    expect(
+      (await request(signedIn, { timeframe: 'custom', fromDate: '2026-01-01', toDate: '2026-01-01', angle: 40 }))
+        .charts,
+    ).toBeTruthy();
   });
 
   it('rechecks current permissions after a follow is withdrawn', async () => {

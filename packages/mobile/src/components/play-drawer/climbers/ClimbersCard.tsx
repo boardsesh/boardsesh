@@ -92,7 +92,7 @@ function SignedInClimbersCard({
 
   switch (card.status) {
     case 'blocked':
-      return <ClimbersBlocked reason={card.reason} onRetry={card.retry} />;
+      return <ClimbersBlocked reason={card.reason} onRetry={card.retry} retryAfterSeconds={card.retryAfterSeconds} />;
     case 'loading':
       return <ClimbersSkeleton />;
     case 'unavailable':
