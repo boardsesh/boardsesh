@@ -35,7 +35,7 @@ import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { commandExists, runCapture, runInherit } from './lib/exec';
-import { ensureAndroidSdk } from './lib/android-sdk';
+import { type AndroidEmulatorAbi, ensureAndroidSdk, hostEmulatorAbi } from './lib/android-sdk';
 import { compareDevNativeInputs, DEV_NATIVE_INPUT_PATHS, latestPublishedDevApk } from './lib/android-dev-native';
 
 const LOG = '[mobile:android-apk]';
@@ -44,8 +44,8 @@ const ANDROID_CACHE = join(homedir(), '.cache', 'boardsesh', 'android');
 const DOWNLOAD_DIR = join(ANDROID_CACHE, 'downloaded');
 const LOCAL_BUILD_DIR = join(ANDROID_CACHE, 'local-build');
 const APK_ASSET = 'boardsesh-dev-android.apk';
-export type AndroidApkAbi = 'x86_64' | 'arm64-v8a';
-// Keep the existing emulator/CI default; physical phones opt into arm64-v8a.
+export type AndroidApkAbi = AndroidEmulatorAbi;
+// The command line keeps the CI default; physical phones opt into arm64-v8a.
 const DEFAULT_ABI: AndroidApkAbi = 'x86_64';
 
 export function androidApkAbi(candidate: unknown = DEFAULT_ABI): AndroidApkAbi {
@@ -474,9 +474,9 @@ export function resolveAndroidApk(options: EnsureApkOptions = {}): ResolvedAndro
   return { apkPath: buildDevApkLocally(abi), source: 'local-build' };
 }
 
-/** Resolve a ready APK path per the preference order above. */
+/** Resolve an APK for this host's emulator, per the preference order above. */
 export function ensureAndroidApk(options: EnsureApkOptions = {}): string {
-  return resolveAndroidApk(options).apkPath;
+  return resolveAndroidApk({ abi: hostEmulatorAbi(), ...options }).apkPath;
 }
 
 /** GITHUB_OUTPUT lines the screenshot workflow reads to install the resolved APK. */

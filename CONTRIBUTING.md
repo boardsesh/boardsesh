@@ -160,7 +160,7 @@ Build a dev client:
 
 - iOS on a real device: `vp run mobile:dev-client-build` triggers an EAS build of the `development-device` client. Install it on the iPhone you test with.
 - iOS locally on a Mac: `vp run mobile:ios` builds and runs through the shared Xcode cache.
-- Android: there is no first-class `vp` wrapper for a local Android dev build yet. The emulator tooling installs a cached dev-client APK and runs it against Metro on an x86_64 emulator: run `vp run mobile:android-doctor` once, then `vp run mobile:android-shots`. See [docs/qa/android-emulator-screenshots.md](docs/qa/android-emulator-screenshots.md).
+- Android: there is no first-class `vp` wrapper for a local Android dev build yet. The emulator tooling installs a cached dev-client APK and runs it against Metro on an emulator that matches your processor: run `vp run mobile:android-doctor` once, then `vp run mobile:android-shots`. See [docs/qa/android-emulator-screenshots.md](docs/qa/android-emulator-screenshots.md).
 
 Then run the bundler with `vp run dev:mobile` and connect the dev client to it. In a dev build, open More, then Development, then Metro Servers (`src/components/DevServerSwitcherScreen.tsx`). It lists Metro bundlers it discovered on local ports and across your Tailscale peers (`src/lib/metro-discovery.ts`), each labeled with its branch, worktree, and commit. Pick one, or add a target by URL (`http://host:port`), and the app reloads its JavaScript from that bundler. The branch and QA notes for the selected bundler show in the dev metadata panel at the top of the More tab (`src/components/DevMetadataPanel.tsx`).
 
@@ -170,7 +170,7 @@ A new dev build is only needed when native dependencies change. JavaScript and T
 
 To capture screenshots of the running app:
 
-- `vp run mobile:android-shots` boots an x86_64 emulator (Linux with KVM) and captures against Metro with a cached dev-client APK. Run `vp run mobile:android-doctor` once first to bootstrap the Android SDK and JDK.
+- `vp run mobile:android-shots` boots an emulator (arm64 on Apple silicon, x86_64 elsewhere) and captures against Metro with a cached dev-client APK. Run `vp run mobile:android-doctor` once first to bootstrap the Android SDK and JDK.
 - `vp run mobile:ios-shots` does the same on an iOS simulator (macOS only).
 
 These are also available as Claude Code skills (see [AI skills in the repo](#ai-skills-in-the-repo)).

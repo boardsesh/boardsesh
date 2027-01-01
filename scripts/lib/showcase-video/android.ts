@@ -5,6 +5,8 @@
  * (`scripts/showcase-video-record.ts`) runs them.
  */
 
+import { emulatorSystemImage } from '../android-sdk';
+
 /** Package the dev-client APK installs under (scripts/lib/android-app.ts). */
 export const SHOWCASE_ANDROID_PACKAGE = 'com.boardsesh.app.dev';
 
@@ -27,8 +29,7 @@ export const androidSerial = (port: number): string => `emulator-${port}`;
 
 /** `system-images;android-36;google_apis;arm64-v8a` on Apple silicon, x86_64 elsewhere. */
 export function showcaseSystemImage(arch: string, api: number = SHOWCASE_ANDROID_DEVICE.systemImageApi): string {
-  const abi = arch === 'arm64' ? 'arm64-v8a' : 'x86_64';
-  return `system-images;android-${api};google_apis;${abi}`;
+  return emulatorSystemImage(arch, api);
 }
 
 /**
