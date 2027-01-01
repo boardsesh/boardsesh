@@ -194,8 +194,8 @@ export async function packMoonBoardImport({ root, output }) {
     throw new Error('Artifact output must be an absolute path');
   }
   const rootManifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-  if (rootManifest.packageManager !== 'pnpm@11.22.0' || rootManifest.devDependencies?.['vite-plus'] !== '1.6.0') {
-    throw new Error('Expected pinned Vite+ 1.6.0 and pnpm 11.22.0 toolchain');
+  if (rootManifest.packageManager !== 'pnpm@11.22.0' || rootManifest.devDependencies?.['vite-plus'] !== '1.12.0') {
+    throw new Error('Expected pinned Vite+ 1.12.0 and pnpm 11.22.0 toolchain');
   }
   const workspaces = await discoverWorkspaces(root);
   const closure = runtimeClosure(workspaces);
