@@ -240,7 +240,7 @@ export function SessionSummaryView({
               <Text variant="caption1" color={systemColors.secondaryLabel}>
                 {t('summary.hardestSendTitle')}
               </Text>
-              <Text variant="title2" color={gradeBadgeColor(hardest.grade)} style={styles.hardestGrade}>
+              <Text variant="title2" color={gradeBadgeColor(hardest.grade)}>
                 {formatGrade(hardest.grade, hardest.boardType) ?? hardest.grade}
               </Text>
               <Text variant="body" numberOfLines={1}>
@@ -290,9 +290,7 @@ export function SessionSummaryView({
           {headline}
         </Text>
         <Animated.View style={[styles.featured, heroAnimStyle]}>
-          <Text variant="largeTitle" style={styles.featuredValue}>
-            {featured.value}
-          </Text>
+          <Text variant="largeTitle">{featured.value}</Text>
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
             {featured.label}
           </Text>
@@ -400,9 +398,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: spacing[1],
   },
-  featuredValue: {
-    fontWeight: '700',
-  },
   offlineNudge: {
     marginBottom: spacing[4],
   },
@@ -414,9 +409,6 @@ const styles = StyleSheet.create({
   hardestInfo: {
     flex: 1,
     gap: spacing[1],
-  },
-  hardestGrade: {
-    fontWeight: '700',
   },
   effortCard: {
     gap: spacing[1],

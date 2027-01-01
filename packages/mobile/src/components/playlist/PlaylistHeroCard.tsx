@@ -142,7 +142,7 @@ export const PlaylistHeroCard = memo(function PlaylistHeroCard({
           importantForAccessibility="no-hide-descendants"
           style={styles.text}
         >
-          <Text variant="caption1" emphasized tone="secondary" style={styles.eyebrow} numberOfLines={1}>
+          <Text variant="caption1" emphasized tone="secondary" numberOfLines={1}>
             {eyebrow}
           </Text>
           <Text variant="title1" emphasized numberOfLines={1} adjustsFontSizeToFit minimumFontScale={TITLE_MIN_SCALE}>
@@ -176,7 +176,6 @@ const styles = StyleSheet.create({
   art: { height: HERO_ART_HEIGHT, overflow: 'hidden', ...cardCorners },
   textRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], paddingTop: spacing[3] },
   text: { flex: 1, minWidth: 0, gap: 1 },
-  eyebrow: { textTransform: 'uppercase', letterSpacing: 0.6 },
   play: {
     width: PLAY_BUTTON,
     height: PLAY_BUTTON,

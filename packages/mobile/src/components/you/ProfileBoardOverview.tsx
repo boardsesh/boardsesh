@@ -33,12 +33,12 @@ export const ProfileBoardOverview = memo(function ProfileBoardOverview({
   const totalColor = useVariantValue({ liquidGlass: systemColors.accent, material: systemColors.label });
   return (
     <View style={styles.header} testID="profile-board-overview" accessible={status !== 'error'}>
-      <Text variant="title2" style={styles.heading}>
+      <Text variant="title3" accessibilityRole="header">
         {isOwnProfile ? t('stats.boardOverview.title') : t('stats.boardOverview.publicTitle')}
       </Text>
       {status === 'ready' ? (
         <View style={styles.totalRow}>
-          <Text variant="largeTitle" color={totalColor} style={styles.total}>
+          <Text variant="largeTitle" numeric color={totalColor}>
             {getCachedNumberFormat(i18n.language).format(summary.totalAscents)}
           </Text>
           <View style={styles.totalCaption}>
@@ -172,9 +172,7 @@ export const ProfileBoardRow = memo(function ProfileBoardRow({
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing[4], paddingTop: spacing[4], paddingBottom: spacing[3], gap: spacing[1] },
-  heading: { fontWeight: '600' },
   totalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  total: { fontWeight: '700', fontVariant: ['tabular-nums'] },
   totalCaption: { flex: 1 },
   // Same footprint as the loaded total so the list doesn't jump when it lands.
   skeletonTotal: { width: spacing[12], borderRadius: borderRadius.sm },

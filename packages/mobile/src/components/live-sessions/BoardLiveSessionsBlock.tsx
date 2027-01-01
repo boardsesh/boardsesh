@@ -12,6 +12,7 @@ import { Avatar } from '../Avatar';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
+import { SectionHeaderText } from '../SectionHeaderText';
 import { AvatarGroup } from '../you/AvatarGroup';
 import { track } from '../../lib/analytics';
 import { hapticLight } from '../../lib/haptics';
@@ -262,9 +263,7 @@ function BoardLiveSessionsBlockComponent({
   }
 
   const header = (
-    <Text variant="footnote" color={colors.meta} style={styles.sectionHeader}>
-      {t('mobile.liveSessions.board.header')}
-    </Text>
+    <SectionHeaderText style={styles.sectionHeader}>{t('mobile.liveSessions.board.header')}</SectionHeaderText>
   );
 
   if (!hasRows) {
@@ -342,8 +341,6 @@ export const BoardLiveSessionsBlock = memo(BoardLiveSessionsBlockComponent);
 const styles = StyleSheet.create({
   // Matches the panel's own "This wall" section header.
   sectionHeader: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
     paddingBottom: spacing[2],

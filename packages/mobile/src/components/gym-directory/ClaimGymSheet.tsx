@@ -259,7 +259,7 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
               domain,
             })}
           </Text>
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.fieldLabel}>
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
             {t('mobile.gymClaim.domain.emailLabel')}
           </Text>
           <BottomSheetTextInput
@@ -305,7 +305,7 @@ export function ClaimGymSheet({ sheetRef, gym, onClosed, onCheckBoards }: ClaimG
             gym: gym.name,
           })}
         </Text>
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.fieldLabel}>
+        <Text variant="footnote" color={systemColors.secondaryLabel}>
           {t('mobile.gymClaim.admin.messageLabel')}
         </Text>
         <BottomSheetTextInput
@@ -368,9 +368,6 @@ const createStyles = (textStyles: TypographyScale) =>
     },
     description: {
       marginTop: -spacing[1],
-    },
-    fieldLabel: {
-      textTransform: 'uppercase',
     },
     input: {
       borderWidth: StyleSheet.hairlineWidth,

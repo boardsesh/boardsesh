@@ -66,8 +66,6 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
   },
   sectionHeader: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
     paddingBottom: spacing[2],

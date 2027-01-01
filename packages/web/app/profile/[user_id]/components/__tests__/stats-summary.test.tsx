@@ -186,7 +186,7 @@ describe('StatsSummary', () => {
 
   it('renders grade distribution section', () => {
     render(<StatsSummary {...createDefaultProps()} />);
-    expect(screen.getByText('Grade Distribution')).toBeTruthy();
+    expect(screen.getByText('Grade distribution')).toBeTruthy();
     expect(
       screen.getAllByTestId('css-bar-chart').some((chart) => chart.textContent === 'Grade distribution across boards'),
     ).toBe(true);

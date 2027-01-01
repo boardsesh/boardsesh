@@ -37,7 +37,11 @@ vi.mock('react-i18next', () => ({
 }));
 
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: { label: '#000', secondaryLabel: '#666' } }),
+  useTheme: () => ({
+    variant: 'material',
+    systemColors: { label: '#000', secondaryLabel: '#666' },
+    m3: { onSurfaceVariant: '#49454F' },
+  }),
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: state.showToast }) }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => state.confirm }));

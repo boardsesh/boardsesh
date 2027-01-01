@@ -6,6 +6,7 @@ import type { Gym } from '@boardsesh/shared-schema';
 import { buildDocsUrl } from '@boardsesh/docs-links';
 import { GYM_DELETE_HELP_PATH, gymRemovalOffer } from '@boardsesh/directory-moderation';
 import { Text } from '../Text';
+import { SectionHeaderText } from '../SectionHeaderText';
 import { Button } from '../Button';
 import { TextAction } from '../TextAction';
 import { useTheme } from '../../providers/theme-provider';
@@ -97,9 +98,7 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
   };
   return (
     <View style={styles.section}>
-      <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionLabel}>
-        {t('gymDelete.section')}
-      </Text>
+      <SectionHeaderText style={styles.sectionLabel}>{t('gymDelete.section')}</SectionHeaderText>
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.description}>
         {removalHint()}
       </Text>
@@ -136,7 +135,6 @@ const styles = StyleSheet.create({
   },
   sectionLabel: {
     marginBottom: spacing[1],
-    textTransform: 'uppercase',
   },
   description: {
     marginBottom: spacing[3],

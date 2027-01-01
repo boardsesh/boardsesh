@@ -93,7 +93,7 @@ function WallScrubberViewComponent({ preview, ledless, onConnect, takeVirtualWal
             emphasized
             variant="caption2"
             color={systemColors.secondaryLabel}
-            style={[styles.navLabel, !canStepOlder && disabledLabelStyle]}
+            style={!canStepOlder && disabledLabelStyle}
           >
             {t('mobile.boardPresence.kiosk.scrubOldestLabel')}
           </Text>
@@ -110,7 +110,7 @@ function WallScrubberViewComponent({ preview, ledless, onConnect, takeVirtualWal
             emphasized
             variant="caption2"
             color={systemColors.secondaryLabel}
-            style={[styles.navLabel, !canStepOlder && disabledLabelStyle]}
+            style={!canStepOlder && disabledLabelStyle}
           >
             {t('mobile.boardPresence.kiosk.scrubOlderLabel')}
           </Text>
@@ -127,7 +127,7 @@ function WallScrubberViewComponent({ preview, ledless, onConnect, takeVirtualWal
             emphasized
             variant="caption2"
             color={systemColors.secondaryLabel}
-            style={[styles.navLabel, !canStepNewer && disabledLabelStyle]}
+            style={!canStepNewer && disabledLabelStyle}
           >
             {t('mobile.boardPresence.kiosk.scrubNewerLabel')}
           </Text>
@@ -368,10 +368,6 @@ const styles = StyleSheet.create({
   navButton: {
     alignItems: 'center',
     gap: spacing[1],
-  },
-  navLabel: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.3,
   },
   browseHistory: {
     flexDirection: 'row',

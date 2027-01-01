@@ -3,8 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
 import { PressableSurface } from '../PressableSurface';
 import { useTheme } from '../../providers/theme-provider';
-import { applySectionCaption } from '../../theme/variants/variant-tokens';
-import { sectionHeaderText } from '../section-header-text';
+import { SectionHeaderText } from '../SectionHeaderText';
 import { spacing } from '../../theme/tokens';
 
 // The two text rows every gym list draws: a section title and a one-line
@@ -14,21 +13,7 @@ import { spacing } from '../../theme/tokens';
 
 /** A section title: footnote semibold on Liquid Glass, titleSmall on Material, as SectionHeader. */
 export const GymListSectionHeader = memo(function GymListSectionHeader({ label }: { label: string }) {
-  const { systemColors, m3, variant, sectionCaption } = useTheme();
-  const caption = applySectionCaption(label, sectionCaption);
-  const headerText = sectionHeaderText(variant, {
-    secondaryLabel: systemColors.secondaryLabel,
-    onSurfaceVariant: m3.onSurfaceVariant,
-  });
-  return (
-    <Text
-      variant={headerText.textVariant}
-      color={headerText.color}
-      style={[styles.sectionLabel, caption.style, { fontWeight: headerText.fontWeight }]}
-    >
-      {caption.text}
-    </Text>
-  );
+  return <SectionHeaderText style={styles.sectionLabel}>{label}</SectionHeaderText>;
 });
 
 /** A centred notice in place of rows: nothing found, offline, a failed lookup. */

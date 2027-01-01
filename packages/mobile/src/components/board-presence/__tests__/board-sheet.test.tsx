@@ -373,21 +373,17 @@ vi.mock('../../queue-control/AccessoryClimbThumbnail', () => ({
     return createElement('div', { 'data-thumb': 'true', 'data-size': props.size ?? 40 });
   },
 }));
-vi.mock('../../../providers/theme-provider', () => ({
-  useOptionalTheme: () => null,
-  useTheme: () => ({
-    systemColors: {
-      label: '#000',
-      secondaryLabel: '#666',
-      tertiaryLabel: '#999',
-      secondaryBackground: '#f2f2f7',
-      separator: '#ccc',
-    },
-    brandColors: { warning: '#B45309', primary: '#6D28D9' },
-    sheet: { scrimOpacity: 0.3, handleStyle: {} },
-    sheetSurface: '#191422',
-  }),
-}));
+vi.mock('../../../providers/theme-provider', async () => {
+  const { wallPanelTheme } = await import('./wall-panel-theme');
+  return {
+    useOptionalTheme: () => null,
+    useTheme: () => ({
+      ...wallPanelTheme,
+      sheet: { scrimOpacity: 0.3, handleStyle: {} },
+      sheetSurface: '#191422',
+    }),
+  };
+});
 vi.mock('../../../providers/toast-provider', () => ({
   useToast: () => ({ showToast: toast.showToast }),
 }));

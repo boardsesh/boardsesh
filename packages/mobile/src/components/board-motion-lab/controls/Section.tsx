@@ -7,7 +7,7 @@ export function Section({ title, children }: { title: string; children: ReactNod
   return (
     <View style={styles.section}>
       <Text variant="footnote" tone="secondary" emphasized style={styles.title}>
-        {title.toUpperCase()}
+        {title}
       </Text>
       {children}
     </View>

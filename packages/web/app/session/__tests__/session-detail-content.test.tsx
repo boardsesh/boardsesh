@@ -453,7 +453,7 @@ describe('SessionDetailContent', () => {
   it('renders grade distribution chart', () => {
     render(<SessionDetailContent session={makeSession()} />);
     expect(screen.getByTestId('css-bar-chart')).toBeTruthy();
-    expect(screen.getByText('Grade Distribution')).toBeTruthy();
+    expect(screen.getByText('Grade distribution')).toBeTruthy();
   });
 
   it('hides grade chart when distribution is empty', () => {

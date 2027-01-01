@@ -377,7 +377,6 @@ const styles = StyleSheet.create({
   },
   nativeTitle: {
     fontWeight: '700',
-    textTransform: 'uppercase',
   },
   nativeDate: {
     flex: 1,

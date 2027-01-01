@@ -336,8 +336,8 @@ const BetaHero = memo(function BetaHero({
         ) : null}
       </View>
       <View style={styles.heroDetails}>
-        <Text variant="caption1" color={brandColors.primary} style={styles.betaEyebrow}>
-          {t('sessionFeedCard.betaEyebrow').toUpperCase()}
+        <Text variant="caption1" emphasized color={brandColors.primary}>
+          {t('sessionFeedCard.betaEyebrow')}
         </Text>
         <Text variant="title3" emphasized numberOfLines={2}>
           {tick.climbName ?? t('sessionFeedCard.unknownClimb')}
@@ -432,5 +432,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   heroDetails: { flex: 1, gap: spacing[1], justifyContent: 'center' },
-  betaEyebrow: { fontWeight: '700', letterSpacing: 0.6 },
 });

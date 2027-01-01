@@ -214,7 +214,7 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
 
   return (
     <View style={styles.root}>
-      <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.label}>
+      <Text variant="footnote" color={systemColors.secondaryLabel}>
         {t('sprayBackground.label')}
       </Text>
       {/* Tiles, not a native segmented control: iOS's segmented Picker cannot
@@ -331,9 +331,6 @@ export const SprayWallBackgroundPicker = memo(function SprayWallBackgroundPicker
 const styles = StyleSheet.create({
   root: {
     gap: spacing[2],
-  },
-  label: {
-    textTransform: 'uppercase',
   },
   row: {
     flexDirection: 'row',
