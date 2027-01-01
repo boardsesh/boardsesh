@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { queue, kept } = vi.hoisted(() => ({
-  queue: { views: [] as unknown[], listeners: new Set<() => void>() },
+  queue: { views: [] as PostView[], listeners: new Set<() => void>() },
   kept: { goesOn: false },
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
@@ -17,7 +17,11 @@ vi.mock('../../../lib/video-post/video-posts', () => ({
       return () => queue.listeners.delete(listener);
     },
   },
-  postViews: { all: () => queue.views },
+  postViews: {
+    all: () => queue.views,
+    onClimb: (boardName: string, climbUuid: string) =>
+      queue.views.filter(({ climb }) => climb.boardName === boardName && climb.uuid === climbUuid),
+  },
 }));
 vi.mock('../../../lib/video-post/cut-goes-on', () => ({ useCutGoesOnAway: () => kept.goesOn }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
@@ -38,6 +42,7 @@ vi.mock('../../ArtRow', () => ({
 
 import { post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
+import type { PostView } from '../../../lib/video-post/post-views';
 import type { PostingNow } from '../../../lib/video-post/posting-now';
 import { PostingRow, PostingRowView } from '../PostingRow';
 import de from '../../../../../shared/i18n/locales/de/video.json';
@@ -147,6 +152,25 @@ describe('the row of what they are posting', () => {
       words.failed_other,
     ]);
     expect(lines.filter((line) => line.replace('{{count}}', '10').length > 34)).toEqual([]);
+  });
+
+  it('keeps other climbs out of a single climb’s posting status', () => {
+    const project = { boardName: 'kilter', climbUuid: 'climb-1' };
+    const failed = { kind: 'failed', reason: 'kept-dropping', canTryAgain: true } as const;
+    const { climb } = post();
+    queue.views = [
+      post({ id: 'other', climb: { ...climb, uuid: 'other' }, status: failed }),
+      post({ id: 'elsewhere', climb: { ...climb, boardName: 'tension' }, status: failed }),
+    ];
+    const { rerender } = render(<PostingRow project={project} onOpen={null} />);
+    expect(row()).toBeNull();
+    act(() => {
+      queue.views = [...queue.views, post()];
+      queue.listeners.forEach((tell) => tell());
+    });
+    expect(row()?.textContent).toBe('Posting your video43%');
+    rerender(<PostingRow onOpen={null} />);
+    expect(row()?.textContent).toBe('Posting your video2 didn’t go up');
   });
 
   it('counts by itself, without drawing the list around it again', () => {

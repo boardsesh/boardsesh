@@ -3,9 +3,11 @@ import { NO_POSTS, type PostView } from './post-views';
 import { climberAsked } from './climber-asked';
 import { postViews, videoPosts } from './video-posts';
 
-/** The signed-in climber's videos on their way to this climb, in the order they go up. */
-export function useVideoPosts({ boardName, climbUuid }: { boardName: string; climbUuid: string }): readonly PostView[] {
-  const read = () => postViews.onClimb(boardName, climbUuid);
+export type PostingClimb = { boardName: string; climbUuid: string };
+
+/** The signed-in climber's posts in queue order. A null climb opens the whole library. */
+export function useVideoPosts(project: PostingClimb | null): readonly PostView[] {
+  const read = project ? () => postViews.onClimb(project.boardName, project.climbUuid) : postViews.all;
   return useSyncExternalStore(videoPosts.subscribe, read, read);
 }
 

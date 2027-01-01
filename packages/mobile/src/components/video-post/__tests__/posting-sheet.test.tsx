@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
-    posts: [] as unknown[],
+    posts: [] as PostView[],
     done: [] as string[],
     onServer: [] as string[],
     asked: 0,
@@ -31,7 +31,10 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   deleteClimbVideo: async (id: string) => phone.onServer.push(id),
 }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
-  useAllVideoPosts: () => phone.posts,
+  useVideoPosts: (project: PostingClimb | null) =>
+    project
+      ? phone.posts.filter(({ climb }) => climb.boardName === project.boardName && climb.uuid === project.climbUuid)
+      : phone.posts,
   videoPostActions: {
     tryAgain: (id: string) => {
       phone.done.push(`again ${id}`);
@@ -85,15 +88,16 @@ vi.mock('../use-video-rules', () => ({
 import { post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
 import type { PostView } from '../../../lib/video-post/post-views';
+import type { PostingClimb } from '../../../lib/video-post/use-video-posts';
 import PostingSheet from '../PostingSheet';
 import { native, resetNative } from './fake-native';
 
 const DROPPED: PostStatus = { kind: 'failed', reason: 'kept-dropping', canTryAgain: true };
 const client = new QueryClient();
 const noop = () => {};
-const sheet = () => (
+const sheet = (project?: PostingClimb) => (
   <QueryClientProvider client={client}>
-    <PostingSheet visible onClose={noop} onFullyDismissed={noop} />
+    <PostingSheet project={project} visible onClose={noop} onFullyDismissed={noop} />
   </QueryClientProvider>
 );
 const has = (id: string, status: PostStatus, changes: Partial<PostView> = {}) => post({ id, status, ...changes });
@@ -121,6 +125,28 @@ describe('the sheet of what they are posting', () => {
     expect(rows()[0].textContent).toContain('Floats Your BoatKilter Board · 40°Posting, 43%.');
     expect(screen.getAllByRole('progressbar').map((bar) => bar.title)).toEqual(['0.43']);
     expect([title(), actions()]).toEqual(['Posting', ['Stop posting']]);
+  });
+
+  it('limits the sheet and its actions to the climb it opened on', async () => {
+    const { climb } = post();
+    const project = { boardName: climb.boardName, climbUuid: climb.uuid };
+    const elsewhere = has('other', { kind: 'preparing' }, { climb: { ...climb, uuid: 'other' } });
+    const otherBoard = has('elsewhere', DROPPED, { climb: { ...climb, boardName: 'tension' } });
+    phone.posts = [elsewhere, otherBoard, has('here', DROPPED)];
+    const { rerender } = render(sheet(project));
+    expect(rows()).toHaveLength(1);
+    expect(title()).toBe('Didn’t post');
+    expect(document.body.textContent).not.toContain('Keep Boardsesh open');
+    await press('Try again');
+    expect(phone.done).toEqual(['again here']);
+
+    phone.posts = [elsewhere, otherBoard, has('here', { kind: 'live' })];
+    rerender(sheet(project));
+    expect(rows()).toHaveLength(1);
+    expect(screen.getByTestId('posting-here')).toBeTruthy();
+    phone.posts = [elsewhere, otherBoard];
+    rerender(sheet(project));
+    expect(rows()).toHaveLength(0);
   });
 
   it('has words for a climb that was saved without its name', () => {
