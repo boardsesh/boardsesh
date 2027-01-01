@@ -4,6 +4,34 @@
 
 This is a proposal for interoperability. The public catalogue, aggregate stats and beta discovery stay free for every app. A climber can skip manufacturer sign-in. Apps need the climber's permission to exchange personal activity.
 
+## What improves for a climber at the board?
+
+Start with a real session. Can someone open a problem from a training app, climb it in Boardsesh and return the result without rebuilding the problem or logging it twice? A second useful outcome is a manufacturer correction that reaches a climber's saved problem without splitting its history.
+
+Use a working exchange between two apps to shape an Open Ascent Format together. Start with one attempt and one send. Invite more participants when they have a concrete use for it. No consortium or particular company is required.
+
+### Open a private assessment in Boardsesh
+
+[The assessment pilot](https://github.com/boardsesh/boardsesh/issues/9731) can run before personal AT exchange. Start with synthetic data. Before a live trial, review the permission flow and get a training partner’s written commitment to offer the handoff.
+
+1. Reuse the [existing workout links](partner-api.md#opening-the-workout-in-boardsesh). Resolve the workout for the signed-in climber. Keep the private problem out of the link and its public preview.
+2. Show the prescribed holds, roles and angle. Check the board, layout, size and hold sets before lighting it. Today's workout player can pick climbs by grade. This assessment needs the exact problem, even without a public ID. Stop on an incompatible board or client.
+3. Use an isolated personal session with private ticks. Even on a public account, keep the problem out of shared queues, public session cards, profiles and previews. Keep the problem revision with the climber's attempts and sends. A first send protects a published definition. It never publishes a private one. Exclude private problems from public search, exports, aliases, statistics and beta until a separate, authorised publication passes the usual checks.
+4. With a workout result grant, return only the prescribing app's own assessment results. [Ordinary workout results](partner-api.md#results) can include session notes and off-plan ticks. Test server-side separation on list and detail reads before a live trial. Recording a clip in Boardsesh grants the partner no video access.
+5. Preserve separate [logbook and completed-session grants](partner-api.md#completed-sessions). An authorised second app can still read the permitted history. Check that the change feed and session detail omit restricted holds, video and private integration IDs.
+
+Record what the Partner API already covers and the smallest changes needed. Agree on a target and time window in advance. Count handoffs, starts, finishes and climbers who return for a separate session. Report the denominators. A demo can prove the flow works. Only a live trial can show adoption.
+
+### What apps share
+
+| What travels between apps | Each app decides |
+| --- | --- |
+| Public climb definitions, source IDs, eligible aggregate stats, external beta links and watch pages | Search order, recommendations, quality criteria and grade calculations |
+| A source's own benchmark or verification label, where supplied | Which sources to show, how to rank problems and which playlists to feature |
+| With the climber's permission, attempts, sends, sessions, plans and results | How to run a session, light the board, climb with friends and capture video |
+
+Keep a source's endorsement separate from its permission to edit a catalogue. Two sources can disagree about the same problem. Show who endorsed it and let climbers choose whose recommendations to follow. Only the board's authorised source can mark an official benchmark. Each app decides how to rank the climb. The exchange requires no access to ranking models, personal recommendations or the social graph.
+
 ## One climb across several apps
 
 A climber logs a private send on a Tension problem at 40°. Another app can see the public climb and, in the next batch, the aggregate contribution. It cannot read that tick. A training app with whole-logbook access can read it once, even if the climber connects the same app twice.
@@ -27,13 +55,17 @@ Test both orders of delivery, including a reader that already holds both IDs. Re
 
 | Release | Entry conditions | Work in order |
 | --- | --- | --- |
-| [Federation · Feasibility and demand](https://github.com/boardsesh/boardsesh/milestone/11) | Feasibility and demand can start alongside signed snapshots. No production rollout is implied. | [F16](https://github.com/boardsesh/boardsesh/issues/9687) · [F01](https://github.com/boardsesh/boardsesh/issues/9688) |
+| [Federation · Feasibility and demand](https://github.com/boardsesh/boardsesh/milestone/11) | Feasibility and demand can start alongside signed snapshots. No production rollout is implied. | [F16](https://github.com/boardsesh/boardsesh/issues/9687) · [F22](https://github.com/boardsesh/boardsesh/issues/9731) · [F01](https://github.com/boardsesh/boardsesh/issues/9688) |
 | [Federation 1 · Signed public snapshots](https://github.com/boardsesh/boardsesh/milestone/12) | The snapshot release can proceed while private sharing is tested. It needs neither a participating app nor an AT host. | [F02](https://github.com/boardsesh/boardsesh/issues/9689) · [F17](https://github.com/boardsesh/boardsesh/issues/9690) · [F18](https://github.com/boardsesh/boardsesh/issues/9691) · [F04](https://github.com/boardsesh/boardsesh/issues/9692) · [F20](https://github.com/boardsesh/boardsesh/issues/9693) · [F14](https://github.com/boardsesh/boardsesh/issues/9694) · [F05a](https://github.com/boardsesh/boardsesh/issues/9695) · [F07](https://github.com/boardsesh/boardsesh/issues/9696) · [F21](https://github.com/boardsesh/boardsesh/issues/9697) · [F15](https://github.com/boardsesh/boardsesh/issues/9698) |
-| [Federation 2 · Public AT catalogue](https://github.com/boardsesh/boardsesh/milestone/13) | Start after signed snapshots pass and a named reader commits in writing to consuming the AT catalogue. | [F02a](https://github.com/boardsesh/boardsesh/issues/9699) · [F03a](https://github.com/boardsesh/boardsesh/issues/9700) · [F06](https://github.com/boardsesh/boardsesh/issues/9701) · [F05b](https://github.com/boardsesh/boardsesh/issues/9702) |
+| [Federation 2 · Public AT catalogue](https://github.com/boardsesh/boardsesh/milestone/13) | Start after signed snapshots pass, a named reader commits in writing to using the AT catalogue and #9687 demonstrates a benefit for Boardsesh climbers that snapshots or the Partner API cannot deliver. | [F02a](https://github.com/boardsesh/boardsesh/issues/9699) · [F03a](https://github.com/boardsesh/boardsesh/issues/9700) · [F06](https://github.com/boardsesh/boardsesh/issues/9701) · [F05b](https://github.com/boardsesh/boardsesh/issues/9702) |
 | [Federation 3 · Source-aware statistics](https://github.com/boardsesh/boardsesh/milestone/14) | Start after signed snapshots pass and the team records a decision on #9037. Require an approved live feed before claiming cross-publisher totals. | [F08](https://github.com/boardsesh/boardsesh/issues/9703) · [F09](https://github.com/boardsesh/boardsesh/issues/9704) |
 | [Federation 4 · Personal activity](https://github.com/boardsesh/boardsesh/milestone/15) | Start only after a successful two-provider test (F01), delivery of #8482 and a named app’s written commitment to integrate. | [F02b](https://github.com/boardsesh/boardsesh/issues/9705) · [F03b](https://github.com/boardsesh/boardsesh/issues/9706) · [F10](https://github.com/boardsesh/boardsesh/issues/9707) · [F19](https://github.com/boardsesh/boardsesh/issues/9708) · [F11](https://github.com/boardsesh/boardsesh/issues/9709) · [F12](https://github.com/boardsesh/boardsesh/issues/9710) · [F13](https://github.com/boardsesh/boardsesh/issues/9711) |
 
-The feasibility checks and snapshots can run together. At day 14, record separate demand and private feasibility decisions. Use an available 30-day traffic window or finish measuring later. A manifest request or prior API integration cannot stand in for a written commitment. A failed private test keeps personal exchange off. Existing downloads, manufacturer links and the Partner API continue.
+The feasibility checks and snapshots can run together. At day 14, record separate demand and private feasibility decisions. Use an available 30-day traffic window or finish measuring later.
+
+For M2, compare a concrete case against the existing tools using a sample exchange. For example, show how a verified correction from its publisher reaches an existing saved climb exactly once. Record the current limitation, the observed improvement and a measurable release target before starting AT work. If a snapshot solves it, stop there. A reader asking for a mirror, traffic alone or an assessment pilot cannot qualify M2. The same test applies before advertising stats batches on AT. Keep the stats query and export independent.
+
+A failed private test keeps personal exchange off. Existing downloads, manufacturer links and the Partner API continue.
 
 ## Public records and corrections
 
@@ -69,7 +101,7 @@ Offer free external beta links and hosted availability with a Boardsesh watch pa
 
 Keep a separate contribution history per publisher, source climb, angle, metric, unit, scale and coverage. Require cumulative `asOf`, a revision and the denominators behind averages. A newer valid correction can reduce a count. Reject stale reports. Pin one authoritative feed per metric, source and board. Keep the display projection separate so identical displayed results do not force device downloads.
 
-Publish origin-only contributions in batches from the first contribution, including private accounts and “Only me” ticks. Explain that changes in very small counts can reveal activity or account overlap. Keep private evidence out of public records. Publish a query and per-layout export with a signed batch manifest. Avoid a repository write for every count change.
+For eligible public climbs, publish origin-only contributions in batches from the first contribution, including private accounts and “Only me” ticks. Explain that changes in very small counts can reveal activity or account overlap. Keep private evidence out of public records. Publish a query and per-layout export with a signed batch manifest. Avoid a repository write for every count change.
 
 | Reports at 40° | Display |
 | --- | --- |
@@ -100,6 +132,8 @@ Show the recipient, direction and host before provider consent. Verify returned 
 Adapt the [existing change feed](integration-platform.md). Preserve the original publisher, immutable event ID and owner across API and AT routes. Quarantine missing origin IDs. Test a duplicate delivered via both routes, a genuine repeat and a delete replayed after 91 days. Keep sufficient removal state to prevent resurrection. Recheck account visibility even without a tick edit.
 
 ## Proof before each release
+
+For each milestone, name a task a climber can complete in Boardsesh, record the baseline and set a target before testing. Compare the observed outcome with that target and record a go or no-go. For example, a saved climb still opens after an ID change, two compatible reports show the correct bounds, or a climber completes a prescribed session without double logging. M1 can prove its outcome with fixtures alone. Recheck M2 with the committed reader before launch.
 
 Run an independent reference app against published formats and synthetic fixtures. Require two clean and interrupted runs, full agreement with expected results, zero restricted rows, zero duplicate effects and zero revived removals. Test late commits, rollback, stale caches and an unavailable provider. Measure lag and catch-up under a declared load. The tracking issues contain the proposed test targets.
 
