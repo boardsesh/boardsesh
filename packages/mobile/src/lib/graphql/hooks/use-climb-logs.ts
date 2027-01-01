@@ -5,9 +5,9 @@ import {
   type GetClimbLogsQueryResponse,
   type GetClimbLogsQueryVariables,
 } from '@boardsesh/graphql/operations';
+import { useBoardAdapter } from '@boardsesh/board-react';
 import type { ClimbLogsInput } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
-import { useAuth } from '../../../providers/auth-provider';
 import { getHttpClient } from '../client';
 import { climbLogsPreviewQueryKey, climbLogsQueryKey } from '../query-keys';
 
@@ -60,7 +60,7 @@ export function visibleClimbLogs<
 // A stored ID can outlive a session. A guest must not subscribe to the
 // previous account's cached rows, even when a caller disables the request.
 export function useClimbLogsViewer() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated } = useBoardAdapter();
   const { userId } = useStoredUserId(isAuthenticated);
   return isAuthenticated ? userId : undefined;
 }
