@@ -360,10 +360,14 @@ describe('ProfileScreen', () => {
     expect(screen.tracked.filter(([name]) => name === 'Logbook Opened')).toEqual([]);
   });
 
-  it("opens someone else's logbook from their card, and names them in the hero", async () => {
-    renderScreen('other');
-    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+  it('shows Follow for another climber and opens their logbook from the card', async () => {
+    render(<ProfileScreen userId="climber-1" mode="other" currentUserId="viewer" topInset={0} />, {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() => expect(readyContent().identity?.name).toBe('Sam'));
+    expect(readyContent().identity?.action).toMatchObject({
+      props: { targetUserId: 'climber-1', currentUserId: 'viewer', isFollowedByMe: false },
+    });
     readyContent().actions.onSeeAllLogbook?.();
     expect(screen.pushed).toEqual([
       { pathname: '/users/[userId]/logbook', params: { userId: 'climber-1', source: 'profile_card', period: 'month' } },
