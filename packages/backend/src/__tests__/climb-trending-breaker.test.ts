@@ -14,6 +14,7 @@ import {
   LAYOUT,
   NIGHT,
   PREFIX,
+  insertAppCounts,
   insertClimb,
   insertTick,
   nightAfter,
@@ -21,7 +22,11 @@ import {
   resetTrendingFixture,
   run,
   runMark,
+  seedSteadyBoard,
+  syncCount,
+  trending,
   uuidOf,
+  weekly,
 } from './helpers/climb-trending-fixture';
 
 const { boardClimbTrending, boardClimbTrendingRuns } = dbSchema;
@@ -188,6 +193,47 @@ describe('on the second night', () => {
       expect(warn).toHaveBeenCalledWith(expect.stringContaining(list));
     }
   });
+});
+
+it('holds back only the layout that tripped on a board with app counts', async () => {
+  await seedSteadyBoard();
+  await insertClimb('tension', 'riser');
+  await insertAppCounts('tension', 'riser', weekly(20, 1, 12));
+  await insertClimb('tension', 'other-steady', { layoutId: OTHER_LAYOUT });
+  await insertAppCounts('tension', 'other-steady', weekly(100, 4, 4));
+  await insertClimb('tension', 'other-riser', { layoutId: OTHER_LAYOUT });
+  await insertAppCounts('tension', 'other-riser', weekly(20, 1, 12));
+  const crowd = Array.from({ length: 201 }, (_, index) => `app-crowd-${index}`);
+  for (const name of crowd) {
+    await insertClimb('tension', name);
+    await insertAppCounts('tension', name, weekly(20, 0, 0));
+  }
+  await run('tension');
+  const before = [...(await trending('tension', 7)), ...(await trending('tension', 28))];
+  expect(before.map(({ climb, source }) => [climb, source])).toEqual([
+    ['other-riser', 'app'],
+    ['riser', 'app'],
+    ['other-riser', 'app'],
+    ['riser', 'app'],
+  ]);
+
+  for (const name of crowd) {
+    await syncCount('tension', name, 45, { night: nightAfter(1) });
+  }
+  const result = await run('tension', nightAfter(1));
+
+  expect(result).toMatchObject({ recorded: 201, written: 2, removed: 0 });
+  expect(result.heldBack.map(({ layoutId, windowDays }) => [layoutId, windowDays])).toEqual([
+    [LAYOUT, 7],
+    [LAYOUT, 28],
+  ]);
+  const stored = await db.select().from(boardClimbTrending).where(eq(boardClimbTrending.boardType, 'tension'));
+  expect(stored).toHaveLength(4);
+  for (const { layoutId, computedAt } of stored) {
+    expect(computedAt).toEqual(layoutId === LAYOUT ? NIGHT : nightAfter(1));
+  }
+  expect([...(await trending('tension', 7)), ...(await trending('tension', 28))]).toEqual(before);
+  expect((await runMark('tension')).computedAt).toEqual(nightAfter(1));
 });
 
 it('stores the other lists when a first run trips', async () => {

@@ -127,7 +127,7 @@ Family `refresh-climb-trending`, 06:50 UTC on the batch worker once it is switch
 2. For each synced board: fold the `board_climb_stats` rows updated since the last run (minus 1 hour, for transactions that commit late). The last batch sets `stats_updated_through`.
 3. On Sundays, delete recorded days older than 98 days. The newest row of every key stays, because tomorrow's count is compared with it.
 4. Compute each window for all boards in one read.
-5. For each board type, replace the stored rows in one transaction with the run mark, except where the breaker tripped. The largest board, Tension, had 828 rising rows on the first run.
+5. For each board type, replace the stored rows in one transaction with the run mark, except where the breaker tripped. The largest board, Tension, had 834 rows on 1 January 2027.
 
 **Write batches are small.** No heartbeat lands while a write batch is open ([background-workers.md](../backend/background-workers.md)), so a batch covers at most 25,000 history ids, 2,000 stats rows of a first run or 50,000 deletes, and a statement in one is cancelled after 200 s. A finished batch stays. An unfinished backfill goes on at the newest day on record: the days before it are complete, and folding that day again writes only what is missing.
 
@@ -145,9 +145,9 @@ A list that keeps tripping goes stale by itself: after 48 hours `trendingRowRead
 
 The log names each one and says what was stored:
 
-`[trending] tension: breaker tripped, keeping the previous rows of layout 11, 28 days: 317 rising, limit 315. Stored 511 rows on its other layouts and windows`
+`[trending] tension: breaker tripped, keeping the previous rows of layout 11, 28 days: 317 rising, limit 315. Stored … rows on its other layouts and windows`
 
-Until January 2027 one trip held back the whole board type. Tension's first run missed the limit by 2 climbs on layout 11 over 28 days, and wrote nothing at all (#9730).
+Until January 2027 one trip held back the whole board type (#9730). On Tension's first run, 317 climbs rose on layout 11 over 28 days against a limit of 315, and the board got 0 rows. The second run (06:50 UTC, 1 January) had 316 against 316, passed, and stored 834 rows.
 
 The same limits guard [new-benchmarks.md](new-benchmarks.md), with its own scope.
 
