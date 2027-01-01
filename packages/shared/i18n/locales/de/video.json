@@ -1314,6 +1314,7 @@
   },
   "check": {
     "whichClimb": {
+      "thisVideo": "Boulder für dieses Video wählen",
       "previous": "Gleicher Boulder wie im Video davor",
       "question_one": "Welcher Boulder ist das?",
       "question_other": "Welcher Boulder ist in diesen {{count}} Videos zu sehen?",

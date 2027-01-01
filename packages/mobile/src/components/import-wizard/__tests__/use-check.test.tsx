@@ -186,6 +186,44 @@ it('opens the climb picker for another climb, and writes nothing until one is pi
   expect(check().card).toMatchObject({ type: 'send-or-attempt' });
 });
 
+it('can choose a climb for the video in view and still answer the rest together', async () => {
+  const videos = [film('a', 0), film('b', 2), film('c', 4)];
+  const { check, tap } = await open(videos, contextOf(videos, { ticks: [log('late', 60)] }), runOf(['a', 'b', 'c']));
+  expect(check().card).toMatchObject({ type: 'which-climb', videoIds: ['a', 'b', 'c'] });
+  await tap((now) => now.chooseForVideo('c'));
+  expect(check().detour).toMatchObject({ is: 'climbs', card: { videoIds: ['c'] } });
+  expect(updateReview).not.toHaveBeenCalled();
+  await tap((now) => now.pickClimb(climb('one')));
+  expect(updateReview).toHaveBeenCalledExactlyOnceWith(['c'], { project: climb('one') });
+  expect(check().settled).toEqual(['c']);
+  expect(check().card).toMatchObject({ type: 'which-climb', videoIds: ['a', 'b'] });
+  await tap((now) => now.answer('other'));
+  await tap((now) => now.pickClimb(climb('two')));
+  expect(library.map(({ project }) => project?.climbUuid)).toEqual(['two', 'two', 'one']);
+});
+
+it('cancels or undoes the choice for one video without changing the others', async () => {
+  const videos = [film('a', 0), film('b', 2)];
+  const { check, tap } = await open(videos, {}, runOf(['a', 'b']));
+  const group = { type: 'which-climb', videoIds: ['a', 'b'] };
+  await tap((now) => now.chooseForVideo('outside'));
+  expect(check().detour).toBeNull();
+  await tap((now) => now.chooseForVideo('b'));
+  await tap((now) => now.leaveDetour());
+  expect(check().card).toMatchObject(group);
+  expect(check().initialVideoId).toBe('b');
+  expect(updateReview).not.toHaveBeenCalled();
+  await tap((now) => now.chooseForVideo('a'));
+  await tap((now) => now.pickClimb(climb('one')));
+  expect(check().settled).toEqual(['a']);
+  await tap((now) => {
+    expect(now.last?.undo()).toBe(true);
+  });
+  expect(app.takeBack).toHaveBeenCalledWith(archive, [videos[0]], expect.anything());
+  expect(check().card).toMatchObject(group);
+  expect(check().settled).toEqual([]);
+});
+
 it('asks only about the videos of the run, and offers to save what their logbook settles', async () => {
   const videos = [onClimb('mine', 0), film('old', 60)];
   const settled = contextOf(videos, { ticks: [log('one', 62)] });

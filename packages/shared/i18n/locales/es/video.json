@@ -1314,6 +1314,7 @@
   },
   "check": {
     "whichClimb": {
+      "thisVideo": "Elegir bloque para este vídeo",
       "previous": "El mismo bloque que en el vídeo anterior",
       "question_one": "¿Qué bloque es este?",
       "question_other": "¿Qué bloque sale en estos {{count}} vídeos?",
