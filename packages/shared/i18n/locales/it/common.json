@@ -889,7 +889,7 @@
       },
       "link": {
         "title": "Porta con te le tue ripetizioni di {{boardName}}",
-        "body": "Il tuo account {{boardName}} è separato da Boardsesh. Collegalo per portare le tue ripetizioni nel diario.",
+        "body": "Il tuo account {{boardName}} è separato da Boardsesh. Collegalo per portare le tue ripetizioni nel diario e i tuoi circuiti nelle playlist.",
         "footnote": "Il collegamento chiede il tuo username di {{boardName}}, non la tua email.",
         "continue": "Collega il mio account {{boardName}}",
         "skip": "Non ora",

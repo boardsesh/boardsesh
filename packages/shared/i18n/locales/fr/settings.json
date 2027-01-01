@@ -203,7 +203,7 @@
       "kilterNewCopy": "Connectez-vous avec votre e-mail et mot de passe Kilter pour rapatrier vos croix, essais, notes et circuits dans Boardsesh.",
       "kilterSignIn": "Se connecter à Kilter",
       "reconnect": "Reconnecter",
-      "notConnected": "Non lié. Liez votre compte {{boardName}} pour récupérer vos croix, ou importez depuis un fichier d'export JSON.",
+      "notConnected": "Non lié. Liez votre compte {{boardName}} pour récupérer vos croix et vos circuits, ou importez depuis un fichier d'export JSON. Les circuits deviennent des playlists.",
       "link": "Lier",
       "import": "Importer",
       "requestData": "Demander vos données",
@@ -243,7 +243,7 @@
       "submit": "Lier le compte",
       "submitting": "Liaison...",
       "linkError": "Liaison du compte impossible",
-      "linkSuccess": "Compte {{boardName}} lié. Vos croix apparaîtront après la synchronisation.",
+      "linkSuccess": "Compte {{boardName}} lié. Vos croix et vos circuits apparaîtront après la synchronisation.",
       "accountAlreadyLinked": "Un autre membre de Boardsesh a déjà lié ce compte. S'il s'agit de votre compte, déliez-le d'abord de l'autre compte, puis réessayez."
     },
     "kilterLinkDialog": {
@@ -260,7 +260,7 @@
       "connected": "Connecté",
       "notConnected": "Non connecté",
       "kilterNotAllowed": "La synchronisation Kilter n'est pas encore activée pour ce compte.",
-      "linkSuccess": "Compte {{boardName}} lié. Tes croix apparaîtront après la synchronisation.",
+      "linkSuccess": "Compte {{boardName}} lié. Tes croix et tes circuits apparaîtront après la synchronisation.",
       "unlinkSuccess": "{{boardName}} délié",
       "unlinkPartial": "{{boardName}} a été retiré ici, mais la session du fournisseur peut rester active.",
       "invalidCredentials": "Cet identifiant ou ce mot de passe n'a pas fonctionné.",

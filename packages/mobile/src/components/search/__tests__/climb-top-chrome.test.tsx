@@ -700,7 +700,7 @@ describe('ClimbTopChrome', () => {
     expect(menuRows).toEqual([
       'mobile.listOptions.myClimbs',
       'mobile.listOptions.viewOptions',
-      'mobile.boardPresence.switchBoard',
+      'mobile.session.changeBoard',
     ]);
   });
 

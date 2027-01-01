@@ -197,7 +197,7 @@ export function useLightbulbBarItem(): RootBarButtonItem | null {
 /**
  * The Climbs list's trailing actions after the angle: board history (with the
  * onboarding cue) and the list's ⋯ menu (View options, Wall display on a tablet
- * with no native MiniPlayer, Switch board). `createRow` puts "Create a climb"
+ * with no native MiniPlayer, Change board). `createRow` puts "Create a climb"
  * first, where + has left the bar to give the capsule room.
  */
 export function useClimbListBarItems({
@@ -286,7 +286,7 @@ export function useClimbListBarItems({
             ? [{ label: aboutBoardLabel, symbol: 'info.circle' as const, onPress: openAboutBoard }]
             : []),
           {
-            label: tSession('mobile.boardPresence.switchBoard'),
+            label: tSession('mobile.session.changeBoard'),
             symbol: 'arrow.left.arrow.right',
             onPress: openBoards,
           },

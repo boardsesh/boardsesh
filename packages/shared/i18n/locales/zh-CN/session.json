@@ -670,8 +670,6 @@
       "stripA11yHint": "打开墙上线路",
       "stripAnnounce": "墙上当前线路：{{name}}，{{grade}}",
       "stripAnnounceWithSender": "墙上当前线路：{{name}}，{{grade}}，由 {{sender}} 点亮",
-      "switchBoard": "切换训练板",
-      "switchBoardAria": "切换到另一块训练板",
       "close": "关闭",
       "setByLine": "{{setter}} 定线",
       "drivenByA11y": "{{name}} 正在点亮岩壁。打开其个人主页。",
@@ -1071,7 +1069,8 @@
       "chooseBoard": "选择训练板",
       "noBoardSelected": "未选择训练板",
       "workoutStageRoundCount": "第 {{climb}} 条线路，共 {{climbs}} 条 · 第 {{round}} 轮，共 {{rounds}} 轮",
-      "workoutStageRoundPosition": "{{stage}} · 第 {{climb}} 条线路，共 {{climbs}} 条 · 第 {{round}} 轮，共 {{rounds}} 轮"
+      "workoutStageRoundPosition": "{{stage}} · 第 {{climb}} 条线路，共 {{climbs}} 条 · 第 {{round}} 轮，共 {{rounds}} 轮",
+      "preOptionalNote": "可选。选一条线路，随时记录。想做训练或和伙伴一起攀爬时，再开始攀爬活动。"
     }
   },
   "playView": {
@@ -1160,7 +1159,6 @@
       "sheetStatusPreview": "预览 · 未在墙上显示",
       "sheetStatusDriving": "你正在控制岩壁，选中的每条线路都会点亮。",
       "switchToBoard": "切换到 {{board}}",
-      "switchBoard": "切换训练板",
       "youAreOn": "你在 {{board}} 上",
       "switchBoardHint": "切换到 {{board}}。此线路保持打开。",
       "switchBoardPickerHint": "打开你的训练板",

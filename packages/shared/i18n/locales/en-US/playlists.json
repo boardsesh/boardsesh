@@ -329,8 +329,8 @@
     },
     "boardMismatch": {
       "title": "Switch to {{board}} to climb this playlist",
-      "subtitle": "These are {{board}} climbs. Switch boards to queue them.",
-      "cta": "Switch board"
+      "subtitle": "These are {{board}} climbs. Change board to queue them.",
+      "cta": "Change board"
     },
     "unrenderableClimb": {
       "subtitle": "Board data is missing for this climb."

@@ -9,7 +9,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 
 type SwitchBoardFooterProps = {
-  /** The board the climber is on now, under "Switch board". Omitted until known. */
+  /** The board the climber is on now, under "Change board". Omitted until known. */
   boardLabel?: string | null;
   onPress: () => void;
   /** Room under the row, so it clears the home indicator. */
@@ -17,7 +17,7 @@ type SwitchBoardFooterProps = {
 };
 
 /**
- * The "Switch board" row at the foot of a column: the wall column's footer and
+ * The "Change board" row at the foot of a column: the wall column's footer and
  * the landscape iPad player's side panel (where Music keeps AirPlay).
  */
 export const SwitchBoardFooter = memo(function SwitchBoardFooter({
@@ -31,7 +31,7 @@ export const SwitchBoardFooter = memo(function SwitchBoardFooter({
     <PressableSurface
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={t('mobile.boardPresence.switchBoardAria')}
+      accessibilityLabel={t('mobile.session.changeBoard')}
       style={[
         styles.footer,
         {
@@ -46,9 +46,9 @@ export const SwitchBoardFooter = memo(function SwitchBoardFooter({
       </View>
       <View style={styles.footerText}>
         <Text variant="body" color={systemColors.label}>
-          {/* Stays "Switch board": the gym's own boards live behind the wall
+          {/* Stays "Change board": the gym's own boards live behind the wall
             column's header title, so this is the way out to every board anywhere. */}
-          {t('mobile.boardPresence.switchBoard')}
+          {t('mobile.session.changeBoard')}
         </Text>
         {boardLabel ? (
           <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>

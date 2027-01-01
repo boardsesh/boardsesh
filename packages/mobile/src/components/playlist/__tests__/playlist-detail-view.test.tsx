@@ -1354,8 +1354,8 @@ describe('PlaylistDetailView', () => {
   describe('board mismatch banner', () => {
     const banner = {
       title: 'Switch to Kilter to climb this playlist',
-      subtitle: 'These are Kilter climbs. Switch boards to queue them.',
-      cta: 'Switch board',
+      subtitle: 'These are Kilter climbs. Change board to queue them.',
+      cta: 'Change board',
       onPress: vi.fn(),
     };
 

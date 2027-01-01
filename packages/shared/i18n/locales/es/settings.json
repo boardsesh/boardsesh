@@ -203,7 +203,7 @@
       "kilterNewCopy": "Inicia sesión con tu correo y contraseña de Kilter para traer tus encadenes, intentos, valoraciones y circuitos a Boardsesh.",
       "kilterSignIn": "Iniciar sesión en Kilter",
       "reconnect": "Volver a conectar",
-      "notConnected": "No vinculado. Vincula tu cuenta de {{boardName}} para traer tus encadenes, o impórtalos desde un archivo JSON.",
+      "notConnected": "No vinculado. Vincula tu cuenta de {{boardName}} para traer tus encadenes y circuitos, o impórtalos desde un archivo JSON. Los circuitos se convierten en playlists.",
       "link": "Vincular",
       "import": "Importar",
       "requestData": "Pedir tus datos",
@@ -243,7 +243,7 @@
       "submit": "Vincular cuenta",
       "submitting": "Vinculando...",
       "linkError": "No se pudo vincular la cuenta",
-      "linkSuccess": "Cuenta de {{boardName}} vinculada. Tus encadenes aparecerán después de la sincronización.",
+      "linkSuccess": "Cuenta de {{boardName}} vinculada. Tus encadenes y circuitos aparecerán después de la sincronización.",
       "accountAlreadyLinked": "Otro miembro de Boardsesh ya tiene esta cuenta vinculada. Si es tuya, desvincúlala primero de su cuenta y vuelve a intentarlo."
     },
     "kilterLinkDialog": {
@@ -260,7 +260,7 @@
       "connected": "Conectado",
       "notConnected": "No conectado",
       "kilterNotAllowed": "La sincronización con Kilter aún no está habilitada para esta cuenta.",
-      "linkSuccess": "Cuenta de {{boardName}} vinculada. Tus encadenes aparecerán después de la sincronización.",
+      "linkSuccess": "Cuenta de {{boardName}} vinculada. Tus encadenes y circuitos aparecerán después de la sincronización.",
       "unlinkSuccess": "{{boardName}} desvinculado",
       "unlinkPartial": "{{boardName}} se eliminó aquí, pero la sesión del proveedor puede seguir activa.",
       "invalidCredentials": "Ese usuario o contraseña no funcionó.",

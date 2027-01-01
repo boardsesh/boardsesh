@@ -59,7 +59,7 @@ export function climbListBoardActionCount(
 
 /**
  * The Climbs list's trailing board actions. Liquid Glass: the one-tap angle,
- * history, then the ⋯ menu (View options, Switch board, and the full-screen
+ * history, then the ⋯ menu (View options, Change board, and the full-screen
  * Wall display on a tablet with no native MiniPlayer; one with it opens Wall
  * display from the bar's ⛶). Material draws angle beside the avatar,
  * so this group keeps history and the menu. The iOS 26 iPhone bar draws the
@@ -125,7 +125,7 @@ export function ClimbListBoardActions({
         : []),
       {
         id: 'switchBoard',
-        label: tSession('mobile.boardPresence.switchBoard'),
+        label: tSession('mobile.session.changeBoard'),
         systemIcon: 'arrow.left.arrow.right',
         dividerBefore: !aboutBoardUuid,
       },

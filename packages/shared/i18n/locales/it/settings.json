@@ -203,7 +203,7 @@
       "kilterNewCopy": "Accedi con la tua email e password Kilter per portare in Boardsesh le tue ripetizioni, i tentativi, le valutazioni e i circuiti.",
       "kilterSignIn": "Accedi a Kilter",
       "reconnect": "Riconnetti",
-      "notConnected": "Non connesso. Collega il tuo account {{boardName}} per portare qui le tue ripetizioni, oppure importa da un file di esportazione JSON.",
+      "notConnected": "Non connesso. Collega il tuo account {{boardName}} per portare qui le tue ripetizioni e i tuoi circuiti, oppure importa da un file di esportazione JSON. I circuiti diventano playlist.",
       "link": "Collega",
       "import": "Importa",
       "requestData": "Richiedi i tuoi dati",
@@ -243,7 +243,7 @@
       "submit": "Collega account",
       "submitting": "Collegamento...",
       "linkError": "Impossibile collegare l'account",
-      "linkSuccess": "{{boardName}} collegato. Le tue ripetizioni compariranno dopo la sincronizzazione.",
+      "linkSuccess": "{{boardName}} collegato. Le tue ripetizioni e i tuoi circuiti compariranno dopo la sincronizzazione.",
       "accountAlreadyLinked": "Un altro membro di Boardsesh ha già collegato questo account. Se è il tuo, scollegalo prima dal suo account, poi riprova."
     },
     "kilterLinkDialog": {
@@ -461,7 +461,7 @@
       "connected": "Connesso",
       "notConnected": "Non connesso",
       "kilterNotAllowed": "La sincronizzazione Kilter non è ancora attiva per questo account.",
-      "linkSuccess": "{{boardName}} collegato. Le tue ripetizioni compariranno dopo la sincronizzazione.",
+      "linkSuccess": "{{boardName}} collegato. Le tue ripetizioni e i tuoi circuiti compariranno dopo la sincronizzazione.",
       "unlinkSuccess": "{{boardName}} scollegato",
       "unlinkPartial": "{{boardName}} è stato rimosso qui, ma la sessione del provider potrebbe essere ancora attiva.",
       "invalidCredentials": "Nome utente o password non validi.",

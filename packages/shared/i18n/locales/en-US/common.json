@@ -889,7 +889,7 @@
       },
       "link": {
         "title": "Bring your {{boardName}} sends with you",
-        "body": "Your {{boardName}} account is separate from Boardsesh. Link it to bring your sends into your logbook.",
+        "body": "Your {{boardName}} account is separate from Boardsesh. Link it to bring your sends into your logbook and your circuits into playlists.",
         "footnote": "Linking needs your {{boardName}} username, not your email.",
         "continue": "Link my {{boardName}} account",
         "skip": "Not now",

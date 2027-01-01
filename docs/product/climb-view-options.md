@@ -82,7 +82,7 @@ board alone. Editing the angle in a shared preview stays local to that preview.
   angle differ. It uses the selected board’s current angle, including on adjustable walls.
   The grade refreshes for that angle. **Put on board** then follows the usual lighting
   and crew confirmation rules. A matching setup goes straight to the normal controls.
-- **Switch board** appears when the climb needs a different layout or holds. A direct
+- **Change board** appears when the climb needs a different layout or holds. A direct
   switch asks for confirmation and remembers the destination. When there is no matching
   destination, the climber can choose one in the board picker.
 - [Similar climbs that fit the selected wall](../data/similar-climbs.md#shared-climbs-that-do-not-fit-the-active-wall)
@@ -349,8 +349,8 @@ flat amber fallback; the label still says what the next press does.
 - **Switch to {board} for a board elsewhere** (#8510): it ranks after the gym's own states (Put on {board}, a
   crewmate on that board) and before a preview's Put on board, so it wins over every state of the wall this phone is
   linked to. The label is "Switch to" plus the target's name when the name fits 12 characters, else the climb's brand
-  ("Switch to Kilter"), else "Switch board". It never names the board the climber is on: from a Kilter to another
-  Kilter elsewhere it says "Switch board", not "Switch to Kilter". A spray wall is named in the climber's language
+  ("Switch to Kilter"), else "Change board". It never names the board the climber is on: from a Kilter to another
+  Kilter elsewhere it says "Change board", not "Switch to Kilter". A spray wall is named in the climber's language
   ("Spraywall", "喷点墙"). The hint keeps the whole name. The budget is the name's, so every language gets the same
   12 characters; German's "Zu {board} wechseln" is the longest, 186 pt at 15 pt semibold with an 11-character name,
   inside the full-width button's 255 pt label room on a 375 pt phone and the tablet pane's 200 pt. The bulb view's gap

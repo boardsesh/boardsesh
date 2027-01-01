@@ -13,9 +13,9 @@ name: Tutorial setup - private crew session
     timeout: 90000
 - runFlow:
     when:
-      visible: Switch board
+      visible: Change board
     commands:
-      - tapOn: Switch board
+      - tapOn: Change board
       - waitForAnimationToEnd
 - assertNotVisible: Switch to Kilter to climb this
 - runFlow:

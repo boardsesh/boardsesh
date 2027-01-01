@@ -670,8 +670,6 @@
       "stripA11yHint": "Apre il blocco in parete",
       "stripAnnounce": "Ora in parete: {{name}}, {{grade}}",
       "stripAnnounceWithSender": "Ora in parete: {{name}}, {{grade}}, illuminato da {{sender}}",
-      "switchBoard": "Cambia pannello",
-      "switchBoardAria": "Passa a un altro pannello",
       "close": "Chiudi",
       "setByLine": "Tracciato da {{setter}}",
       "drivenByA11y": "{{name}} sta illuminando il pannello. Apri il profilo.",
@@ -1071,7 +1069,8 @@
       "chooseBoard": "Scegli il pannello",
       "noBoardSelected": "Nessun pannello selezionato",
       "workoutStageRoundCount": "Blocco {{climb}} di {{climbs}} · Giro {{round}} di {{rounds}}",
-      "workoutStageRoundPosition": "{{stage}} · Blocco {{climb}} di {{climbs}} · Giro {{round}} di {{rounds}}"
+      "workoutStageRoundPosition": "{{stage}} · Blocco {{climb}} di {{climbs}} · Giro {{round}} di {{rounds}}",
+      "preOptionalNote": "Facoltativo. Scegli un blocco e registralo quando vuoi. Avvia una session per un allenamento o per arrampicare con la tua crew."
     }
   },
   "playView": {
@@ -1160,7 +1159,6 @@
       "sheetStatusPreview": "Anteprima · non in parete",
       "sheetStatusDriving": "Guidi tu il pannello. Ogni blocco che scegli si illumina in parete.",
       "switchToBoard": "Passa a {{board}}",
-      "switchBoard": "Cambia pannello",
       "youAreOn": "Ora in uso: {{board}}",
       "switchBoardHint": "Passa a {{board}}. Questo blocco resta aperto.",
       "switchBoardPickerHint": "Apre i tuoi pannelli",

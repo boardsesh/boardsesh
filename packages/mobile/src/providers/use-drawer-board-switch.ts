@@ -79,7 +79,7 @@ export function useDrawerBoardSwitch({
       return confirm({
         title: t('playView.sharedClimb.confirm', { board: target.board.name.trim() || target.name }),
         message: t('playView.sharedClimb.remember'),
-        confirmLabel: t('playView.wallControl.switchBoard'),
+        confirmLabel: t('mobile.session.changeBoard'),
         cancelLabel: tCommon('actions.cancel'),
       })
         .then((confirmed): Promise<SwitchBoardOutcome> | SwitchBoardOutcome => {
