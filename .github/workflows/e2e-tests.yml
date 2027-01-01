@@ -215,7 +215,7 @@ jobs:
           NEXT_PUBLIC_WS_URL: ws://localhost:8080/graphql
 
       - name: Verify GraphQL Documents map is tree-shaken
-        run: vp run boardsesh-monorepo#verify:graphql-treeshake
+        run: vp exec tsx packages/web/scripts/verify-graphql-treeshake.ts
 
       # Wrap the build outputs in a tarball before handing them to
       # actions/upload-artifact. Two reasons:
