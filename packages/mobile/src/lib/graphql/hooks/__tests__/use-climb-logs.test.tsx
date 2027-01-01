@@ -18,8 +18,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 vi.mock('../../offline-request', () => ({ offlineAwareRequest: mocks.offlineAwareRequest }));
-vi.mock('../../../../providers/auth-provider', () => ({
-  useAuth: () => ({ isAuthenticated: mocks.signedIn }),
+vi.mock('@boardsesh/board-react', () => ({
+  useBoardAdapter: () => ({ isAuthenticated: mocks.signedIn }),
 }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: mocks.viewerId, isLoading: false }),

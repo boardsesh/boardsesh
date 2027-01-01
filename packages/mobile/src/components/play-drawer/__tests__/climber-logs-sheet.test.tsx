@@ -125,7 +125,7 @@ vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivity: () => connectivity.snapshot,
 }));
 const auth = vi.hoisted(() => ({ isAuthenticated: true }));
-vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => auth }));
+vi.mock('@boardsesh/board-react', () => ({ useBoardAdapter: () => auth }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: 'viewer', isLoading: false }),
 }));
