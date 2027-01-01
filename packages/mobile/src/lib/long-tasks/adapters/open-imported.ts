@@ -17,7 +17,10 @@ export async function openImported(step?: ImportStep, surface: VideoImportSurfac
     return;
   }
   const hasLastPage =
-    step !== undefined && (importPipeline.snapshot() !== null || (await importPipeline.filedForYou()).length > 0);
+    step !== undefined &&
+    (importPipeline.snapshot() !== null ||
+      (surface === 'home' && step === 'done' && importPipeline.readyImport() !== null) ||
+      (await importPipeline.filedForYou()).length > 0);
   if (!archive.current()) {
     return;
   }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 // First: it stands in for the phone's files, also in `import-job`.
-import { aPhone, copies, filmed, lookAtFile, minute, picks, settle, tick } from './pipeline-phone';
+import { aPhone, copies, filmed, lookAtFile, minute, picks, settle, tall, tick } from './pipeline-phone';
 import { stopImport } from '../../import-job';
 import { RunJournal } from '../journal';
 
@@ -46,6 +46,22 @@ it('is settled once it is known that the last import left nothing to do', async 
   await world.pipeline.resume();
   expect([world.pipeline.isResumeSettled(), world.run()]).toEqual([true, null]);
   expect(seen.at(-1)).toEqual([true, null]);
+});
+
+it('remembers a finished import even when the climber answered every question', async () => {
+  const { world } = await imported(false);
+  await world.pipeline.resume();
+  await settle();
+  const [{ id }] = await world.archive.reviewClips();
+  await world.archive.finishReview([id], new Map([[id, { project: tall, outcome: 'send' as const }]]));
+  await world.tell('library');
+  expect(world.run()?.phase).toBe('ready');
+  world.restart();
+  await world.pipeline.resume();
+  expect(await world.pipeline.filedForYou()).toEqual([]);
+  expect(world.pipeline.readyImport()).toEqual({ id: world.storedRuns()[0].id, videoIds: [id] });
+  vi.spyOn(world.archive, 'current').mockReturnValue(false);
+  expect(world.pipeline.readyImport()).toBeNull();
 });
 
 it('is never settled without the import that is on its way back', async () => {

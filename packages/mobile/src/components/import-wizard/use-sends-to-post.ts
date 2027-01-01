@@ -1,4 +1,5 @@
 import { useMemo, useRef, useSyncExternalStore } from 'react';
+import { useStoreList } from '../../hooks/use-store-list';
 import { savedIds } from '../../lib/attempts/import-wizard/done-rows';
 import type { Attempt } from '../../lib/attempts/types';
 import type { Archive } from '../../lib/attempts/use-archive';
@@ -6,6 +7,7 @@ import { sendSlot } from '../../lib/video-post/posted-sends';
 import { eligibleSend } from '../../lib/video-post/send-batch';
 import { videoPosts } from '../../lib/video-post/video-posts';
 import { useSavedClips } from '../attempts/use-saved-clips';
+import { occupiesSendSlot, toPosts } from '../climb-videos/use-post-fates';
 import { openPostSends } from '../video-post/open-post-video';
 import { useCanPostSaved } from '../video-post/use-can-post-saved';
 
@@ -39,7 +41,17 @@ export function useSendsToPost({ archive, videoIds, waiting, isShown }: Options)
   // While they are read again, what was there stays, less what was taken back. The page would blink otherwise.
   const clips = useMemo(() => saved ?? before?.filter(({ id }) => ids.includes(id)) ?? NO_CLIPS, [saved, before, ids]);
   const canPost = useCanPostSaved(archive);
-  const sends = useMemo(() => (canPost ? clips.filter(eligibleSend) : NO_CLIPS), [canPost, clips]);
+  const occupying = useStoreList(toPosts, () =>
+    canPost ? clips.filter(({ postId }) => postId && occupiesSendSlot(postId)) : NO_CLIPS,
+  );
+  const sends = useMemo(() => {
+    if (!canPost) {
+      return NO_CLIPS;
+    }
+    // Once one take went up, the other takes of that climb cannot be posted too.
+    const posted = new Set(occupying.map(sendSlot));
+    return clips.filter((clip) => eligibleSend(clip) && !posted.has(sendSlot(clip)));
+  }, [canPost, clips, occupying]);
   /** One video per climb. */
   const covers = useMemo(() => [...new Map(sends.map((clip) => [sendSlot(clip), clip])).values()], [sends]);
   const isAnyPosting = () => clips.some(({ id }) => videoPosts.isPosting(id));

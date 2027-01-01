@@ -5,7 +5,7 @@ import { useArchive, type Archive } from '../../../lib/attempts/use-archive';
 import type { ReviewClip } from '../../../lib/attempts/review';
 import { isLongTasksOn } from '../../../lib/long-tasks/long-tasks-flag';
 import { useReviewSummary } from '../../attempts/open-review';
-import { useHiddenImport, useImportRun, useIsResumeSettled } from '../../attempts/use-import-run';
+import { useHiddenImport, useImportRun, useIsResumeSettled, useReadyImport } from '../../attempts/use-import-run';
 import { useWaitingClips } from '../../attempts/use-waiting-clips';
 import { HomeImportHeroView } from './HomeImportHeroView';
 import { hideImportOnHome, openWaitingFromHome } from './open-import-from-home';
@@ -14,6 +14,10 @@ import { useHeroStills } from './use-hero-stills';
 // Only loaded once there is an import.
 const HomeRunHero = lazy(async () => ({
   default: (await import('../../import-wizard/HomeRunHero')).HomeRunHero,
+}));
+
+const DoneHero = lazy(async () => ({
+  default: (await import('../../import-wizard/HomeRunHero')).DoneHero,
 }));
 
 /** The way back into a video import, under the board card. Nothing without one. */
@@ -45,15 +49,30 @@ function ArchiveHero({ archive }: { archive: Archive }) {
   );
 }
 
-/**
- * Without a run there are only videos that wait in review, as when the last import was over before the app started. While
- * others come in, "Running now" has them, and where that is off this card stays.
- */
+/** Anything still in review takes priority over the sends of a finished import. */
 function ReviewHero({ archive }: { archive: Archive }) {
-  const { count } = useReviewSummary(archive);
+  const { count, isKnown } = useReviewSummary(archive);
+  const ready = useReadyImport();
   const isComingIn = isImporting(useImportJob(archive));
   const isHidden = isCardHidden(useHiddenImport(archive.key), null) || (isComingIn && isLongTasksOn());
-  return count > 0 && !isHidden ? <WaitingHero archive={archive} count={count} /> : null;
+  if (isHidden) {
+    return null;
+  }
+  if (count > 0) {
+    return <WaitingHero archive={archive} count={count} />;
+  }
+  return ready && isKnown && !isComingIn ? (
+    <Suspense fallback={null}>
+      <DoneHero
+        key={ready.id}
+        archive={archive}
+        imported={ready}
+        waiting={NO_CLIPS}
+        isRestored
+        onHide={() => hideImportOnHome(archive, ready.id)}
+      />
+    </Suspense>
+  ) : null;
 }
 
 const NO_CLIPS: readonly ReviewClip[] = [];

@@ -103,7 +103,8 @@ export function useReviewSummary(archive: Archive | null) {
     };
   }, [archive, revision]);
   const last = archive ? summaries.get(archive) : undefined;
-  const { count, bytes } = (read?.archive === archive ? read?.summary : last) ?? empty;
+  const known = read?.archive === archive ? read?.summary : last;
+  const { count, bytes } = known ?? empty;
   // Videos that did not come through wait there too, with their Try again.
-  return { count, bytes, isWaiting: count > 0 || isUnfinished };
+  return { count, bytes, isKnown: known !== undefined, isWaiting: count > 0 || isUnfinished };
 }

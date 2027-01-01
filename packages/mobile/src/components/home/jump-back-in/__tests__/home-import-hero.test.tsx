@@ -10,6 +10,8 @@ const phone = vi.hoisted(() => ({
   archive: null as { key: string } | null,
   run: null as object | null,
   isSettled: true,
+  ready: null as { id: string; videoIds: string[] } | null,
+  isSummaryKnown: true,
   pass: null as { skipped: Set<string>; leftOut: Set<string> } | null,
   /** Whether a video that waits has a card in Check. */
   hasCards: false,
@@ -48,6 +50,7 @@ vi.mock('../../../../lib/attempts/import-pipeline/pipeline', () => ({
     snapshot: () => phone.run,
     pass: () => phone.pass,
     isResumeSettled: () => phone.isSettled,
+    readyImport: () => phone.ready,
     subscribe: (listener: () => void) => {
       phone.heard.add(listener);
       return () => phone.heard.delete(listener);
@@ -73,7 +76,7 @@ vi.mock('../../../../lib/long-tasks/hooks', () => ({
 vi.mock('../../../attempts/open-review', () => ({
   useReviewSummary: () => {
     phone.reads('summary');
-    return phone.summary;
+    return { ...phone.summary, isKnown: phone.isSummaryKnown };
   },
 }));
 vi.mock('../../../attempts/use-waiting-clips', () => ({
@@ -157,6 +160,8 @@ beforeEach(() => {
   phone.archive = { key: 'alex' };
   phone.isLongTasksOn = true;
   phone.isSettled = true;
+  phone.ready = null;
+  phone.isSummaryKnown = true;
   phone.pass = null;
   phone.hasCards = false;
   phone.isSendsKnown = true;
@@ -198,6 +203,46 @@ describe('without an import', () => {
     await show();
     expect(screen.queryByTestId('hero')).toBeNull();
     expect(phone.reads).not.toHaveBeenCalledWith('clips');
+  });
+});
+
+describe('after restarting with a finished import', () => {
+  beforeEach(() => {
+    phone.ready = { id: 'last', videoIds: ['one', 'two'] };
+    phone.sends = [clip('one')];
+  });
+
+  it('offers the sends, opens Done and respects the ✕', async () => {
+    const { again } = await show();
+    expect(phone.view?.state).toEqual({ kind: 'done', title: 'wizard.done.saved 2', toPost: 1, places: 2 });
+    expect(stills()).toEqual(['one']);
+    phone.view?.onPost?.();
+    expect(phone.post).toHaveBeenCalledOnce();
+    phone.view?.onOpen();
+    expect(phone.open.mock.calls).toEqual([['done', 'home']]);
+    await act(async () => phone.view?.onHide?.());
+    await again();
+    expect(screen.queryByTestId('hero')).toBeNull();
+  });
+
+  it('gives review priority and disappears with the last available send', async () => {
+    phone.isSummaryKnown = false;
+    const { again } = await show();
+    expect(screen.queryByTestId('hero')).toBeNull();
+    phone.summary = { count: 2 };
+    phone.isSummaryKnown = true;
+    await again();
+    expect(phone.view?.state).toMatchObject({ kind: 'look', count: 2 });
+    phone.summary = { count: 0 };
+    phone.isSendsKnown = false;
+    await again();
+    expect(screen.queryByTestId('hero')).toBeNull();
+    phone.isSendsKnown = true;
+    await again();
+    expect(phone.view?.state).toMatchObject({ kind: 'done', toPost: 1 });
+    phone.sends = [];
+    await again();
+    expect(screen.queryByTestId('hero')).toBeNull();
   });
 });
 

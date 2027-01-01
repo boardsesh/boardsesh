@@ -62,6 +62,23 @@ export function isPostGone(postId: string): boolean {
   return postFates.get(id)?.kind === 'gone' && !isSending(id);
 }
 
+/**
+ * A saved video keeps its post ID after deletion or failure. Until this phone knows otherwise, assume the slot
+ * is taken. A retry can be uploading under a new ID while the old post is gone.
+ */
+export function occupiesSendSlot(postId: string): boolean {
+  const id = postFates.names().get(postId) ?? postId;
+  const queued = postViews.byId(id)?.status;
+  if (queued?.kind === 'failed') {
+    return queued.reason === 'slot-taken';
+  }
+  if (isPostGone(postId)) {
+    return false;
+  }
+  const known = postFates.get(id);
+  return !!queued || known?.kind !== 'there' || known.row.state !== 'FAILED';
+}
+
 /** Whether any of these saved attempts is on Boardsesh, as far as this phone knows. By the `postId` of each. */
 export function useIsPosted(postIds: readonly (string | null)[]): boolean {
   const read = () => postIds.some((id) => id !== null && !isPostGone(id));
