@@ -470,9 +470,8 @@ export function PlayCore({
   const [previewMirrorFlip, setPreviewMirrorFlip] = useState<{ climbUuid: string; mirrored: boolean } | null>(null);
   const [isTickBarActive, setIsTickBarActive] = useState(false);
   const [activeSubDrawer, setActiveSubDrawer] = useState<ActiveSubDrawer>('none');
-  // The climb whose full climber-logs list is open. Keyed on the uuid (like
-  // `previewMirrorFlip`) so moving to another climb closes the sheet without an effect.
-  const [climberLogsClimbUuid, setClimberLogsClimbUuid] = useState<string | null>(null);
+  // Drop the list when the climb or the account changes.
+  const [climberLogsClimbUuid, setClimberLogsClimbUuid] = usePrivacyScopedState<string>(null);
   // Composer targets stay pinned while the climber types. A credential change
   // drops them and remounts the composers.
   // Keep the same target for a tick opened from the menu or FAB.
@@ -2904,10 +2903,10 @@ export function PlayCore({
   // they leave through `usePushAfterPlayerDismiss`.
   const handleOpenClimberLogs = useCallback(() => {
     setClimberLogsClimbUuid(displayedClimbUuid ?? null);
-  }, [displayedClimbUuid]);
+  }, [displayedClimbUuid, setClimberLogsClimbUuid]);
   const handleCloseClimberLogs = useCallback(() => {
     setClimberLogsClimbUuid(null);
-  }, []);
+  }, [setClimberLogsClimbUuid]);
   const pushAfterPlayerDismiss = usePushAfterPlayerDismiss(dismissPlayerAndWait);
   const handleOpenClimberProfile = useCallback(
     (userId: string) => {
@@ -3380,7 +3379,7 @@ export function PlayCore({
   const ascentCount = displayedClimb?.userAscents ?? 0;
 
   const angleSelectorVisible = activeSubDrawer === 'angleSelector';
-  const climberLogsOpen = climberLogsClimbUuid !== null && climberLogsClimbUuid === displayedClimbUuid;
+  const climberLogsOpen = isAuthenticated && !!climberLogsClimbUuid && climberLogsClimbUuid === displayedClimbUuid;
 
   // The phone split swaps this route for the pane mid-read; the pane picks up the
   // same climb where the climber was, and waits while anything here is open (see

@@ -149,6 +149,7 @@ export function AddBetaVideoSheet({
         boardType: boardName,
         climbUuid: climb.uuid,
         link: trimmed,
+        confirmPublicBeta: true,
         angle,
       },
       {
@@ -341,6 +342,9 @@ function BetaUrlField({ value, invalid, onChangeText, onSubmit }: BetaUrlFieldPr
           },
         ]}
       />
+      <Text variant="footnote" color={systemColors.secondaryLabel}>
+        {t('mobile.betaVideos.publicNotice')}
+      </Text>
       {invalid && (
         <Text variant="footnote" color={brandColors.error}>
           {t('mobile.betaVideos.urlInvalid')}

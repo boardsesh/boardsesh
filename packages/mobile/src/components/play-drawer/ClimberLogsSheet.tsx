@@ -1,23 +1,10 @@
-// Every climber who logged this climb, opened from the "Climber logs" card's
-// "See all logs" row: the people the viewer follows first, then everyone else.
-// The card is capped at four rows (it lives in the play drawer's plain
-// ScrollView); this sheet holds the rest in a virtualised list, with three
-// chips to narrow it. Those chips are the only chips: every row says how it
-// went in words.
+// The Climber logs sheet shows people the viewer follows first, then
+// other relevant logs. Following supplies up to 100 logs grouped and
+// filtered here. The server pages the rest, one matching log per climber.
+// A climber already shown in Following never appears a second time.
 //
-// Climbers with a note or a grade that disagrees get a row. The rest sit two to
-// a line (one at large text): under "Also sent" and "Tried, no send" in
-// Following, and in place among the rows in Everyone.
-//
-// The two sections come from two requests. Following is one answer of up to
-// 100 logs, grouped and filtered here. Everyone is paged by the server, one row
-// per climber and already filtered, one page per end-reach. Following is always
-// the first section, at every chip combination, and Everyone never repeats the
-// viewer or anyone already listed under Following.
-//
-// Driven by a controlled `visible` prop and mounted INSIDE PlayDrawer, so the
-// ModalSheet coordinator presents it above the `/play` modal. A root-level
-// sheet would land underneath it.
+// Mount inside PlayDrawer so the ModalSheet coordinator presents the
+// list above the player.
 import { useCallback, useMemo, useRef, useState, type ComponentType } from 'react';
 import { StyleSheet, View, useWindowDimensions, type FlatListProps } from 'react-native';
 import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
@@ -43,9 +30,8 @@ import {
   type ClimberLogNotice,
 } from './climber-logs';
 import { useFollowingClimbLogs } from '../../lib/graphql/hooks/use-following-climb-logs';
-import { flattenClimbLogPages, useClimbLogs } from '../../lib/graphql/hooks/use-climb-logs';
+import { flattenClimbLogPages, useClimbLogs, useClimbLogsViewer } from '../../lib/graphql/hooks/use-climb-logs';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
-import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { getDifficultyIdForGradeName } from '../../lib/grade-label';
@@ -128,7 +114,20 @@ function PageSkeleton() {
   );
 }
 
-export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, onOpenProfile }: ClimberLogsSheetProps) {
+export function ClimberLogsSheet(props: ClimberLogsSheetProps) {
+  const viewerId = useClimbLogsViewer();
+  return viewerId ? <SignedInClimberLogs key={viewerId} {...props} viewerId={viewerId} /> : null;
+}
+
+function SignedInClimberLogs({
+  visible,
+  climb,
+  boardName,
+  angle,
+  onClose,
+  onOpenProfile,
+  viewerId,
+}: ClimberLogsSheetProps & { viewerId: string }) {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
@@ -176,7 +175,6 @@ export function ClimberLogsSheet({ visible, climb, boardName, angle, onClose, on
   // answer is empty, which is what both values already assume, so it asks at
   // once. With no signal it does not ask at all, and rows from an earlier visit
   // are not shown: who may see a spray wall's logs is decided per request.
-  const { userId: viewerId } = useStoredUserId(true);
   const everyone = useClimbLogs({
     boardName,
     climbUuid,

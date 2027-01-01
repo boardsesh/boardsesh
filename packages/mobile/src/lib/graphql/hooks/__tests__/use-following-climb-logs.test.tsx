@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// useFollowingClimbLogs is the only reader of other climbers' logs on a climb.
+// useFollowingClimbLogs reads logs from climbers the viewer follows.
 // These pin what makes it safe: network only, scoped to the viewer, never
 // showing one climb's rows under another, and silent whenever it is not wanted.
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
@@ -11,11 +11,15 @@ import { GET_FOLLOWING_CLIMB_ASCENTS } from '@boardsesh/graphql/operations';
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   offlineAwareRequest: vi.fn(),
+  signedIn: true,
   viewerId: 'viewer' as string | undefined,
 }));
 
 vi.mock('../../client', () => ({ getHttpClient: () => ({ request: mocks.request }) }));
 vi.mock('../../offline-request', () => ({ offlineAwareRequest: mocks.offlineAwareRequest }));
+vi.mock('../../../../providers/auth-provider', () => ({
+  useAuth: () => ({ isAuthenticated: mocks.signedIn }),
+}));
 vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: mocks.viewerId, isLoading: false }),
 }));
@@ -51,6 +55,8 @@ async function expectNoRequest(result: { current: { fetchStatus: string; isIdle:
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.request.mockReset();
+  mocks.signedIn = true;
   mocks.viewerId = 'viewer';
   mocks.request.mockImplementation(async (_document: unknown, variables: { input: { climbUuid: string } }) =>
     answer(`log-on-${variables.input.climbUuid}`),
@@ -88,6 +94,81 @@ describe('useFollowingClimbLogs', () => {
     // Never the offline interceptor: there is no local copy of these logs to read.
     expect(mocks.offlineAwareRequest).not.toHaveBeenCalled();
     expect(client.getQueryData(['followingClimbLogs', 'viewer', 'kilter', 'c1'])).toBeDefined();
+  });
+
+  it.each([
+    ['kilter', 1],
+    ['spray', 2],
+  ] as const)('checks followed logs on %s on an immediate revisit when needed', async (boardName, reads) => {
+    const { wrapper } = createHarness();
+    const first = renderHook(() => useFollowingClimbLogs(boardName, 'c1'), { wrapper });
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+    first.unmount();
+    const second = renderHook(() => useFollowingClimbLogs(boardName, 'c1'), { wrapper });
+    await waitFor(() => expect(second.result.current.isFetching).toBe(false));
+    expect(mocks.request).toHaveBeenCalledTimes(reads);
+  });
+
+  it('hides prior spray-wall logs when disabled, awaiting access or refused', async () => {
+    const { wrapper } = createHarness();
+    const { result, rerender } = renderHook((enabled: boolean) => useFollowingClimbLogs('spray', 'c1', { enabled }), {
+      wrapper,
+      initialProps: true,
+    });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    rerender(false);
+    expect(result.current.data).toBeUndefined();
+    let deny!: (reason: Error) => void;
+    mocks.request.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        deny = reject;
+      }),
+    );
+    rerender(true);
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => deny(new Error('Access denied')));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+    await act(async () => {
+      await result.current.refetch();
+    });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+  });
+
+  it('does not reuse a closed sheet’s spray rows when a new reader mounts', async () => {
+    const { wrapper } = createHarness();
+    const sheet = renderHook((enabled: boolean) => useFollowingClimbLogs('spray', 'c1', { enabled }), {
+      wrapper,
+      initialProps: true,
+    });
+    await waitFor(() => expect(sheet.result.current.data).toBeDefined());
+    sheet.rerender(false);
+    let deny!: (reason: Error) => void;
+    mocks.request.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        deny = reject;
+      }),
+    );
+    const { result } = renderHook(() => useFollowingClimbLogs('spray', 'c1'), { wrapper });
+    expect(result.current.data).toBeUndefined();
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+    await act(async () => deny(new Error('Access denied')));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+  });
+
+  it('forgets followed logs on sign-out even if the stored ID is still present', async () => {
+    const { wrapper } = createHarness();
+    const { result, rerender } = renderHook(() => useFollowingClimbLogs('kilter', 'c1'), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    mocks.request.mockClear();
+    mocks.signedIn = false;
+    rerender();
+    expect(result.current.data).toBeUndefined();
+    await expectNoRequest(result);
   });
 
   it('stays silent without a viewer id', async () => {

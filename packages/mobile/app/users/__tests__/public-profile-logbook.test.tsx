@@ -11,7 +11,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const profileState = vi.hoisted(() => ({
   currentUserId: undefined as string | undefined,
   isPrivate: undefined as boolean | undefined,
+  missingPrivacy: false,
+  retryProfile: vi.fn(),
+  retryPrivacy: vi.fn(),
   setOptions: vi.fn(),
+  useYouProfileData: vi.fn(),
 }));
 const segment = vi.hoisted(() => ({ onSelect: null as null | ((key: string) => void) }));
 const logbookTab = vi.hoisted(() => ({
@@ -29,20 +33,28 @@ vi.mock('expo-router', () => ({
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../src/lib/graphql/hooks/use-privacy', () => ({
-  useProfilePrivacy: () => ({ data: { isPrivate: profileState.isPrivate } }),
+  useProfilePrivacy: () => ({
+    data: profileState.missingPrivacy
+      ? undefined
+      : {
+          isPrivate: profileState.isPrivate,
+          canViewActivity: !profileState.isPrivate,
+        },
+    refetch: profileState.retryPrivacy,
+  }),
 }));
 vi.mock('../../../src/components/ShareIconButton', () => ({ ShareIconButton: () => null }));
 vi.mock('../../../src/lib/graphql/hooks', () => ({
   useProfile: () => ({ data: profileState.currentUserId ? { id: profileState.currentUserId } : undefined }),
   usePublicProfile: () => ({
-    data: { id: 'climber-1', displayName: 'Alex', canViewActivity: true },
+    data: { id: 'climber-1', displayName: 'Alex' },
     isPending: false,
     isError: false,
     status: 'success',
     fetchStatus: 'idle',
-    refetch: vi.fn(),
+    refetch: profileState.retryProfile,
   }),
-  useYouProfileData: () => ({}),
+  useYouProfileData: profileState.useYouProfileData,
 }));
 vi.mock('../../../src/hooks/use-offline-query-state', () => ({
   useOfflineQueryState: () => ({ isBlocked: false, reason: undefined }),
@@ -54,7 +66,10 @@ vi.mock('../../../src/theme/tokens', () => ({ spacing: {} }));
 vi.mock('../../../src/components/Text', () => ({ Text: () => null }));
 vi.mock('../../../src/components/Icon', () => ({ Icon: () => null }));
 vi.mock('../../../src/components/ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../../src/components/Button', () => ({ Button: () => null }));
+vi.mock('../../../src/components/Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, title),
+}));
 vi.mock('../../../src/components/OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../../src/components/SegmentedControl', () => ({
   SegmentedControl: ({ onSelect }: { onSelect: (key: string) => void }) => {
@@ -62,7 +77,12 @@ vi.mock('../../../src/components/SegmentedControl', () => ({
     return null;
   },
 }));
-vi.mock('../../../src/components/you/PublicProfileHeaderBlock', () => ({ PublicProfileHeaderBlock: () => null }));
+vi.mock('../../../src/components/you/ProfileBetaShelf', () => ({
+  ProfileBetaShelf: () => createElement('p', null, 'public videos'),
+}));
+vi.mock('../../../src/components/you/PublicProfileHeaderBlock', () => ({
+  PublicProfileHeaderBlock: () => null,
+}));
 vi.mock('../../../src/components/you/ProgressTab', () => ({ ProgressTab: () => null }));
 vi.mock('../../../src/components/you/SessionsTab', () => ({ SessionsTab: () => null }));
 vi.mock('../../../src/components/you/ProfileClimbsTab', () => ({ ProfileClimbsTab: () => null }));
@@ -88,6 +108,7 @@ import PublicProfileScreen from '../[userId]/index';
 beforeEach(() => {
   profileState.currentUserId = undefined;
   profileState.isPrivate = undefined;
+  profileState.missingPrivacy = false;
   profileState.setOptions.mockClear();
   segment.onSelect = null;
   logbookTab.mounts = [];
@@ -106,6 +127,24 @@ describe('PublicProfileScreen Logbook', () => {
     profileState.isPrivate = true;
     view.rerender(createElement(PublicProfileScreen));
     expect(profileState.setOptions).toHaveBeenLastCalledWith(expect.objectContaining({ headerRight: undefined }));
+  });
+
+  it('waits for a privacy decision and retries both reads when it is missing', () => {
+    profileState.missingPrivacy = true;
+    const view = render(createElement(PublicProfileScreen));
+    expect(profileState.useYouProfileData).toHaveBeenLastCalledWith(undefined);
+    expect(segment.onSelect).toBeNull();
+    view.getByRole('button', { name: 'mobile.social.retry' }).click();
+    expect(profileState.retryProfile).toHaveBeenCalledOnce();
+    expect(profileState.retryPrivacy).toHaveBeenCalledOnce();
+  });
+
+  it('shows public beta without asking for private progress or mounting the logbook', () => {
+    profileState.isPrivate = true;
+    const view = render(createElement(PublicProfileScreen));
+    expect(view.getByText('public videos')).toBeTruthy();
+    expect(profileState.useYouProfileData).toHaveBeenLastCalledWith(undefined);
+    expect(logbookTab.mounts).toEqual([]);
   });
 
   it('remounts the Logbook as your own once your profile loads', () => {

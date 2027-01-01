@@ -379,8 +379,8 @@
       "foldSends_other": "{{count}} encadenes más en 1 intento",
       "foldSendsAtAngle_one": "{{count}} encadene más en 1 intento a {{angle}}°",
       "foldSendsAtAngle_other": "{{count}} encadenes más en 1 intento a {{angle}}°",
-      "seeAll": "Ver todos los registros",
-      "footerA11y": "{{summary}}. Ver todos los registros.",
+      "seeAll": "Ver registros",
+      "footerA11y": "{{summary}}. Ver registros.",
       "alsoSent": "También encadenado por:",
       "sentIt": "Encadenado por:",
       "triedNoSend": "Sin encadenar:",
@@ -409,15 +409,15 @@
       "rowA11y": "{{name}}, {{result}}. Abre su perfil.",
       "unknownClimber": "Escalador",
       "everyone": {
-        "title": "Todos",
-        "titleAtAngle": "Todos en {{angle}}°",
+        "title": "Otros escaladores",
+        "titleAtAngle": "Otros a {{angle}}°",
         "sortHint": "Más recientes primero",
-        "empty": "Nadie más ha registrado este bloque todavía.",
+        "empty": "Aún no hay registros para mostrar aquí.",
         "loadMore": "Ver más registros",
         "loadMoreError": "No se han podido cargar más registros."
       },
       "fallthrough": {
-        "latestFromEveryone": "Últimos registros de todos"
+        "latestFromEveryone": "Últimos registros de otros escaladores"
       }
     },
     "anonymous": {
@@ -505,7 +505,8 @@
       "instagramOpenFailed": "No se pudo abrir Instagram",
       "shareBackInstructions": "Tras publicar el reel, toca Compartir y elige Boardsesh o pega el enlace arriba.",
       "pasteSectionLabel": "¿Ya tienes el enlace?",
-      "collapsedEmpty": "Todavía ninguno"
+      "collapsedEmpty": "Todavía ninguno",
+      "publicNotice": "Cualquiera que pueda abrir este bloque verá tu enlace y tu nombre, aunque tu cuenta sea privada. Las notas, los intentos y la fecha conservan la visibilidad del registro."
     },
     "angleSelector": {
       "title": "Elegir ángulo",

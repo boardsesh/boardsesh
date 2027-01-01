@@ -167,6 +167,8 @@ describe('AddBetaVideoSheet attach analytics', () => {
     highlight.enabled = true;
     const sheet = renderSheet();
     await sheet.findByText('reel sticker');
+    expect(sheet.getByText('mobile.betaVideos.publicNotice')).toBeTruthy();
+    expect(attach.mutate).not.toHaveBeenCalled();
     expect(highlight.launcher).toHaveBeenCalledWith(
       expect.objectContaining({
         caption: expect.stringContaining('Test Climb'),
@@ -186,7 +188,13 @@ describe('AddBetaVideoSheet attach analytics', () => {
     expect(highlight.launcher).toHaveBeenLastCalledWith(expect.objectContaining({ actionVariant: 'outlined' }));
     typeAndSubmit('https://www.instagram.com/reel/ABC123/');
     expect(attach.mutate).toHaveBeenCalledWith(
-      { boardType: 'kilter', climbUuid: 'climb-1', angle: 40, link: 'https://www.instagram.com/reel/ABC123/' },
+      {
+        boardType: 'kilter',
+        climbUuid: 'climb-1',
+        angle: 40,
+        link: 'https://www.instagram.com/reel/ABC123/',
+        confirmPublicBeta: true,
+      },
       expect.anything(),
     );
   });

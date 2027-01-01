@@ -1,11 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import dayjs from 'dayjs';
 import { useIsFocused } from 'expo-router';
-import { deriveProfileViewModel, type UnifiedTimeframeType, type PeriodComparisonMode } from '@boardsesh/profile-stats';
+import {
+  buildStatisticsSummary,
+  type UnifiedTimeframeType,
+  type PeriodComparisonMode,
+  type RawGradeHighlight,
+} from '@boardsesh/profile-stats';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useOfflineQueryState } from '../../../hooks/use-offline-query-state';
-import { nowMs } from '../../clock';
-import { useAllBoardsTicks, useUserProfileStats, useUserClimbPercentile } from './use-you-data';
+import { getDeviceTimezone } from '../../device-timezone';
+import { useProfileCharts, useUserProfileStats, useUserClimbPercentile } from './use-you-data';
 
 /**
  * Where the authoritative all-board totals (`userProfileStats`) stand. The header
@@ -32,54 +36,44 @@ export function profileTotalsStatus(query: {
   return 'loading';
 }
 
-/**
- * Mobile counterpart of web's `useProfileData`. Fans out the per-board ticks +
- * profile-stats + percentile queries, holds the board / timeframe filter state,
- * and runs the shared `deriveProfileViewModel` to
- * produce every Progress-tab chart's renderer-agnostic data plus the hardest
- * send/flash highlights. Color resolution happens in the chart components.
- *
- * `userId` should be the signed-in user's id (`useProfile().data?.id`). Every
- * query stays disabled until it resolves.
- */
+function gradeHighlight(
+  grade: Omit<RawGradeHighlight, 'status'> | null | undefined,
+  status: RawGradeHighlight['status'],
+): RawGradeHighlight | null {
+  return grade ? { label: grade.label, difficulty: grade.difficulty, status } : null;
+}
+
+/** Progress filter controls and presentation of server-side chart aggregates. */
 export function useYouProfileData(userId: string | undefined) {
   const { gradeFormat } = useGradeFormat();
 
   const [selectedBoard, setSelectedBoard] = useState<string>('all');
   const [timeframe, setTimeframe] = useState<UnifiedTimeframeType>('all');
   const [comparisonMode, setComparisonMode] = useState<PeriodComparisonMode>('trailing');
-  // Custom date-range filtering isn't surfaced yet — YouFilterSheet only offers
-  // all/year/month/week. Kept as empty constants so deriveProfileViewModel gets
-  // a stable range; not exposed until the custom-range UI lands.
-  // TODO(you-page): add from/to date pickers to YouFilterSheet and lift these to state.
-  const fromDate = '';
-  const toDate = '';
-
-  // Off screen, the three reads are disabled: a tick invalidation marks them
-  // stale instead of refetching 32 queries behind a screen nobody is looking
-  // at, and regaining focus re-enables them and refetches the stale ones.
   const onScreen = useIsFocused();
-  const allBoardsTicksQuery = useAllBoardsTicks(userId, { onScreen });
+  const chartsQuery = useProfileCharts(
+    userId,
+    {
+      period: 'allTime',
+      boardType: selectedBoard === 'all' ? null : selectedBoard,
+      timeZone: getDeviceTimezone() ?? 'UTC',
+      charts: { timeframe, gradeFormat, comparisonMode },
+    },
+    { onScreen },
+  );
   const profileStatsQuery = useUserProfileStats(userId, { onScreen });
   const percentileQuery = useUserClimbPercentile(userId, { onScreen });
-
-  const allBoardsTicks = useMemo(() => allBoardsTicksQuery.data ?? {}, [allBoardsTicksQuery.data]);
-
-  const viewModel = useMemo(
+  // A placeholder belongs to the previous filter. Only show it while
+  // the replacement is actively loading and the refresh indicator is on.
+  const charts = chartsQuery.isPlaceholderData && !chartsQuery.isFetching ? undefined : chartsQuery.data;
+  const statisticsSummary = useMemo(
     () =>
-      deriveProfileViewModel({
-        allBoardsTicks,
-        selectedBoard,
-        timeframe,
-        fromDate,
-        toDate,
+      buildStatisticsSummary(
+        profileStatsQuery.data ?? null,
         gradeFormat,
-        profileStats: profileStatsQuery.data ?? null,
-        comparisonMode,
-        // Use one instant for timeframe filters, heatmaps and comparison cards.
-        now: dayjs(nowMs()),
-      }),
-    [allBoardsTicks, selectedBoard, timeframe, fromDate, toDate, gradeFormat, profileStatsQuery.data, comparisonMode],
+        new Map(charts?.layoutNames.map(({ key, label }) => [key, label])),
+      ),
+    [charts, gradeFormat, profileStatsQuery.data],
   );
 
   const totalsStatus = profileTotalsStatus(profileStatsQuery);
@@ -88,24 +82,27 @@ export function useYouProfileData(userId: string | undefined) {
   }, [profileStatsQuery]);
 
   const refetch = useCallback(() => {
-    void allBoardsTicksQuery.refetch();
+    void chartsQuery.refetch();
     void profileStatsQuery.refetch();
     void percentileQuery.refetch();
-  }, [allBoardsTicksQuery, profileStatsQuery, percentileQuery]);
+  }, [chartsQuery, profileStatsQuery, percentileQuery]);
 
-  // With `networkMode: 'offlineFirst'`, an offline fetch pauses instead of
-  // failing, so `isPending` stays true forever and `loading` below would spin
-  // for good. This is what the Progress tab renders instead.
-  const offline = useOfflineQueryState([allBoardsTicksQuery, profileStatsQuery]);
+  // The totals can succeed even if the server lacks chart support. They
+  // should never hide the chart request's pause, failure or retry action.
+  const offline = useOfflineQueryState({
+    data: charts,
+    status: chartsQuery.status,
+    fetchStatus: chartsQuery.fetchStatus,
+    error: chartsQuery.error,
+  });
 
-  // `!userId` (the brief post-login window before useProfile resolves) counts
-  // as loading so the Progress tab shows a spinner instead of flashing the
-  // empty state, then the charts. Only the logbook gates the spinner: the
-  // all-board totals have their own loading and error states in the header, so
-  // a slow or paused totals request can't hold the whole tab on a spinner.
-  const loading = !offline.isBlocked && (!userId || allBoardsTicksQuery.isPending);
+  const loading = !offline.isBlocked && (!userId || !charts);
 
-  const refreshing = allBoardsTicksQuery.isRefetching || profileStatsQuery.isRefetching || percentileQuery.isRefetching;
+  const refreshing =
+    (chartsQuery.isPlaceholderData && chartsQuery.isFetching) ||
+    chartsQuery.isRefetching ||
+    profileStatsQuery.isRefetching ||
+    percentileQuery.isRefetching;
 
   const hasActiveFilters = timeframe !== 'all' || selectedBoard !== 'all';
 
@@ -127,7 +124,20 @@ export function useYouProfileData(userId: string | undefined) {
     setComparisonMode,
     hasActiveFilters,
 
-    // Derived view model (renderer-agnostic; colors applied in components)
-    ...viewModel,
+    statisticsSummary,
+    activityCount: charts?.activityCount ?? null,
+    weeklyBars: charts?.weeklyBars ?? null,
+    aggregatedStackedBars: charts?.aggregatedStackedBars ?? null,
+    aggregatedFlashRedpointBars: charts?.aggregatedFlashRedpointBars ?? null,
+    vPointsTimeline: charts?.vPointsTimeline ?? null,
+    activityHeatmap: charts?.activityHeatmap ?? null,
+    hardestSend: gradeHighlight(charts?.hardestSend, 'send'),
+    hardestFlash: gradeHighlight(charts?.hardestFlash, 'flash'),
+    periodComparison: charts?.periodComparison
+      ? {
+          ...charts.periodComparison,
+          sendsPercentChange: charts.periodComparison.sendsPercentChange ?? null,
+        }
+      : null,
   };
 }

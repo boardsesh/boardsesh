@@ -1,3 +1,4 @@
+import { usePrivacyCredentialScope } from '../../../src/hooks/use-privacy-scoped-state';
 import { useCallback, useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -28,6 +29,11 @@ const keyExtractor = (video: RecentBetaVideo) => betaLinkIdentity(video.betaLink
  */
 export default function UserBetaScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
+  const scope = usePrivacyCredentialScope();
+  return <UserBetaGrid key={`${userId}:${scope}`} userId={userId} />;
+}
+
+function UserBetaGrid({ userId }: { userId: string }) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
   const navigation = useNavigation();
