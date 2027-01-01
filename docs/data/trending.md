@@ -12,7 +12,7 @@ For one climb in one window:
 
 - `c` is the count on it in the window: climbers from our logs, or ascents from the app counts.
 - `e` is what the board predicts: the board's count in the window × the climb's share of the board's count in the period before (the baseline).
-- It is rising when `c ≥ 3`, `c ≥ 2 × (e + 0.5)` and `c − e ≥ 2`.
+- It is rising when `c ≥ 3`, `c ≥ 2 × (e + 0.5)` and `c − e ≥ 2`. Over 28 days on a board that uses app counts, `c ≥ 5`.
 
 A busy week lifts `e` for every climb, so it does not flag the whole board. A board nobody climbed in the baseline has no prediction, and nothing on it rises.
 
@@ -22,6 +22,19 @@ A busy week lifts `e` for every climb, so it does not flag the whole board. A bo
 | 28 | last 28 days | the 8 weeks before |
 
 The 28-day window is for boards too quiet for one week to say anything, MoonBoard mostly.
+
+**Why 5.** It keeps Tension away from [the breaker](#the-breaker). With 3, its layout 11 sits at the limit by chance: about 70% of that list comes back when the ascents are shuffled at random. Rising climbs over 28 days in the run of 1 January 2027:
+
+| Board, layout | Minimum 3 | Minimum 5 | Breaker limit |
+| --- | --- | --- | --- |
+| Tension 9 | 85 | 42 | 200 |
+| Tension 10 | 310 | 176 | 339 |
+| Tension 11 | 316 | 170 | 316 |
+| Decoy 2 | 28 | 11 | 200 |
+
+It does not make the lists better. On Kilter and Decoy the shuffle test finds the shorter list just as random: on Decoy chance alone gives 14 to 20 climbs where the list has 28, and 5 to 12 where it has 11.
+
+The 5 holds for every climb on such a board, also one judged on our logs. Which boards those are follows from the data ([which boards use app counts](#which-boards-use-app-counts)), window by window. Kilter was not one in that run: its manufacturer sync was last on 24 December, past the 3-day limit, so it used our logs and kept 3. If that sync resumes and its record has no hole, Kilter gets 5 too; on that day's rows layout 1 would go from 149 to 53 and layout 8 from 28 to 9. MoonBoard, Woods, Quantum and every other board on our logs keep 3, and so does the 7-day window everywhere.
 
 **Young climbs.** A climb set during the baseline had less time to collect its share, so `e` is scaled by baseline days ÷ days the climb existed in the baseline. Without that, a climb set 35 days ago and climbed at a steady rate looks like it is rising over 28 days. With fewer than 14 such days there is nothing to compare with, and the climb cannot rise in that window.
 

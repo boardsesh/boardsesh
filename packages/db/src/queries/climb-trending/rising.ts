@@ -34,6 +34,12 @@ export const TRENDING_REACH_DAYS = Math.max(...TRENDING_WINDOWS.map((window) => 
 export const NEW_CLIMB_DAYS = 30;
 
 const MIN_CLIMBERS = 3;
+/**
+ * {@link MIN_CLIMBERS} over 28 days on a board that uses app counts: with 3,
+ * Tension sits at the breaker's limit by chance (docs/data/trending.md). For
+ * every climb on the board, whichever count won: a tie goes to our logs.
+ */
+const MIN_CLIMBERS_APP_BOARD_28_DAYS = 5;
 /** Climbers must be at least this many times the expected number (plus half a climber)... */
 const MIN_RATIO = 2;
 /** ...and this many climbers above it. */
@@ -121,6 +127,11 @@ export async function findRisingClimbs(
   const listedClimb = sql`(${publicClimbCondition({ isDraft: sql`climb.is_draft`, isListed: sql`climb.is_listed` })}
     AND NOT climb.is_hidden
     AND NOT ${unavailableCatalogClimbCondition(sql`climb.`)})`;
+  const minClimbers =
+    window.days === 28
+      ? sql`CASE WHEN ${inList(sql`scored.board_type`, appCountBoards)}
+          THEN ${MIN_CLIMBERS_APP_BOARD_28_DAYS}::int ELSE ${MIN_CLIMBERS}::int END`
+      : sql`${MIN_CLIMBERS}::int`;
 
   const statement = sql`
     WITH recorded AS (
@@ -229,7 +240,7 @@ export async function findRisingClimbs(
         FROM generate_series(${window.days + 1}::int, ${window.days + window.baselineDays}::int) AS days_ago
         WHERE (${today}::date - days_ago)::text >= COALESCE(${climbSetDay({ publishedAt: sql`climb.published_at`, createdAt: sql`climb.created_at` })}, '')
       ) exposure
-      WHERE scored.climbers >= ${MIN_CLIMBERS}
+      WHERE scored.climbers >= ${minClimbers}
         AND (scored.app_wins OR scored.spread >= make_interval(hours => ${MIN_LOG_SPREAD_HOURS}::int))
         AND exposure.days >= ${MIN_EXPOSURE_DAYS}
         AND NOT ${newClimbCondition({ publishedAt: sql`climb.published_at`, createdAt: sql`climb.created_at` }, today)}

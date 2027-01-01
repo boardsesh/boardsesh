@@ -283,6 +283,18 @@ describe('trending from our own logs', () => {
     expect(await trending('moonboard')).toMatchObject([{ climb: 'canonical', climbers: 3 }]);
   });
 
+  it('needs only 3 climbers over 28 days on a board without app counts', async () => {
+    await seedUsualWeeks();
+    await insertClimb('moonboard', 'slow');
+    for (const [index, climber] of CLIMBERS.slice(0, 3).entries()) {
+      await insertTick('moonboard', 'slow', climber, index * 7 + 1);
+    }
+
+    await run('moonboard');
+
+    expect(await trending('moonboard', 28)).toMatchObject([{ climb: 'slow', climbers: 3 }]);
+  });
+
   it('catches a slow rise over 28 days that no single week shows', async () => {
     await seedUsualWeeks();
     await insertClimb('moonboard', 'slow');
