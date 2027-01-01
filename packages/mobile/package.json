@@ -6,7 +6,7 @@
     "start": "expo start",
     "ios": "tsx ../../scripts/mobile-ios-run.ts",
     "android": "expo run:android",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
     "@boardsesh/acknowledgements": "workspace:*",

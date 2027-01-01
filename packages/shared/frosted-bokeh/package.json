@@ -13,7 +13,7 @@
     "./grain.png": "./assets/grain.png"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
     "typescript": "~7.0.2"

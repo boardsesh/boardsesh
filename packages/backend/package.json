@@ -6,8 +6,8 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "NODE_ENV=development DOTENV_CONFIG_PATH=.env.development tsx watch src/index.ts",
-    "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "build": "tsrs",
+    "typecheck": "tsrs --noEmit",
     "start": "tsx src/index.ts",
     "test": "vp test",
     "test:run": "vp test run",

@@ -13,7 +13,7 @@
   },
   "scripts": {
     "test": "vp test run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsrs --noEmit"
   },
   "devDependencies": {
     "@types/node": "^25.9.5",

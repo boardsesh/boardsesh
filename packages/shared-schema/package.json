@@ -65,9 +65,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
-    "typecheck": "tsc --noEmit",
+    "build": "tsrs",
+    "dev": "tsrs --watch",
+    "typecheck": "tsrs --noEmit",
     "print-schema": "tsx scripts/print-schema.ts",
     "lint": "vp lint",
     "lint-fix": "vp lint --fix"

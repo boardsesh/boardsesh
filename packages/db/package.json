@@ -168,9 +168,9 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
-    "typecheck": "tsc --noEmit",
+    "build": "tsrs",
+    "dev": "tsrs --watch",
+    "typecheck": "tsrs --noEmit",
     "lint": "vp lint",
     "lint-fix": "vp lint --fix",
     "db:generate": "drizzle-kit generate",

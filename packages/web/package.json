@@ -10,7 +10,7 @@
     "start": "node --require ./scripts/public-page-load-guard-preload.cjs ./node_modules/next/dist/bin/next start",
     "lint": "vp lint",
     "lint-fix": "vp lint --fix",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "format": "vp fmt",
     "test": "vp test",
     "test:ui": "vp test --ui",

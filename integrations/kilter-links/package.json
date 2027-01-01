@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "bundle": "esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "preview": "node src/preview.ts"
   },
   "dependencies": {

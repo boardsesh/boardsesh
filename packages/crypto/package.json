@@ -13,8 +13,8 @@
     }
   },
   "scripts": {
-    "build": "tsc",
-    "dev": "tsc --watch",
+    "build": "tsrs",
+    "dev": "tsrs --watch",
     "lint": "vp lint",
     "lint-fix": "vp lint --fix"
   },

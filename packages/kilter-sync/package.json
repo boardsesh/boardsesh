@@ -32,10 +32,10 @@
   },
   "scripts": {
     "dev": "tsx watch src/cli/index.ts",
-    "build": "tsc",
+    "build": "tsrs",
     "start": "node dist/cli/index.js",
     "test": "vp test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsrs --noEmit",
     "lint": "vp lint",
     "lint-fix": "vp lint --fix",
     "sync:catalog": "tsx src/cli/index.ts catalog",
