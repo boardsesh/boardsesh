@@ -1,7 +1,9 @@
-import { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
 import { Catalog } from '../catalog';
 import type { AttemptProject, Clip } from '../types';
+
+// jsdom runs in Node but Vite can't bundle a static import of node:sqlite for it.
+const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
+const { randomUUID } = process.getBuiltinModule('node:crypto');
 
 export const project: AttemptProject = {
   boardName: 'kilter',

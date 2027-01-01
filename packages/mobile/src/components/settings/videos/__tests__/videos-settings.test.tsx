@@ -184,8 +184,13 @@ describe('Settings › Videos', () => {
     expect(says('unavailable')).toBe('Storage unavailable. Check your account and connection.');
     expect(says('failed')).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
     expect(says('current')).toBeUndefined();
-    act(() => setPersonalFailure(library.asArchive, true));
+    act(() => setPersonalFailure(library.asArchive, 'disconnect'));
     expect(row('nav', 'storage').subtitle).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+    expect(says('pending')).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+    expect(says('active')).toBe('Sync couldn’t finish. Retry or reconnect your storage.');
+    expect(says('permission')).toBe('Access lost. Reconnect the same storage to restore your videos.');
+    expect(says('space')).toBe('Free up space on your device or with your provider, then retry.');
+    expect(says('unavailable')).toBe('Storage unavailable. Check your account and connection.');
   });
 
   it('has the album right under the videos, for whoever has a library', async () => {
