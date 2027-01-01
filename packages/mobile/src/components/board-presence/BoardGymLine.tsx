@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { spacing } from '../../theme/tokens';
-import { boardGymLink } from '../gym-page/board-gym-link';
+import { useListedBoardGym } from '../gym-page/use-listed-board-gym';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
@@ -20,7 +20,7 @@ import { useBoardSheetGymLink } from './board-sheet-gym-link';
 export const BoardGymLine = memo(function BoardGymLine({ board }: { board: UserBoard | null | undefined }) {
   const { t } = useTranslation('boards');
   const openGymPage = useBoardSheetGymLink();
-  const gym = boardGymLink(board);
+  const gym = useListedBoardGym(board);
   const gymUuid = gym?.gymUuid ?? null;
   const handlePress = useCallback(() => {
     if (gymUuid) {
@@ -33,7 +33,7 @@ export const BoardGymLine = memo(function BoardGymLine({ board }: { board: UserB
   const label = t('mobile.boardDetail.atGym', { gym: gym.gymName });
   if (!openGymPage) {
     return (
-      <Text variant="subheadline" tone="secondary" numberOfLines={1} style={styles.plain}>
+      <Text variant="subheadline" tone="secondary" numberOfLines={2} style={styles.plain}>
         {label}
       </Text>
     );
@@ -48,7 +48,7 @@ export const BoardGymLine = memo(function BoardGymLine({ board }: { board: UserB
       style={styles.link}
       testID="board-sheet-gym-link"
     >
-      <Text variant="subheadline" tone="secondary" numberOfLines={1} style={styles.label}>
+      <Text variant="subheadline" tone="secondary" numberOfLines={2} style={styles.label}>
         {label}
       </Text>
       <NavigationChevron size={12} />
@@ -56,25 +56,14 @@ export const BoardGymLine = memo(function BoardGymLine({ board }: { board: UserB
   );
 });
 
-/** The header's 44pt side buttons and their gaps, which the target stays clear of. */
-const SIDE_CLEARANCE = 44 + spacing[2];
-
 const styles = StyleSheet.create({
-  // A full target that costs the header about 20pt: it leans up under the title
-  // (not tappable) and down into the header's own bottom padding.
   link: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'center',
     gap: spacing[1],
     minHeight: MIN_TOUCH_TARGET,
-    marginTop: -spacing[4],
-    marginBottom: -spacing[2],
-    marginHorizontal: SIDE_CLEARANCE,
   },
-  label: { flexShrink: 1 },
-  plain: {
-    textAlign: 'center',
-    marginHorizontal: SIDE_CLEARANCE,
-  },
+  label: { flexShrink: 1, textAlign: 'center' },
+  plain: { textAlign: 'center' },
 });

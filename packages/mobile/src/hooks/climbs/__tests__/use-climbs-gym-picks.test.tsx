@@ -23,6 +23,9 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
+vi.mock('../../../components/gym-page/use-gym-page-data', () => ({
+  useGymPageGym: () => ({ data: { uuid: 'gym-1', name: 'Toolbox', isPublic: true, isListed: true } }),
+}));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: state.push }) }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

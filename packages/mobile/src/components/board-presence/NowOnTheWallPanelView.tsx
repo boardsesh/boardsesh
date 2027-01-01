@@ -54,9 +54,12 @@ export function NowOnTheWallPanelView({
           ) : (
             <View pointerEvents="none" style={styles.headerAction} />
           )}
-          <Text variant="title3" color={systemColors.label} numberOfLines={1} style={styles.headerTitle}>
-            {boardLabel ?? t('mobile.boardPresence.title')}
-          </Text>
+          <View style={styles.headerLabels}>
+            <Text variant="title3" color={systemColors.label} numberOfLines={1} style={styles.headerTitle}>
+              {boardLabel ?? t('mobile.boardPresence.title')}
+            </Text>
+            {activeBoard?.gymUuid && activeBoard.gymName ? <BoardGymLine board={activeBoard} /> : null}
+          </View>
           {canSwitchGymWall ? (
             // Mirrors the close control on the left, in the slot that was already
             // a dead spacer holding the title centred — so the switch costs no
@@ -87,7 +90,6 @@ export function NowOnTheWallPanelView({
             <View pointerEvents="none" style={styles.headerAction} />
           )}
         </View>
-        <BoardGymLine board={activeBoard} />
       </View>
 
       {list}

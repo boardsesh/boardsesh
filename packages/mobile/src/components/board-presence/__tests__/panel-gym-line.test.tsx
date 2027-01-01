@@ -8,6 +8,9 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 const panelProps = vi.hoisted(() => ({ seen: null as Record<string, unknown> | null }));
 const activeBoard = vi.hoisted(() => ({ uuid: 'b1', gymUuid: 'gym-1', gymName: 'The Pump Station' }));
 
+vi.mock('../../gym-page/use-gym-page-data', () => ({
+  useGymPageGym: () => ({ data: { uuid: 'gym-1', name: 'The Pump Station', isPublic: true, isListed: true } }),
+}));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },

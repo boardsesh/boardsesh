@@ -18,7 +18,7 @@ import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
 import { hapticSelection } from '../../lib/haptics';
 import { useAuth } from '../../providers/auth-provider';
 import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-model';
-import { boardGymLink } from '../../components/gym-page/board-gym-link';
+import { useListedBoardGym } from '../../components/gym-page/use-listed-board-gym';
 import { gymPageHref } from '../../components/gym-page/gym-page-route';
 import { useToast } from '../../providers/toast-provider';
 import { useSetting } from '../../settings/hooks';
@@ -112,9 +112,10 @@ export function useClimbsGymPicks(
     showToast(t('mobile.gymPicks.hiddenToast'));
   }, [dismiss, showToast, t]);
 
-  const gymName = board?.gymName?.trim() || null;
+  const gym = useListedBoardGym(visible ? board : null);
+  const gymName = gym?.gymName ?? null;
   // Both are tabs on the root stack; a board picked on the gym page comes back here.
-  const linkedGymUuid = boardGymLink(board)?.gymUuid ?? null;
+  const linkedGymUuid = gym?.gymUuid ?? null;
   const openGym = useCallback(() => {
     if (linkedGymUuid) {
       hapticSelection();

@@ -184,8 +184,8 @@ on a root screen that said which board, at which gym, they were on. So Climbs na
 first row of its list ("TB2 · TOOLBOX Climbing ›", `ClimbsPlaceRow`), on iOS and Android. It is one
 line of secondary subheadline text, it scrolls away with the list, and the whole line (44pt, 48dp on
 Android) opens the gym's page. It is list content: never move it into the navigation bar, pin it
-under the bar or draw it over a board. A board with no gym to open is named in plain text, and not
-at all on Material, where the app bar's subtitle already names it.
+under the bar or draw it over a board. A board with no gym to open is named in plain text on both platforms.
+The Material title slot, like the iOS one, is reserved for the climb on the wall.
 
 ### Controls pinned under the bar
 

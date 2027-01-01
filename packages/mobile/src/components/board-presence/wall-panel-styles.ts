@@ -17,9 +17,11 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
+  headerLabels: {
     flex: 1,
     marginHorizontal: spacing[2],
+  },
+  headerTitle: {
     textAlign: 'center',
   },
   fillList: {

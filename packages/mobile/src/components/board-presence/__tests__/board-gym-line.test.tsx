@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
+vi.mock('../../gym-page/use-gym-page-data', () => ({
+  useGymPageGym: () => ({ data: { uuid: 'gym-1', name: 'The Pump Station', isPublic: true, isListed: true } }),
+}));
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },

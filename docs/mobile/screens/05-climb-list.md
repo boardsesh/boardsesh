@@ -30,8 +30,7 @@ label names the active board. The four-square board glyph no longer represents h
   ("40°", before Filters) instead. The split follows the UI variant, not the platform, so the
   angle shows exactly once in either look. Both open the existing angle picker and speak the value
   ("Board angle, 40°"). Fixed-angle boards show neither, and on iOS the on-the-wall capsule takes
-  the freed toolbar slot. The Material app bar's board title drops the angle while the chip shows
-  it, and keeps it on a fixed-angle board.
+  the freed toolbar slot. The Material title slot is reserved for the climb on the wall.
 - **History:** `clock.arrow.circlepath` on iOS and `history` on Android. The existing onboarding tip
   points to this control and calls it the clock.
 - **Options menu:** View options, then Change board. Change board opens the existing board picker.
@@ -57,8 +56,9 @@ the tips). One tap on the line opens the gym's page, and a board picked there re
 
 - The gym's name is taken off the front of the board's name. A board named exactly like its gym
   shows its type and size instead.
-- A home wall, a spray wall with no gym, or a gym left out of discovery (`boardGymLink`) gets the
-  board's name in plain text. Material shows nothing then: its app bar already names the board.
+- Home walls and boards without a confirmed gym show the board name in plain text on both platforms.
+  The row, picks caption and history header share the gym page's cached lookup. A private home
+  location, an unlisted gym or an unanswered lookup never supplies a gym name or link.
 - One line, and the gym's name is cut first. From font scale 1.3, or with a long board name, it may
   take two.
 

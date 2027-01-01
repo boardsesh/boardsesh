@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { boardGymLink } from '../../gym-page/board-gym-link';
 import { climbsPlaceLineLimit, resolveClimbsPlace } from '../climbs-place';
+
+function place(board: UserBoard | null, sprayKindLabel?: string) {
+  return resolveClimbsPlace(board, { gym: boardGymLink(board), sprayKindLabel });
+}
 
 function board(overrides: Partial<UserBoard> = {}): UserBoard {
   return {
@@ -17,29 +22,41 @@ function board(overrides: Partial<UserBoard> = {}): UserBoard {
 
 describe('resolveClimbsPlace', () => {
   it('names the board and links its gym, without the angle', () => {
-    expect(resolveClimbsPlace(board())).toEqual({
+    expect(place(board())).toEqual({
       boardLabel: 'TB2',
       gym: { gymUuid: 'gym-1', gymName: 'Toolbox' },
     });
   });
 
   it('takes the gym off the front of the board name, since the row says it anyway', () => {
-    expect(resolveClimbsPlace(board({ name: 'Toolbox - TB2' }))?.boardLabel).toBe('TB2');
+    expect(place(board({ name: 'Toolbox - TB2' }))?.boardLabel).toBe('TB2');
   });
 
   it('says what the board is when it is named exactly like its gym', () => {
-    expect(resolveClimbsPlace(board({ name: 'toolbox' }))?.boardLabel).toBe('Tension • 12 x 12');
+    expect(place(board({ name: 'toolbox' }))?.boardLabel).toBe('Tension • 12 x 12');
+  });
+
+  it('looks up the layout and size when the server only sends their ids', () => {
+    const kilter = board({
+      name: 'Toolbox',
+      boardType: 'kilter',
+      layoutId: 1,
+      sizeId: 7,
+      sizeName: null,
+      layoutName: null,
+    });
+    expect(place(kilter)?.boardLabel).toBe('Kilter • Original 12×14');
   });
 
   it('names a home wall with no gym to open', () => {
-    expect(resolveClimbsPlace(board({ name: 'Garage', gymUuid: null, gymName: null }))).toEqual({
+    expect(place(board({ name: 'Garage', gymUuid: null, gymName: null }))).toEqual({
       boardLabel: 'Garage',
       gym: null,
     });
   });
 
   it('does not name or link an unlisted gym, and leaves the board name as it was typed', () => {
-    expect(resolveClimbsPlace(board({ name: 'Toolbox - TB2', gymIsListed: false }))).toEqual({
+    expect(place(board({ name: 'Toolbox - TB2', gymIsListed: false }))).toEqual({
       boardLabel: 'Toolbox - TB2',
       gym: null,
     });
@@ -47,11 +64,11 @@ describe('resolveClimbsPlace', () => {
 
   it('calls an unnamed spray wall by its kind in the reader language', () => {
     const spray = board({ name: '', boardType: 'spray', sizeName: null, gymUuid: null, gymName: null });
-    expect(resolveClimbsPlace(spray, { sprayKindLabel: 'Mur libre' })).toEqual({ boardLabel: 'Mur libre', gym: null });
+    expect(place(spray, 'Mur libre')).toEqual({ boardLabel: 'Mur libre', gym: null });
   });
 
   it('says nothing with no board', () => {
-    expect(resolveClimbsPlace(null)).toBeNull();
+    expect(place(null)).toBeNull();
   });
 });
 

@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
+const listedGym = vi.hoisted(() => ({ uuid: 'gym-1', name: 'Toolbox', isListed: true, isPublic: true, ownerId: 'me' }));
 const state = vi.hoisted(() => ({
   shown: true,
-  variant: 'liquidGlass' as 'liquidGlass' | 'material',
+  gym: listedGym as typeof listedGym | null,
   push: vi.fn(),
   track: vi.fn(),
 }));
@@ -26,14 +27,11 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../../lib/analytics', () => ({ track: state.track }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
-vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ variant: state.variant }) }));
+vi.mock('../../gym-page/use-gym-page-data', () => ({ useGymPageGym: () => ({ data: state.gym }) }));
 vi.mock('../../../settings/hooks', () => ({
   useSetting: (key: string) => [key === 'climbsPlaceRowShown' ? state.shown : undefined, vi.fn()],
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 4: 16 } }));
-vi.mock('../../../theme/variants', () => ({
-  selectByVariant: (variant: string, options: Record<string, unknown>) => options[variant],
-}));
 vi.mock('../../NavigationChevron', () => ({ NavigationChevron: () => null }));
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
@@ -63,7 +61,7 @@ describe('ClimbsPlaceRow', () => {
     cleanup();
     vi.clearAllMocks();
     state.shown = true;
-    state.variant = 'liquidGlass';
+    state.gym = listedGym;
   });
 
   it('is one button that spells out the place and opens the gym page, back to Climbs', () => {
@@ -79,16 +77,33 @@ describe('ClimbsPlaceRow', () => {
     expect(state.track).toHaveBeenCalledWith('Gym Link Tapped', { surface: 'climbs_place_row' });
   });
 
+  it('strips the old prefix but names and opens the surviving gym after a merge', () => {
+    state.gym = { ...listedGym, uuid: 'gym-2', name: ' New Gym ' };
+    render(<ClimbsPlaceRow board={{ ...gymBoard, name: 'Toolbox - TB2' }} />);
+    const link = screen.getByRole('button', { name: 'report.boardAtGym:TB2,New Gym' });
+    expect(link.textContent).toBe('TB2 · New Gym');
+    fireEvent.click(link);
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: '/gyms/[gym]',
+      params: { gym: 'gym-2', returnTo: '/(tabs)/climbs' },
+    });
+  });
+
   it('names a home wall in plain text with nothing to tap', () => {
     const { container } = render(<ClimbsPlaceRow board={homeWall} />);
     expect(container.textContent).toBe('Garage');
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('does not repeat a home wall under the Material app bar, which already names it', () => {
-    state.variant = 'material';
-    expect(render(<ClimbsPlaceRow board={homeWall} />).container.innerHTML).toBe('');
-    expect(render(<ClimbsPlaceRow board={gymBoard} />).container.textContent).toBe('TB2 · Toolbox');
+  it.each([
+    ['a private home address', { ...listedGym, isPublic: false }],
+    ['an unlisted gym', { ...listedGym, isListed: false }],
+    ['an unavailable gym', null],
+  ])('shows only the board name for %s even when the board omits listing status', (_label, gym) => {
+    state.gym = gym;
+    const { container } = render(<ClimbsPlaceRow board={{ ...gymBoard, ownerId: 'me' }} />);
+    expect(container.textContent).toBe('TB2');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('draws nothing when turned off, or with no board', () => {

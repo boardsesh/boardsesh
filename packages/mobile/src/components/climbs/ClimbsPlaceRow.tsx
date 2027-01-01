@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from 'react';
+import { memo, useCallback } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -7,11 +7,10 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { track } from '../../lib/analytics';
 import { hapticSelection } from '../../lib/haptics';
 import { useSprayLabelOptions } from '../../lib/spray/use-spray-label-options';
-import { useTheme } from '../../providers/theme-provider';
 import { useSetting } from '../../settings/hooks';
 import { MIN_TOUCH_TARGET } from '../../theme/touch-target';
 import { spacing } from '../../theme/tokens';
-import { selectByVariant } from '../../theme/variants';
+import { useListedBoardGym } from '../gym-page/use-listed-board-gym';
 import { gymPageHref } from '../gym-page/gym-page-route';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
@@ -21,26 +20,23 @@ import { climbsPlaceLineLimit, resolveClimbsPlace } from './climbs-place';
 /**
  * Where the climber is, as the first line of the Climbs list: "TB2 · TOOLBOX
  * Climbing ›". The whole line opens the gym's page. A board with no gym to open
- * is named in plain text, except on Material, whose app bar already names it.
+ * is named in plain text on both platforms.
  * It scrolls away with the list; Settings › Climb list turns it off.
  */
 export const ClimbsPlaceRow = memo(function ClimbsPlaceRow({ board }: { board: UserBoard | null | undefined }) {
   const [shown] = useSetting('climbsPlaceRowShown');
   const { sprayKindLabel } = useSprayLabelOptions();
-  const { variant } = useTheme();
-  const place = useMemo(() => resolveClimbsPlace(board, { sprayKindLabel }), [board, sprayKindLabel]);
+  const gym = useListedBoardGym(shown ? board : null);
+  const place = resolveClimbsPlace(board, { gym, sprayKindLabel });
   if (!shown || !place) {
     return null;
   }
   if (place.gym) {
     return <GymPlaceLink boardLabel={place.boardLabel} gymUuid={place.gym.gymUuid} gymName={place.gym.gymName} />;
   }
-  if (selectByVariant(variant, { liquidGlass: false, material: true })) {
-    return null;
-  }
   return (
     <View style={styles.plain}>
-      <Text variant="subheadline" tone="secondary" testID="climbs-place-board">
+      <Text variant="subheadline" tone="secondary" numberOfLines={2} testID="climbs-place-board">
         {place.boardLabel}
       </Text>
     </View>

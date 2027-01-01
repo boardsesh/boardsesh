@@ -412,14 +412,7 @@ export {
 } from './gym-pick-events';
 
 // Links to a gym's page (mobile). Out of SHARED_EVENTS: www has none.
-export {
-  GYM_LINK_EVENTS,
-  GYM_LINK_SURFACES,
-  gymLinkTapped,
-  type GymLinkEventName,
-  type GymLinkSurface,
-  type GymLinkTappedProps,
-} from './gym-link-events';
+export * from './gym-link-events';
 
 // Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.
 export {
