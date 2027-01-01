@@ -57,9 +57,7 @@ const ATTEMPT = {
   frames: 'p1r12',
   hasBetaVideo: false,
 };
-const ATTEMPTS = {
-  data: { userAscentsFeed: { items: [ATTEMPT], totalCount: 1, hasMore: false, requiresSignIn: false } },
-};
+const ATTEMPTS = { data: { userAscentsFeed: { items: [ATTEMPT], totalCount: 1, hasMore: false } } };
 const VARIABLES = { userId: ACCOUNT_ID, input: { statusMode: 'attempt', limit: 50, offset: 0 } };
 
 let directory: string;
