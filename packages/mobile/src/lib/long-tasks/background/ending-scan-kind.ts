@@ -17,7 +17,10 @@ export function endingScanKind(notify: (end: ScanEnd) => ReturnType<Message>): B
     words: endingScanWords,
     button: (tCommon, action) => (action === 'pause' ? tCommon('mobile.longTasks.actions.pause.check') : null),
     asked: onStarted,
-    isMoving: ({ state }) => movesByItself(state) && !scanRun.now()?.isByItself,
+    isMoving: ({ state }) => {
+      const scan = scanRun.now();
+      return scan !== null && !scan.isByItself && movesByItself(state);
+    },
     fraction,
     changes: [subscribe],
     notices: (say) =>

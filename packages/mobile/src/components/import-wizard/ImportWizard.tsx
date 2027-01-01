@@ -182,9 +182,9 @@ export function ImportWizard({ focused, asked, onClose, ...intent }: ImportWizar
           onLog={done.log}
           onShare={done.share}
           onCheck={() => {
-            check.again();
-            // A tap is what lifts a Stop of the check of how they end, also one from before a restart.
-            void endingScan.start('import');
+            // This tap lifts a Stop and retries the unanswered videos that may have arrived from iCloud since.
+            const retryCloud = check.again();
+            void endingScan.start('import', { retryCloud });
             leftoverTurns?.ask();
             setWanted('check');
           }}

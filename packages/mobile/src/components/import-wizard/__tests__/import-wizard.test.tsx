@@ -131,10 +131,11 @@ it('goes from the videos coming in to the questions to the end', () => {
   Object.assign(app, { run: runOf('needs-look'), cards: 1 });
   wizard.rerender(ui());
   shows('done');
+  app.again.mockReturnValueOnce(new Set(['waiting']));
   fireEvent.click(screen.getByText('done'));
   expect(app.again).toHaveBeenCalledOnce();
   // Only a tap like this one lifts a Stop of the check, also one from before a restart.
-  expect(app.startCheck).toHaveBeenCalledWith('import');
+  expect(app.startCheck).toHaveBeenCalledWith('import', { retryCloud: new Set(['waiting']) });
   expect(app.ask).toHaveBeenCalledOnce();
   shows('check');
 });

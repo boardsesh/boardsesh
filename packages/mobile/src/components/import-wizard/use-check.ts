@@ -135,6 +135,8 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
 
   const skipped = useMemo(() => queue.skipped.filter((id) => scope === null || scope.has(id)), [queue, scope]);
 
+  const unanswered = new Set(isLoaded ? [...cards.flatMap(({ videoIds }) => videoIds), ...skipped] : []);
+
   const tapped = () => {
     movedOn.current = performance.now();
     setDetour(null);
@@ -294,7 +296,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
     cardCount: isLoaded ? cards.length : null,
     needLook: videosIn(cards),
     /** What is still without an answer, the skipped ones too: what `again` asks about. */
-    leftToCheck: isLoaded ? new Set([...cards.flatMap(({ videoIds }) => videoIds), ...skipped]).size : 0,
+    leftToCheck: unanswered.size,
     position: { index: answered + 1, total: answered + cards.length },
     /** Answered or saved in this visit. Those that wait no longer are in Your videos. */
     settled,
@@ -382,6 +384,7 @@ export function useCheck({ archive, run, isAboutRun, isAsking, hidden, session }
       write({ change: askAgain });
       setLast(null);
       setAnswered(0);
+      return unanswered;
     },
   };
 }

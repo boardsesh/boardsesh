@@ -10,6 +10,8 @@ vi.mock('../../../background-work/shared-work', () => ({
 it('keeps a check off the card that an import went on with by itself', () => {
   const kind = endingScanKind(() => {});
   const record = { kind: 'ending-scan', state: { is: 'running' } } as TaskRecord;
+  // A retry can be stopped while the archive is busy, before there is anything to put on the card.
+  expect(kind.isMoving?.(record)).toBe(false);
   const tapped = scanRun.begin({ checked: 0, total: 2 });
   expect(kind.isMoving?.(record)).toBe(true);
   expect(kind.isMoving?.({ ...record, state: { is: 'paused', by: 'heat' } } as TaskRecord)).toBe(false);

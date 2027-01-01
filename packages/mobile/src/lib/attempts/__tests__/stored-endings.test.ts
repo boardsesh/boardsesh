@@ -41,7 +41,7 @@ import { suggestedTrim } from '../ending-scan-readings';
 import { applyNews } from '../link-rows';
 import { stageReview } from '../review';
 import { scanRun } from '../scan-run';
-import { dropReadings } from '../stored-endings';
+import { dropReadings, keepReading } from '../stored-endings';
 
 const ids = ['a', 'b', 'c'].map((letter) => `${letter.repeat(8)}-0000-4000-8000-000000000000`);
 const [first, second, third] = ids;
@@ -101,6 +101,99 @@ beforeEach(() => {
 });
 
 describe('readings kept on the phone', () => {
+  it.each(['review', 'import'] as const)('can stop a %s check while the archive is busy', async (asker) => {
+    const { archive } = await phone();
+    const clips = await archive.reviewClips();
+    const busy = Promise.withResolvers<void>();
+    void archive.run(() => busy.promise);
+    const scan = createEndingScan();
+    scan.look(archive, { clips }, asker);
+    const job = scan.start(asker);
+    const starting = scan.state();
+    const wasRunning = scan.isRunning(archive);
+    const card = scanRun.now();
+    scan.stop();
+    busy.resolve();
+    await job;
+    expect(checkedIds()).toEqual([]);
+    expect(starting).toMatchObject({
+      isRunning: true,
+      readingId: null,
+      run: { asker, status: 'running', isQuiet: false, checked: 0, total: 3 },
+    });
+    expect(card).toBeNull();
+    expect(wasRunning).toBe(true);
+    expect(scan.state().isRunning).toBe(false);
+    await scan.start(asker);
+    expect(checkedIds()).toEqual(ids);
+  });
+
+  it('offers Stop on a retry at once and ignores both taps once stopped', async () => {
+    const { archive } = await phone();
+    const clips = await archive.reviewClips();
+    const scan = createEndingScan();
+    scan.look(archive, { clips: clips.slice(0, 1) }, 'import');
+    native.reviewEnding.mockResolvedValueOnce({ unavailable: 1 });
+    await scan.start('import');
+    const run = scan.state().run;
+    expect(run?.status).toBe('interrupted');
+    scan.look(archive, { clips }, 'import');
+    const retry = scan.start('import');
+    const repeated = scan.start('import');
+    const resuming = scan.state().run;
+    scan.stop();
+    await Promise.all([retry, repeated]);
+    expect(resuming).toMatchObject({ id: run?.id, status: 'running', isQuiet: false, checked: 0, total: 3 });
+    expect(scan.state().run).toMatchObject({ id: run?.id, status: 'stopped' });
+    expect(checkedIds()).toEqual([first]);
+  });
+
+  it.each(['cloud', 'access'] as const)('remembers a tap before a saved %s skip has loaded', async (issue) => {
+    const { archive } = await phone();
+    const clips = (await archive.reviewClips()).slice(0, 1);
+    await keepReading(archive, first, {
+      sourceRevision: clips[0].sourceRevision,
+      listedMs: clips[0].durationMs,
+      state: 'skipped',
+      issue,
+      awaitingRead: false,
+      bystander: false,
+    });
+    const scan = createEndingScan();
+    const busy = Promise.withResolvers<void>();
+    void archive.run(() => busy.promise);
+    scan.look(archive, { clips }, 'import');
+    const cards: ReturnType<typeof scanRun.now>[] = [];
+    native.reviewEnding.mockImplementationOnce(async () => {
+      cards.push(scanRun.now());
+      return SEND;
+    });
+    const job = scan.start('import', { isByItself: true, isOwn: true });
+    const tap = scan.start('import', { retryCloud: new Set([first]) });
+    const before = scanRun.now();
+    const waiting = scan.state().run;
+    busy.resolve();
+    await Promise.all([job, tap]);
+    expect(before).toBeNull();
+    expect(waiting).toMatchObject({ status: 'running', isQuiet: false });
+    expect(checkedIds()).toEqual(issue === 'cloud' ? [first] : []);
+    expect(cards).toEqual(issue === 'cloud' ? [{ checked: 0, total: 1 }] : []);
+    expect(scanRun.now()).toBeNull();
+    scan.forget();
+  });
+
+  it('keeps an automatic check quiet while the archive is busy', async () => {
+    const { archive } = await phone();
+    const clips = await archive.reviewClips();
+    const scan = createEndingScan();
+    scan.look(archive, { clips, filed: new Set(ids) }, 'import');
+    const job = scan.start('import', { isByItself: true, isOwn: true });
+    expect(scan.state().run?.isQuiet).toBe(true);
+    expect(scanRun.now()).toBeNull();
+    await job;
+    expect(scan.state().run).toMatchObject({ status: 'done', isQuiet: true });
+  });
+
   it('brings back every reading as it was, with nothing left to check', async () => {
     const { archive, open } = await phone();
     const before = await open();
