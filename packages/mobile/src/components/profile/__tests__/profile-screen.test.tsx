@@ -208,13 +208,16 @@ const readyContent = () => {
 };
 const menuInput = () => screen.menu as UseProfileScopeMenuInput;
 
+const queryWrapper = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
+  function QueryWrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+
 function renderScreen(
   mode: 'self' | 'other' = 'self',
   client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } }),
 ) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+  const wrapper = queryWrapper(client);
   return { ...render(<ProfileScreen userId="climber-1" mode={mode} topInset={0} />, { wrapper }), wrapper };
 }
 
@@ -350,11 +353,7 @@ describe('ProfileScreen', () => {
 
   it('opens the Logbook screen on the scope on screen from the card and the bar button, counting nothing itself', async () => {
     const handle = createRef<ProfileScreenHandle>();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        {children}
-      </QueryClientProvider>
-    );
+    const wrapper = queryWrapper();
     render(<ProfileScreen ref={handle} userId="climber-1" mode="self" topInset={0} />, { wrapper });
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     readyContent().actions.onSeeAllLogbook?.();
@@ -368,10 +367,14 @@ describe('ProfileScreen', () => {
     expect(screen.tracked.filter(([name]) => name === 'Logbook Opened')).toEqual([]);
   });
 
-  it("opens someone else's logbook from their card, and names them in the hero", async () => {
-    renderScreen('other');
-    await waitFor(() => expect(lastBody().kind).toBe('ready'));
+  it('shows Follow for another climber and opens their logbook from the card', async () => {
+    render(<ProfileScreen userId="climber-1" mode="other" currentUserId="viewer" topInset={0} />, {
+      wrapper: queryWrapper(),
+    });
     await waitFor(() => expect(readyContent().identity?.name).toBe('Sam'));
+    expect(readyContent().identity?.action).toMatchObject({
+      props: { targetUserId: 'climber-1', currentUserId: 'viewer', isFollowedByMe: false },
+    });
     readyContent().actions.onSeeAllLogbook?.();
     expect(screen.pushed).toEqual([
       { pathname: '/users/[userId]/logbook', params: { userId: 'climber-1', source: 'profile_card', period: 'month' } },
@@ -383,11 +386,7 @@ describe('ProfileScreen', () => {
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect(readyContent().identity).toBeUndefined();
     unmount();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        {children}
-      </QueryClientProvider>
-    );
+    const wrapper = queryWrapper();
     render(<ProfileScreen userId="climber-1" mode="self" identityInHero currentUserId="climber-1" topInset={0} />, {
       wrapper,
     });

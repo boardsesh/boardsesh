@@ -236,7 +236,7 @@ export function ProfileSummaryStory({
   const identity = fixture.identityName
     ? {
         name: fixture.identityName,
-        action: <Button title={t('mobile.social.followAction')} icon="person.badge.plus" onPress={noop} size="small" />,
+        action: <Button title={t('mobile.social.followAction')} onPress={noop} style={styles.followButton} />,
       }
     : undefined;
 
@@ -367,4 +367,5 @@ function privateProfileOf(fixture: ProfileStoryFixture): PublicUserProfile {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  followButton: { alignSelf: 'stretch' },
 });
