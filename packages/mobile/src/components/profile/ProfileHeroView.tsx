@@ -164,13 +164,15 @@ export const ProfileHeroView = memo(function ProfileHeroView({
       />
       {identity ? (
         <View style={styles.identity}>
-          <Avatar uri={identity.avatarUri} name={identity.name} size={AVATAR_SIZE} />
-          <View style={styles.identityText}>
-            <Text variant="title2" emphasized>
-              {identity.name}
-            </Text>
-            {socialLine}
-            {identity.instagramUrl ? <InstagramLink url={identity.instagramUrl} /> : null}
+          <View style={styles.identityRow}>
+            <Avatar uri={identity.avatarUri} name={identity.name} size={AVATAR_SIZE} />
+            <View style={styles.identityText}>
+              <Text variant="title2" emphasized>
+                {identity.name}
+              </Text>
+              {socialLine}
+              {identity.instagramUrl ? <InstagramLink url={identity.instagramUrl} /> : null}
+            </View>
           </View>
           {identity.action}
         </View>
@@ -275,7 +277,9 @@ function Stat({ label, first = false, stacked, children }: StatProps) {
 const styles = StyleSheet.create({
   root: { paddingHorizontal: spacing[4], paddingTop: spacing[2] },
   wash: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing[3], marginBottom: spacing[4] },
+  // Follow stretches across its own row. Beside the avatar it can spill off the right edge.
+  identity: { gap: spacing[3], marginBottom: spacing[4] },
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
   identityText: { flex: 1, minWidth: 0 },
   scopeRow: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   headline: { marginTop: spacing[2] },
