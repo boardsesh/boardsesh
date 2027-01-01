@@ -49,7 +49,7 @@ vi.mock('../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
 vi.mock('../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 vi.mock('../../../lib/graphql/hooks/use-live-sessions', () => ({ useBoardLiveSessions: () => state.query }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useProfile: () => ({ data: { id: 'viewer', displayName: 'Vic Viewer', avatarUrl: null } }),
+  useProfile: () => ({ data: { id: 'viewer' } }),
 }));
 vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState: () => state.offline }));
 vi.mock('../../../hooks/use-grade-format', () => ({
@@ -60,7 +60,7 @@ vi.mock('../../../providers/queue-provider', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({
   spacing: { 1: 4, 2: 8, 3: 12, 4: 16 },
-  borderRadius: { lg: 12, full: 999 },
+  borderRadius: { lg: 12 },
 }));
 const pulse = vi.hoisted(() => ({ driver: vi.fn() }));
 vi.mock('../LiveDot', () => ({ useLivePulseDriver: pulse.driver }));
@@ -102,14 +102,8 @@ function success(cards: LiveCardModel[]): FakeQuery {
   return { status: 'success', fetchStatus: 'idle', isSuccess: true, data: cards };
 }
 
-function renderBlock(props: Partial<Parameters<typeof BoardLiveSessionsBlock>[0]> = {}) {
-  return render(
-    createElement(BoardLiveSessionsBlock, {
-      boardId: 7,
-      onBeforeNavigate: spies.close,
-      ...props,
-    }),
-  );
+function renderBlock() {
+  return render(createElement(BoardLiveSessionsBlock, { boardId: 7, onBeforeNavigate: spies.close }));
 }
 
 beforeEach(() => {
@@ -142,11 +136,11 @@ describe('BoardLiveSessionsBlock', () => {
     });
   });
 
-  it('renders nothing when nobody is in a session and neither is the viewer', () => {
-    const { container, queryByTestId } = renderBlock();
-    expect(container.innerHTML).toBe('');
-    expect(queryByTestId('board-live-sessions-start')).toBeNull();
-    expect(spies.track).toHaveBeenCalledWith(SHARED_EVENTS.LiveSessionsShelfViewed, {
+  it.each([null, 'mine'])('hides the empty block and records one view (queue session %s)', (sessionId) => {
+    state.queueSessionId = sessionId;
+    const { container } = renderBlock();
+    expect(container.firstChild).toBeNull();
+    expect(spies.track).toHaveBeenCalledExactlyOnceWith(SHARED_EVENTS.LiveSessionsShelfViewed, {
       surface: 'board_sheet',
       count: 0,
       state: 'empty',
