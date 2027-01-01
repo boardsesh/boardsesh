@@ -50,10 +50,6 @@ export type UseGymFinderSelectionOptions = {
   >;
 };
 
-function gymCoords({ latitude, longitude }: FinderGym): Coords | null {
-  return latitude != null && longitude != null ? { latitude, longitude } : null;
-}
-
 export function useGymFinderSelection({
   revealRow,
   mapAvailableOnOpen,
@@ -131,7 +127,7 @@ export function useGymFinderSelection({
       }
       setExpandedGymUuid((previous) => (previous === gym.uuid ? null : gym.uuid));
       setSelectedId(gym.uuid);
-      holdView(gymCoords(gym));
+      holdView();
       if (gym.latitude != null && gym.longitude != null) {
         moveCameraTo({ latitude: gym.latitude, longitude: gym.longitude });
       }
@@ -150,9 +146,8 @@ export function useGymFinderSelection({
   const onMarkerPress = useCallback(
     (id: string) => {
       setSelectedId(id);
-      const pickedGym = gymsRef.current.find((gym) => gym.uuid === id);
-      const isGym = pickedGym !== undefined;
-      holdView(pickedGym && gymCoords(pickedGym));
+      holdView();
+      const isGym = gymsRef.current.some((gym) => gym.uuid === id);
       if (isGym && expandedGymUuidRef.current !== id) {
         const event = gymFinderGymPicked({ surface: GYM_FINDER_SURFACE, section: 'map_pin' });
         track(event.name, event.properties);

@@ -193,21 +193,26 @@ describe('a fix that lands after the climber took over the map', () => {
     expect(finder.result.current.data.center).toEqual(LONDON);
   });
 
-  it.each(['row', 'pin'])('searches around a gym picked from its %s when no position is known', async (from) => {
-    gyms.page = { gyms: [{ ...CRUX, boardSummaries: [] }], totalCount: 1 };
-    const finder = await openFinder(null);
-    act(() => finder.result.current.data.filterByName('crux'));
-    act(() => {
-      if (from === 'row') {
-        finder.result.current.selection.onPressGym(CRUX);
-      } else {
-        finder.result.current.selection.onMarkerPress('crux');
-      }
-    });
-    finder.rerender({ coords: BRIGHTON });
-    passDebounce();
-    expect(lastRead()).toEqual({ latitude: 51.52, longitude: -0.13 });
-  });
+  it.each(['row', 'pin'])(
+    'keeps every match of a name searched everywhere when one is picked from its %s',
+    async (from) => {
+      gyms.page = { gyms: [{ ...CRUX, boardSummaries: [] }], totalCount: 1 };
+      const finder = await openFinder(null);
+      act(() => finder.result.current.data.filterByName('crux'));
+      act(() => {
+        if (from === 'row') {
+          finder.result.current.selection.onPressGym(CRUX);
+        } else {
+          finder.result.current.selection.onMarkerPress('crux');
+        }
+      });
+      camera.setCenter.mockClear();
+      finder.rerender({ coords: BRIGHTON });
+      passDebounce();
+      expect(lastRead()).toBeNull();
+      expect(camera.setCenter).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['row', 'pin'])('keeps the list around a gym picked from its %s', async (from) => {
     const finder = await openFinder(LONDON);

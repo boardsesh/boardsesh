@@ -105,9 +105,9 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
   // The camera as the map last reported it: Expand hands it to the full-screen map.
   const lastCameraRef = useRef<{ center: Coords; zoom?: number } | null>(null);
   // The climber took over the map: keep the list on the area it is on, so a fix
-  // that lands later does not move it. With no area yet, `pickedAt` becomes it.
-  const holdView = useCallback((pickedAt: Coords | null = null) => {
-    setViewCenter((current) => current ?? centerRef.current ?? pickedAt);
+  // that lands later does not move it.
+  const holdView = useCallback(() => {
+    setViewCenter((current) => current ?? centerRef.current);
   }, []);
   const [cameraWatch] = useState(createCameraMoveWatch);
   const handleRegionChange = useCallback(
