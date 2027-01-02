@@ -17,6 +17,8 @@ import {
 
 const manager = vi.hoisted(() => ({
   created: 0,
+  existsAlready: false,
+  needsExisting: false,
   state: vi.fn(),
   onStateChange: vi.fn(),
   startDeviceScan: vi.fn(),
@@ -37,6 +39,12 @@ vi.mock('../ble-manager', () => ({
   getBleManager: () => {
     manager.created += 1;
     return manager;
+  },
+  hasBleManager: () => manager.existsAlready,
+}));
+vi.mock('../ios-silent-scan-gate', () => ({
+  get IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER() {
+    return manager.needsExisting;
   },
 }));
 vi.mock('../../../../modules/live-activity/src/index', async () => {
@@ -88,6 +96,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
   manager.created = 0;
+  manager.existsAlready = false;
+  manager.needsExisting = false;
   manager.state.mockResolvedValue('PoweredOn');
   manager.onStateChange.mockReturnValue({ remove: vi.fn() });
   resetReactNativePermissionHarness();
@@ -144,6 +154,37 @@ describe('never prompts on iOS', () => {
   });
 });
 
+describe('the fallback for iOS’s “Turn On Bluetooth” alert (ios-silent-scan-gate.ts)', () => {
+  beforeEach(() => {
+    platform.OS = 'ios';
+    installIosBluetoothAuthorization('allowedAlways');
+    manager.needsExisting = true;
+  });
+
+  it('never creates the Bluetooth manager itself', async () => {
+    expectNoScan(await startAppOpenScan());
+    expect(manager.created).toBe(0);
+  });
+
+  it('scans once something else has created it', async () => {
+    manager.existsAlready = true;
+    const { result } = await startAppOpenScan();
+    expect(result.current.status).toBe('scanning');
+  });
+
+  it('leaves Android alone', async () => {
+    platform.OS = 'android';
+    permissionsAndroid.check.mockResolvedValue(true);
+    const { result } = await startAppOpenScan();
+    expect(result.current.status).toBe('scanning');
+  });
+
+  it('is off', async () => {
+    const shipped = await vi.importActual<typeof import('../ios-silent-scan-gate')>('../ios-silent-scan-gate');
+    expect(shipped.IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER).toBe(false);
+  });
+});
+
 describe('never prompts on Android', () => {
   it.each([
     ['never asked, denied or blocked', () => permissionsAndroid.check.mockResolvedValue(false)],
@@ -169,6 +210,51 @@ describe('the scan on app open', () => {
   it('says nothing with Bluetooth off', async () => {
     manager.state.mockResolvedValue('PoweredOff');
     expectNoScan(await startAppOpenScan());
+  });
+
+  it('reports how it ended and how much it heard, and not a word about what', async () => {
+    const { result } = await startAppOpenScan();
+    hear({ id: 'AA:BB:CC:DD', name: 'Kilter Board#751737@3' });
+    hear({ id: 'moon', name: 'MoonBoard A' });
+    act(() => result.current.finish());
+    // The whole payload: evidence carries device ids, names and raw records.
+    expect(analytics.track.mock.calls).toEqual([
+      [
+        'Board Quickstart Scan Finished',
+        { trigger: 'app_open', outcome: 'stopped', found_count: 1, serialless_count: 1, moonboard_count: 1 },
+      ],
+    ]);
+  });
+
+  it('leaves evidence on the picker’s scan, also from the same hook', async () => {
+    permissionsAndroid.requestMultiple.mockResolvedValue({ BLUETOOTH_SCAN: 'granted', BLUETOOTH_CONNECT: 'granted' });
+    const { result } = await startAppOpenScan();
+    act(() => result.current.finish());
+    await act(async () => {
+      await result.current.start('picker_tap');
+    });
+    act(() => result.current.finish());
+    await act(async () => {
+      await result.current.start('app_open');
+    });
+    act(() => result.current.finish());
+    const hasEvidence = analytics.track.mock.calls.map(([, properties]) =>
+      Object.keys(properties as object).some((key) => key.startsWith('bleEvidence')),
+    );
+    expect(hasEvidence).toEqual([false, true, false]);
+  });
+
+  it('listens in Android’s balanced mode; a scan somebody asked for stays at full power', async () => {
+    permissionsAndroid.requestMultiple.mockResolvedValue({ BLUETOOTH_SCAN: 'granted', BLUETOOTH_CONNECT: 'granted' });
+    const { result } = await startAppOpenScan();
+    act(() => result.current.finish());
+    await act(async () => {
+      await result.current.start('picker_auto');
+    });
+    expect(manager.startDeviceScan.mock.calls.map(([, options]) => options)).toEqual([
+      { scanMode: 1, allowDuplicates: true },
+      { scanMode: 2, allowDuplicates: true },
+    ]);
   });
 
   it('asks the caller right before the radio, after every wait', async () => {

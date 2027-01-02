@@ -1,0 +1,137 @@
+// @vitest-environment jsdom
+// Whose a finding is, how long it stands, and when it may be acted on.
+import { act } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import {
+  boardAtB,
+  change,
+  found,
+  goTo,
+  hear,
+  mine,
+  open,
+  SCAN_MS,
+  secondAtB,
+  TO_FIRST_ANSWER_MS,
+  setUpArrivalRuntimeWorld,
+  wait,
+} from './arrival-runtime-driver';
+import { clearArrival, getArrival, getArrivalVisit } from '../arrival-store';
+import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
+import { currentBleScanOwner, noteBleScanStarted } from '../../ble/ble-scan-slot';
+import { MIN_TRUSTED_LISTEN_MS } from '../../ble/recent-board-scan';
+import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
+import { radio, world } from './arrival-runtime-harness';
+
+setUpArrivalRuntimeWorld();
+describe('a kill switch flipped mid-scan', () => {
+  it.each(['gym-arrival-kill', 'picker-auto-scan-kill'])(
+    '%s stops the radio and takes the finding down',
+    async (flag) => {
+      await open();
+      hear('222');
+      await wait(TO_FIRST_ANSWER_MS);
+      expect(found()).not.toBeNull();
+      await change({ flags: { [flag]: true } });
+      expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
+      expect(currentBleScanOwner()).toBeNull();
+      expect(found()).toBeNull();
+    },
+  );
+});
+
+describe('sign-out', () => {
+  it('ends it, also when the store is cleared while the scan is still mounted', async () => {
+    await open();
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    expect(found()).not.toBeNull();
+    // AuthProvider clears what this phone remembers before anything unmounts.
+    act(() => clearArrival());
+    world.lookup.boards = [boardAtB, secondAtB];
+    hear('333');
+    await wait(TO_FIRST_ANSWER_MS);
+    expect(found()).toBeNull();
+    expect(getArrivalVisit('me')).toBeNull();
+    await change({ isAuthenticated: false, viewerUserId: null });
+    expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
+    expect(found()).toBeNull();
+  });
+
+  it('shows the next account nothing of the last one, and looks again for it', async () => {
+    await open();
+    hear('222');
+    await wait(SCAN_MS);
+    expect(found()).not.toBeNull();
+    expect(getArrival('somebody-else')).toBeNull();
+    world.lookup.boards = undefined;
+    await change({ viewerUserId: 'somebody-else' });
+    expect(found()).toBeNull();
+    expect(getArrival('somebody-else')).toBeNull();
+    expect(getArrivalVisit('somebody-else')).toBeNull();
+  });
+});
+
+describe('settled', () => {
+  it('only after 5 seconds of listening', async () => {
+    await open();
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+    await wait(MIN_TRUSTED_LISTEN_MS - TO_FIRST_ANSWER_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', settled: true });
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ settled: true });
+  });
+
+  it('not while a box heard later is still looked up', async () => {
+    await open();
+    hear('222');
+    await wait(6_000);
+    expect(found()).toMatchObject({ outcome: 'switch', settled: true });
+    world.lookup.boards = undefined;
+    hear('333');
+    await wait(0);
+    expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+    await wait(SERIAL_SETTLE_MS);
+    expect(found()).toMatchObject({ settled: false });
+    await change({ lookup: { boards: [boardAtB, secondAtB], failed: false } });
+    expect(found()).toMatchObject({ outcome: 'ask', settled: true });
+  });
+
+  it('never from a scan another one cut short', async () => {
+    await open();
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    act(() => noteBleScanStarted(Symbol('rest-timer')));
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+  });
+
+  it('not without signal beside a box nobody knows', async () => {
+    world.lookup = { boards: undefined, failed: true };
+    world.myBoards = [mine, boardAtB];
+    world.recognizedDevices = [
+      { deviceId: normalizeBoardDeviceId('box-222'), boardUuid: 'b1', boardType: 'kilter', savedAt: 1 },
+    ];
+    await open();
+    hear('222');
+    hear('333');
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', evidence: 'known_box', settled: false });
+  });
+
+  it('not on the next opening until its own scan has listened', async () => {
+    await open();
+    hear('222');
+    await wait(SCAN_MS);
+    await goTo('background');
+    await wait(60_000);
+    await goTo('active');
+    expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+    await wait(100);
+    hear('222');
+    await wait(MIN_TRUSTED_LISTEN_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', settled: true });
+  });
+});

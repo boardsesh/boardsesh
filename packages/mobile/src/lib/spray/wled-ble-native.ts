@@ -19,6 +19,7 @@ import { requestBleRuntimePermissions } from '../ble/use-ble-permissions';
 import { setBackgroundSafeTimeout } from '../ble/background-safe-timeout';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../privacy/privacy-cache';
 import { subscribeSprayWallLedCacheErased } from './spray-wall-led-cache';
+import { noteWledBleLinkOpened } from './wled-ble-link';
 
 // IDs are phone-specific and intentionally never leave this in-memory cache.
 const remembered = new Map<string, string>();
@@ -121,10 +122,12 @@ function operationController(signal?: AbortSignal) {
     abort();
   }
   active.add(controller);
+  const noteLinkClosed = noteWledBleLinkOpened();
   return {
     controller,
     release: () => {
       active.delete(controller);
+      noteLinkClosed();
       signal?.removeEventListener('abort', abort);
     },
   };

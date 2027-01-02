@@ -12,10 +12,11 @@ vi.mock('react-native-ble-plx', () => ({
   },
 }));
 
-import { getBleManager } from '../ble-manager';
+import { getBleManager, hasBleManager } from '../ble-manager';
 
 describe('getBleManager', () => {
   it('creates nothing at import, so launch never asks for Bluetooth', () => {
+    expect(hasBleManager()).toBe(false);
     expect(bleManagerConstructor).not.toHaveBeenCalled();
   });
 
@@ -24,6 +25,7 @@ describe('getBleManager', () => {
     const second = getBleManager();
 
     expect(first).toBe(second);
+    expect(hasBleManager()).toBe(true);
     expect(bleManagerConstructor).toHaveBeenCalledOnce();
     expect(bleManagerConstructor).toHaveBeenCalledWith(
       expect.objectContaining({ restoreStateIdentifier: 'boardsesh-ble-restore' }),

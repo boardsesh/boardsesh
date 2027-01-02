@@ -53,6 +53,7 @@ function decide({ heard = [], gps: position, wifi, ...overrides }: Overrides): A
     activePlace: placeOfActiveBoard(activeBoard, []),
     evidence: { heard, gps: position ?? null, wifi: wifi ?? null },
     visit: null,
+    undone: [],
     pickedThisOpening: false,
     climbsListTouched: false,
     ...overrides,
@@ -150,9 +151,46 @@ describe('one board heard elsewhere: switch', () => {
     expect(decide({ activeBoard: null, heard: [heardBoard(boardAtB)] })).toMatchObject({ outcome: 'card' });
   });
 
-  it('leaves a climber’s home wall for the gym they are at', () => {
-    const homeWall = testBoard('home', NO_GYM);
+  it('leaves a climber’s home wall for the gym they are at, when the wall says where it is', () => {
+    const homeWall = testBoard('home', { ...GYM_A, gymUuid: null, gymName: null });
     expect(decide({ activeBoard: homeWall, heard: [heardBoard(boardAtB)] })).toMatchObject({ outcome: 'switch' });
+  });
+});
+
+describe('both places need a position, more than 150 m apart: otherwise a card at most', () => {
+  const noPosition = { latitude: null, longitude: null };
+  const mineNowhere = testBoard('mine', { ...GYM_A, ...noPosition });
+  const atBNowhere = testBoard('b1', { ...GYM_B, ...noPosition });
+  const secondAtBNowhere = testBoard('b2', { ...GYM_B, ...noPosition }, { boardType: 'tension' });
+
+  it.each([
+    ['the active board’s gym has none', mineNowhere, [heardBoard(boardAtB)]],
+    ['the gym found has none', mine, [heardBoard(atBNowhere)]],
+    ['neither has one', mineNowhere, [heardBoard(atBNowhere)]],
+    ['a home wall has none', testBoard('home', NO_GYM), [heardBoard(boardAtB)]],
+    ['several boards fit', mine, [heardBoard(atBNowhere), heardBoard(secondAtBNowhere)]],
+  ])('%s', (_name, activeBoard, heard) => {
+    expect(decide({ activeBoard, heard })).toMatchObject({ outcome: 'card' });
+  });
+
+  it('counts the gym’s position, not where its Wi-Fi was found', () => {
+    expect(decide({ wifi: { ...gymB(boardAtB), ...noPosition } })).toMatchObject({ outcome: 'card' });
+  });
+});
+
+describe('a switch the climber undid: a card at most', () => {
+  const undone = [{ gymUuid: 'gym-b', boardUuid: 'b1' }];
+
+  it('for that board, alone or among others', () => {
+    expect(decide({ heard: [heardBoard(boardAtB)], undone })).toMatchObject({ outcome: 'card', boards: [boardAtB] });
+    expect(decide({ heard: [heardBoard(boardAtB), heardBoard(secondAtB)], undone })).toMatchObject({ outcome: 'card' });
+  });
+
+  it('not for another board there, nor for the board at another gym', () => {
+    expect(decide({ heard: [heardBoard(secondAtB)], undone })).toMatchObject({ outcome: 'switch' });
+    expect(decide({ heard: [heardBoard(boardAtB)], undone: [{ gymUuid: 'gym-c', boardUuid: 'b1' }] })).toMatchObject({
+      outcome: 'switch',
+    });
   });
 });
 
@@ -177,6 +215,7 @@ describe('the trimmed active board of a cold start', () => {
         activePlace: null,
         evidence: { heard: [heardBoard(boardAtB)], gps: null, wifi: null },
         visit: null,
+        undone: [],
         pickedThisOpening: false,
         climbsListTouched: false,
       }),

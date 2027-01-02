@@ -1,207 +1,40 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render } from '@testing-library/react';
-import { reactNativePermissionHarness } from '../../ble/__tests__/react-native-permissions-test-harness';
-
-vi.mock('react-native', async () => {
-  const { appState } = await import('./arrival-runtime-harness');
-  const { reactNativePermissionHarness: harness } =
-    await import('../../ble/__tests__/react-native-permissions-test-harness');
-  return {
-    Platform: harness.platform,
-    PermissionsAndroid: harness.permissionsAndroid,
-    TurboModuleRegistry: { get: () => null },
-    AppState: {
-      get currentState() {
-        return appState.currentState;
-      },
-      addEventListener: (_event: string, handler: (state: string) => void) => {
-        appState.handlers.add(handler);
-        return { remove: () => appState.handlers.delete(handler) };
-      },
-    },
-  };
-});
-vi.mock('react-native-ble-plx', () => ({ State: { PoweredOn: 'PoweredOn', PoweredOff: 'PoweredOff' } }));
-vi.mock('react-native-mmkv', () => ({
-  createMMKV: () => {
-    throw new Error('no native storage');
-  },
-}));
-vi.mock('../../ble/ble-manager', async () => {
-  const { radio } = await import('./arrival-runtime-harness');
-  return { getBleManager: () => radio };
-});
-vi.mock('../../../../modules/live-activity/src/index', () => ({ boardBleNative: null, sessionPresenceNative: null }));
-vi.mock('../../analytics', async () => {
-  const { track } = await import('./arrival-runtime-harness');
-  return { track, capture: track };
-});
-vi.mock('../../ble/bluetooth-status-store', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useBluetoothConnectedStatus: () => world.connected };
-});
-vi.mock('../../ble/recognized-board-devices-store', async (importOriginal) => {
-  const { world } = await import('./arrival-runtime-harness');
-  return {
-    ...(await importOriginal<typeof import('../../ble/recognized-board-devices-store')>()),
-    useRecognizedBoardDevices: () => world.recognizedDevices,
-  };
-});
-vi.mock('../../ble/use-my-board-serial-configs', () => {
-  const noConfigs = { data: [], isResolving: false };
-  return { useMyBoardSerialConfigs: () => noConfigs };
-});
-vi.mock('../../graphql/hooks', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return {
-    useBoardsBySerialNumbers: (serials: string[], _types: unknown, options: unknown) => {
-      if (serials.length > 0 && world.lookups.at(-1)?.serials !== serials) {
-        world.lookups.push({ serials, options });
-      }
-      const { boards, failed } = world.lookup;
-      return {
-        data: serials.length > 0 ? boards : undefined,
-        isError: failed,
-        fetchStatus: 'idle',
-        isLoading: boards === undefined && !failed,
-      };
-    },
-  };
-});
-vi.mock('../../graphql/use-active-board', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useActiveBoard: () => ({ data: world.activeBoard }) };
-});
-vi.mock('../../../hooks/use-climber-boards', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useClimberBoards: () => ({ viewerUserId: 'me', boards: world.myBoards }) };
-});
-vi.mock('../../../hooks/use-board-visibility', () => {
-  const isVisible = () => true;
-  return { useIsBoardConfigVisible: () => isVisible };
-});
-vi.mock('../../../providers/auth-provider', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useAuth: () => ({ isAuthenticated: world.isAuthenticated }) };
-});
-vi.mock('../../../providers/bluetooth-provider', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useOptionalBluetoothContext: () => ({ loading: world.connecting }) };
-});
-vi.mock('../../../providers/quantum-bluetooth-context', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useOptionalQuantumBluetoothState: () => ({ status: world.quantumStatus }) };
-});
-vi.mock('../../../providers/queue-provider', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return {
-    useQueueSessionId: () => ({ sessionId: world.sessionId, sessionAuthorityReady: world.sessionAuthorityReady }),
-  };
-});
-vi.mock('../../../providers/launch-ready-context', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useLaunchReady: () => world.launchReady };
-});
-vi.mock('../../../providers/feature-flags-provider', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useFeatureFlagsResolved: () => world.flagsResolved };
-});
-vi.mock('../../../providers/feature-flag-context', async () => {
-  const { world } = await import('./arrival-runtime-harness');
-  return { useFeatureFlag: (key: string) => world.flags[key] };
-});
-vi.mock('../../schedule-idle-task', () => ({
-  scheduleIdleTask: (callback: () => void) => {
-    const timer = setTimeout(callback, 50);
-    return { cancel: () => clearTimeout(timer) };
-  },
-}));
-
-import { ArrivalRuntime } from '../ArrivalRuntime';
-import { dismissArrival, getArrival, noteExplicitBoardPick, resetArrivalStoreForTests } from '../arrival-store';
-import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
-import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
-import { claimBleScan, currentBleScanOwner, noteBleScanStarted, releaseBleScan } from '../../ble/ble-scan-slot';
+import { act } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import {
-  BOARD_SCAN_COOLDOWN_MS,
-  notePickerScanEnded,
-  resetRecentBoardScansForTests,
-  reusableAppOpenScan,
-} from '../../ble/recent-board-scan';
+  boardAtB,
+  change,
+  found,
+  goTo,
+  hear,
+  mine,
+  open,
+  SCAN_MS,
+  scans,
+  secondAtB,
+  TO_FIRST_ANSWER_MS,
+  setUpArrivalRuntimeWorld,
+  wait,
+} from './arrival-runtime-driver';
+import { reactNativePermissionHarness } from '../../ble/__tests__/react-native-permissions-test-harness';
+import { placeOfBoard } from '../arrival-place';
+import { dismissArrival, noteArrivalUndone, noteExplicitBoardPick } from '../arrival-store';
+import { noteWledBleLinkOpened } from '../../spray/wled-ble-link';
+import { claimBleScan, currentBleScanOwner, noteBleScanStarted } from '../../ble/ble-scan-slot';
+import { BOARD_SCAN_COOLDOWN_MS, notePickerScanEnded, reusableAppOpenScan } from '../../ble/recent-board-scan';
 import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
-import { appState, radio, resetWorld, track, world } from './arrival-runtime-harness';
-import { GYM_A, GYM_B, testBoard } from './arrival-test-boards';
+import { radio, track, world } from './arrival-runtime-harness';
 
-const mine = testBoard('mine', GYM_A, { serialNumber: '111' });
-const boardAtB = testBoard('b1', GYM_B, { serialNumber: '222' });
-const secondAtB = testBoard('b2', GYM_B, { serialNumber: '333' });
-
-let view: ReturnType<typeof render>;
-
-async function wait(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms);
-  });
-}
-
-async function open() {
-  view = render(<ArrivalRuntime />);
-  await wait(100);
-}
-
-async function change(next: Partial<typeof world>) {
-  Object.assign(world, next);
-  view.rerender(<ArrivalRuntime />);
-  await wait(0);
-}
-
-async function goTo(state: 'active' | 'inactive' | 'background') {
-  appState.currentState = state;
-  act(() => appState.handlers.forEach((handler) => handler(state)));
-  await wait(0);
-}
-
-function hear(serial: string) {
-  const onDevice = radio.startDeviceScan.mock.calls.at(-1)?.[2] as (error: unknown, device: unknown) => void;
-  act(() => onDevice(null, { id: `box-${serial}`, name: `Kilter Board#${serial}@3`, rssi: -50, serviceUUIDs: null }));
-}
-
-const scans = () => radio.startDeviceScan.mock.calls.length;
-const SCAN_MS = 15_000;
-const TO_FIRST_ANSWER_MS = FIRST_ANSWER_HOLD_MS + SERIAL_SETTLE_MS;
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  const { permissionsAndroid, platform } = reactNativePermissionHarness;
-  platform.OS = 'android';
-  platform.Version = 34;
-  permissionsAndroid.check.mockReset().mockResolvedValue(true);
-  permissionsAndroid.requestMultiple.mockReset();
-  resetWorld({ activeBoard: mine, myBoards: [mine], lookup: { boards: [boardAtB], failed: false } });
-  resetArrivalStoreForTests(null);
-  resetRecentBoardScansForTests();
-  const owner = currentBleScanOwner();
-  if (owner) {
-    releaseBleScan(owner);
-  }
-});
-
-afterEach(() => {
-  view.unmount();
-  expect(reactNativePermissionHarness.permissionsAndroid.requestMultiple).not.toHaveBeenCalled();
-  vi.useRealTimers();
-});
-
+setUpArrivalRuntimeWorld();
 describe('on app open', () => {
   it('finds the climber at another gym within 3 seconds, and says so once', async () => {
     await open();
     hear('222');
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
     await wait(TO_FIRST_ANSWER_MS);
-    expect(getArrival()).toMatchObject({ outcome: 'switch', board: boardAtB, evidence: 'serial' });
+    expect(found()).toMatchObject({ outcome: 'switch', board: boardAtB, evidence: 'serial' });
     await wait(SCAN_MS);
-    expect(getArrival()).toMatchObject({ outcome: 'switch' });
+    expect(found()).toMatchObject({ outcome: 'switch' });
     expect(track.mock.calls.filter(([name]) => name === 'Gym Arrival Found')).toHaveLength(1);
     expect(scans()).toBe(1);
   });
@@ -213,7 +46,7 @@ describe('on app open', () => {
     await wait(300);
     hear('333');
     await wait(TO_FIRST_ANSWER_MS);
-    expect(getArrival()).toMatchObject({ outcome: 'ask' });
+    expect(found()).toMatchObject({ outcome: 'ask' });
     expect(world.lookups.map(({ serials }) => serials)).toEqual([['222', '333']]);
     expect(world.lookups.every(({ options }) => options === undefined)).toBe(true);
   });
@@ -225,7 +58,7 @@ describe('on app open', () => {
     expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
     expect(currentBleScanOwner()).toBeNull();
     expect(world.lookups).toEqual([]);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
   });
 
   it('names a box this phone has used without signal, and nothing else', async () => {
@@ -233,14 +66,14 @@ describe('on app open', () => {
     await open();
     hear('222');
     await wait(SCAN_MS);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
     await change({
       myBoards: [mine, boardAtB],
       recognizedDevices: [
         { deviceId: normalizeBoardDeviceId('box-222'), boardUuid: 'b1', boardType: 'kilter', savedAt: 1 },
       ],
     });
-    expect(getArrival()).toMatchObject({ outcome: 'switch', evidence: 'known_box' });
+    expect(found()).toMatchObject({ outcome: 'switch', evidence: 'known_box' });
   });
 
   it('works it out again when the active board arrives late', async () => {
@@ -248,9 +81,9 @@ describe('on app open', () => {
     await open();
     hear('222');
     await wait(TO_FIRST_ANSWER_MS);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
     await change({ activeBoard: mine });
-    expect(getArrival()).toMatchObject({ outcome: 'switch' });
+    expect(found()).toMatchObject({ outcome: 'switch' });
   });
 });
 
@@ -264,7 +97,9 @@ describe('when it does not scan', () => {
     ['in a session', { sessionId: 'session' }],
     ['with a stored session not checked yet, or unreachable offline', { sessionAuthorityReady: false }],
     ['connected', { connected: true }],
+    ['while who it is isn’t known', { viewerUserId: null }],
     ['connecting', { connecting: true }],
+    ['holding a spray wall’s WLED lights', { virtualWallHeld: true }],
     ['connecting to a Quantum', { quantumStatus: 'connecting' }],
   ] as const)('%s', async (_name, overrides) => {
     Object.assign(world, overrides);
@@ -305,15 +140,6 @@ describe('session restore at launch', () => {
   });
 });
 
-describe('a kill switch flipped mid-scan', () => {
-  it('stops the radio', async () => {
-    await open();
-    await change({ flags: { 'gym-arrival-kill': true } });
-    expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
-    expect(currentBleScanOwner()).toBeNull();
-  });
-});
-
 describe('giving way', () => {
   it('ends the scan and takes the finding down when the climber connects', async () => {
     await open();
@@ -321,12 +147,29 @@ describe('giving way', () => {
     await wait(TO_FIRST_ANSWER_MS);
     await change({ connecting: true });
     expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
     await change({ connecting: false, connected: true });
     // Letting the board go again brings nothing back.
     await change({ connected: false });
     await wait(60_000);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
+    expect(scans()).toBe(1);
+  });
+
+  it('does the same for a spray wall’s WLED lights, held or linked over Bluetooth', async () => {
+    await open();
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    let closeLink = () => {};
+    act(() => {
+      closeLink = noteWledBleLinkOpened();
+    });
+    await wait(0);
+    expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
+    expect(found()).toBeNull();
+    act(() => closeLink());
+    await wait(60_000);
+    expect(found()).toBeNull();
     expect(scans()).toBe(1);
   });
 
@@ -336,7 +179,7 @@ describe('giving way', () => {
     await wait(TO_FIRST_ANSWER_MS);
     await change({ connecting: true });
     await change({ connecting: false });
-    expect(getArrival()).toMatchObject({ outcome: 'switch' });
+    expect(found()).toMatchObject({ outcome: 'switch' });
     expect(scans()).toBe(1);
   });
 
@@ -357,7 +200,7 @@ describe('giving way', () => {
     hear('222');
     await change({ sessionId: 'session' });
     await wait(SCAN_MS);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
     expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
   });
 
@@ -417,7 +260,7 @@ describe('leaving and coming back', () => {
     await goTo('active');
     await wait(60_000);
     expect(scans()).toBe(1);
-    expect(getArrival()).toMatchObject({ outcome: 'switch' });
+    expect(found()).toMatchObject({ outcome: 'switch' });
   });
 
   it('never brings back what an earlier opening heard', async () => {
@@ -428,11 +271,11 @@ describe('leaving and coming back', () => {
     await wait(60 * 60_000);
     world.lookup.boards = [];
     await goTo('active');
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
     await wait(100);
     expect(scans()).toBe(2);
     await wait(SCAN_MS);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
   });
 
   it('takes the finding down when the next proper scan hears nothing', async () => {
@@ -442,11 +285,11 @@ describe('leaving and coming back', () => {
     await goTo('background');
     await wait(60_000);
     await goTo('active');
-    expect(getArrival()).not.toBeNull();
+    expect(found()).not.toBeNull();
     await wait(100);
     await wait(SCAN_MS);
     expect(scans()).toBe(2);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
   });
 });
 
@@ -463,15 +306,29 @@ describe('what the climber says', () => {
     hear('222');
     await wait(SCAN_MS);
     expect(scans()).toBe(2);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
+  });
+
+  it('never offers a switch undone once again, on any later visit', async () => {
+    await open();
+    hear('222');
+    await wait(SCAN_MS);
+    act(() => noteArrivalUndone({ userId: 'me', place: placeOfBoard(boardAtB), board: boardAtB }));
+    await goTo('background');
+    await wait(24 * 60 * 60_000);
+    await goTo('active');
+    await wait(100);
+    hear('222');
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ outcome: 'card', boards: [boardAtB] });
   });
 
   it('leaves a board picked before the answer alone', async () => {
     await open();
     hear('222');
-    act(() => noteExplicitBoardPick());
+    act(() => noteExplicitBoardPick(mine));
     await wait(SCAN_MS);
-    expect(getArrival()).toBeNull();
+    expect(found()).toBeNull();
   });
 });
 

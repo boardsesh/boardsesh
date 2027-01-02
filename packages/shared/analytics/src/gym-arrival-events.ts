@@ -6,7 +6,8 @@
 //
 // The scan behind it reports as Board Quickstart Scan Finished with the trigger
 // 'app_open' (from 2027-01). Filter that trigger out of any series on the board
-// picker: an app-open scan runs on most opens, and nobody sees it.
+// picker: an app-open scan runs on most opens, and nobody sees it. It is sampled
+// at 10% of sessions (event-sampling.ts) and carries no `bleEvidence*`.
 
 export const GYM_ARRIVAL_EVENTS = {
   // Once per visit and finding, not once per app open. Props: { evidence, outcome }.

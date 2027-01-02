@@ -13,12 +13,15 @@
 //     gates are read again right before the radio starts, and closing one ends
 //     a running scan. Every other scan takes the radio from it (ble-scan-slot.ts).
 //   - It ends as soon as it hears the climber's own board.
+//   - What it finds early is a guess: `settled` says when the scan has listened for
+//     5 seconds and every box heard is looked up, and nothing may act before that.
+//   - Unmounting (sign-out, another account, a kill switch) takes the finding down.
 //   - iOS 'inactive' (Control Center, a call banner) is not the background: a
 //     scan goes on through it, and only a new one waits for it to pass.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import type { QuickstartRow } from '../../components/board-discovery/quickstart-scan-rows';
+import type { QuickstartLookupState, QuickstartRow } from '../../components/board-discovery/quickstart-scan-rows';
 import { useClimberBoards } from '../../hooks/use-climber-boards';
 import { isAppActiveNow, useIsAppActive, useIsAppBackgrounded } from '../app-visibility';
 import {
@@ -28,19 +31,23 @@ import {
   noteAppOpenScanEnded,
   reusableAppOpenScan,
 } from '../ble/recent-board-scan';
-import { useRecognizedBoardDevices } from '../ble/recognized-board-devices-store';
+import type { QuickstartScanDevice } from '../ble/quickstart-scan-device';
+import { useRecognizedBoardDevices, type RecognizedBoardDevices } from '../ble/recognized-board-devices-store';
 import { useBoardScan } from '../ble/use-board-scan';
 import { useActiveBoard } from '../graphql/use-active-board';
 import { scheduleIdleTask } from '../schedule-idle-task';
 import { decideArrival } from './arrival-decision';
 import { placeOfActiveBoard } from './arrival-place';
-import { isBoardHeard } from './arrival-rows';
+import { hasUnknownSerial, isBoardHeard } from './arrival-rows';
 import {
   ARRIVAL_MAX_AGE_MS,
   beginArrivalOpening,
   getArrivalVisit,
+  getUndoneSwitches,
   hasPickedThisOpening,
+  openArrivalsFor,
   publishArrival,
+  unsettleArrival,
   withdrawArrival,
 } from './arrival-store';
 import { useAppOpening, useArrivalLink, useArrivalSession } from './use-arrival-gates';
@@ -49,10 +56,25 @@ import { useArrivalLookup } from './use-arrival-lookup';
 /** How long after the first box heard the scan waits for a closer or a better answer. */
 export const FIRST_ANSWER_HOLD_MS = 2_000;
 
+/** Every box heard has been looked up, or this phone knows it without. */
+function isEveryBoxNamed(
+  lookup: QuickstartLookupState,
+  devices: readonly QuickstartScanDevice[],
+  recognizedDevices: RecognizedBoardDevices,
+): boolean {
+  return lookup !== 'pending' && (lookup !== 'failed' || !hasUnknownSerial(devices, recognizedDevices));
+}
+
 /** When the scan behind the devices listened, and for which opening it counts. */
 type ScanRun = { opening: number; startedAtMs: number; endedAtMs: number | null };
 
-export function useArrivalScan(): void {
+/** `userId`: who is signed in. Fixed for the life of the mount (ArrivalRuntime keys on it). */
+export function useArrivalScan(userId: string): void {
+  useEffect(() => {
+    openArrivalsFor(userId);
+    return withdrawArrival;
+  }, [userId]);
+
   const opening = useAppOpening();
   const isActive = useIsAppActive();
   const isBackgrounded = useIsAppBackgrounded();
@@ -188,6 +210,31 @@ export function useArrivalScan(): void {
     }
   }, [isScanning, mayListen, finish]);
 
+  // A scan cut short before this (another scan took the radio, the radio failed)
+  // may have missed a closer board, so it never settles a finding.
+  const isScanningThisOpening = isCurrentRun && isScanning;
+  const [hasListenedEnough, setHasListenedEnough] = useState(false);
+  useEffect(() => {
+    if (!isScanningThisOpening) {
+      return;
+    }
+    const timer = setTimeout(() => setHasListenedEnough(true), MIN_TRUSTED_LISTEN_MS);
+    return () => {
+      clearTimeout(timer);
+      setHasListenedEnough(false);
+    };
+  }, [isScanningThisOpening]);
+  const listenedMs = run === null || run.endedAtMs === null ? 0 : run.endedAtMs - run.startedAtMs;
+  const settled =
+    isCurrentRun &&
+    (hasListenedEnough || listenedMs >= MIN_TRUSTED_LISTEN_MS) &&
+    isEveryBoxNamed(lookup, devices, recognizedDevices);
+  useEffect(() => {
+    if (isCurrentRun && !settled) {
+      unsettleArrival();
+    }
+  }, [isCurrentRun, settled]);
+
   const hasAnswer = isActiveBoardHeard || (lookup !== 'pending' && (!isScanning || holdIsOver));
   useEffect(() => {
     if (!isCurrentRun || run === null || !mayListen || !hasAnswer || activeBoard === undefined) {
@@ -203,25 +250,28 @@ export function useArrivalScan(): void {
       activeBoard,
       activePlace: placeOfActiveBoard(activeBoard, myBoards),
       evidence: { heard, gps: null, wifi: null },
-      visit: getArrivalVisit(nowMs),
+      visit: getArrivalVisit(userId, nowMs),
+      undone: getUndoneSwitches(userId),
       pickedThisOpening: hasPickedThisOpening(),
       climbsListTouched: false,
     });
     if (decision.outcome === 'none' && decision.reason === 'nothing_found') {
       // Silence says the climber has moved on only after a proper listen, and a
       // lookup with no signal says nothing at all.
-      const listenedMs = (run.endedAtMs ?? run.startedAtMs) - run.startedAtMs;
       if (lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
         return;
       }
     }
-    publishArrival(decision, nowMs);
+    publishArrival(decision, { userId, detectedAt: run.endedAtMs ?? run.startedAtMs, settled }, nowMs);
     if (isScanning && decision.outcome === 'none' && decision.reason === 'active_board_heard') {
       finish();
     }
   }, [
+    userId,
     isCurrentRun,
     run,
+    listenedMs,
+    settled,
     mayListen,
     hasAnswer,
     lookup,

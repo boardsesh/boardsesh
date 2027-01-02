@@ -28,7 +28,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { capture, track } from '../analytics';
 import { Platform } from 'react-native';
 import { BleEvidenceCollector, blePlxEvidencePacket, bleEvidenceProperties } from './controller-evidence';
-import { getBleManager } from './ble-manager';
+import { getBleManager, hasBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
 import { waitForBlePoweredOn } from './availability';
 import {
@@ -37,7 +37,8 @@ import {
   type QuickstartScanDevice,
   type QuickstartSerialDevice,
 } from './quickstart-scan-device';
-import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
+import { IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER } from './ios-silent-scan-gate';
+import { HIGH_POWER_BOARD_SCAN_OPTIONS, SILENT_BOARD_SCAN_OPTIONS } from './scan-options';
 import { readSilentScanPermission } from './read-silent-scan-permission';
 import type { HeardBoardScan } from './recent-board-scan';
 import { requestBleRuntimePermissionStatus } from './use-ble-permissions';
@@ -141,6 +142,8 @@ export function useBoardScan({
   const seriallessCountRef = useRef(0);
   const moonboardCountRef = useRef(0);
   const scanAttemptRef = useRef(0);
+  // Null for a scan on app open: nobody asked for it, so its event says how it
+  // ended and how much it heard, never which devices were around.
   const evidenceCollectorRef = useRef<BleEvidenceCollector | null>(null);
   // Who started the running scan, for its Board Quickstart Scan Finished, which
   // can fire from the timeout, `finish`, an error or unmount. Set when the radio
@@ -164,8 +167,9 @@ export function useBoardScan({
         void getBleManager().stopDeviceScan();
       }
       scanningRef.current = false;
+      const evidenceCollector = evidenceCollectorRef.current;
       capture(SHARED_EVENTS.BoardQuickstartScanFinished, {
-        ...bleEvidenceProperties(evidenceCollectorRef.current?.snapshot(undefined, true)),
+        ...(evidenceCollector ? bleEvidenceProperties(evidenceCollector.snapshot(undefined, true)) : undefined),
         outcome,
         found_count: foundCountRef.current,
         serialless_count: seriallessCountRef.current,
@@ -196,6 +200,9 @@ export function useBoardScan({
 
       const isSilent = trigger === 'app_open';
       if (isSilent && (await readSilentScanPermission()) !== 'granted') {
+        return;
+      }
+      if (isSilent && Platform.OS === 'ios' && IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER && !hasBleManager()) {
         return;
       }
       const permissionStatus = isSilent ? 'granted' : await requestBleRuntimePermissionStatus();
@@ -271,7 +278,7 @@ export function useBoardScan({
 
       // Keyed by `QuickstartScanDevice.key`: a serial box once per serial, as the
       // lookup has always counted them, a serial-less board once per device id.
-      const evidenceCollector = new BleEvidenceCollector('board_picker', Platform.OS);
+      const evidenceCollector = isSilent ? null : new BleEvidenceCollector('board_picker', Platform.OS);
       evidenceCollectorRef.current = evidenceCollector;
       const found = new Map<string, QuickstartScanDevice>();
       // Which entry each BLE device is listed under, so a device that turns out
@@ -293,8 +300,10 @@ export function useBoardScan({
       // A hardware service-UUID ScanFilter drops boards on Android when the UUID
       // rides the scan-response PDU, leaving an empty quickstart list — same root
       // cause as the picker scan in adapter.ts.
-      // High-power scan options (LowLatency on Android) — see scan-options.ts.
-      void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (error, device) => {
+      // High-power scan options (LowLatency on Android), or balanced ones when
+      // nobody is waiting — see scan-options.ts.
+      const scanOptions = isSilent ? SILENT_BOARD_SCAN_OPTIONS : HIGH_POWER_BOARD_SCAN_OPTIONS;
+      void getBleManager().startDeviceScan(null, scanOptions, (error, device) => {
         if (!isCurrentScanAttempt()) {
           return;
         }
@@ -321,7 +330,7 @@ export function useBoardScan({
         if (!device) {
           return;
         }
-        evidenceCollector.observe(blePlxEvidencePacket(device));
+        evidenceCollector?.observe(blePlxEvidencePacket(device));
         // The unfiltered scan surfaces every nearby peripheral. The classifier
         // gates Aurora names on the same board/service check the picker uses
         // before treating a "#serial" as a board serial, so a stray "Printer

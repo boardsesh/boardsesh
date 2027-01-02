@@ -413,7 +413,7 @@ diagnostic) applies on native. The whole surface lives in three files:
   unresolved = enabled, but nothing starts before the flags resolve) for gym
   arrival ([gym-arrival](../product/gym-arrival.md)): the Bluetooth scan when the
   app opens or returns, and everything it leads to. On, a running scan stops at
-  once. It never asks for Bluetooth either way.
+  once and what it found is taken down. It never asks for Bluetooth either way.
   Three more kill switches cover the launch surfaces #5654 woke up. From 2.2.0
   until that fix, all of them sat behind a `ready` prop frozen at `false` under
   `DatabaseProvider` (expo-sqlite's memo'd provider never re-renders its

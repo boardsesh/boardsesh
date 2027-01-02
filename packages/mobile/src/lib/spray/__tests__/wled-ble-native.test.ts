@@ -50,6 +50,7 @@ vi.mock('../spray-wall-led-cache', () => ({
   },
 }));
 import { nativeWledBleDriver, discoverWledBluetooth } from '../wled-ble-native';
+import { isWledBleLinkOpen } from '../wled-ble-link';
 import { RogueTimerController } from '../../ble/rogue-timer-ble';
 import { claimBleScan, currentBleScanOwner, noteBleScanStarted, releaseBleScan } from '../../ble/ble-scan-slot';
 const capabilities: WledBleCapabilities = {
@@ -159,6 +160,28 @@ describe('native WLED BLE ownership', () => {
     expect(commands).toEqual([{ id: expect.any(String), op: 'getInfo' }]);
     expect(mocks.cancel).toHaveBeenCalledWith('phone-device');
   });
+  it('says it is linked from the request until it has let go, also when it fails', async () => {
+    const { peripheral } = device();
+    mocks.connect.mockResolvedValue(peripheral);
+    const probe = nativeWledBleDriver.probe('wled-ble:wled-aabbccddeeff');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isWledBleLinkOpen()).toBe(true);
+    await finishScan();
+    await probe;
+    expect(isWledBleLinkOpen()).toBe(false);
+
+    let answerPower: (isOn: boolean) => void = () => {};
+    mocks.powered.mockReturnValue(new Promise<boolean>((resolve) => (answerPower = resolve)));
+    const failing = expect(nativeWledBleDriver.probe('wled-ble:wled-aabbccddeeff')).rejects.toMatchObject({
+      code: 'unavailable',
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isWledBleLinkOpen()).toBe(true);
+    answerPower(false);
+    await failing;
+    expect(isWledBleLinkOpen()).toBe(false);
+  });
+
   it('retains native ownership until a deferred disconnect finishes', async () => {
     const { peripheral } = device();
     mocks.connect.mockResolvedValue(peripheral);

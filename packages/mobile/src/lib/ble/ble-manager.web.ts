@@ -17,3 +17,7 @@ const webBleManager = {
 export function getBleManager(): BleManager {
   return webBleManager;
 }
+
+export function hasBleManager(): boolean {
+  return true;
+}

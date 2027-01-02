@@ -1,39 +1,70 @@
-// What the app last found on opening, and the visit it belongs to. One writer:
-// ArrivalRuntime (use-arrival-scan.ts). The card, the switch and Undo read it
-// and call `dismissArrival`, and every screen where a climber picks a board
-// calls `noteExplicitBoardPick`. Nothing here changes a board.
+// What the app last found on opening, the visit it belongs to, and the switches
+// the climber undid. One writer: ArrivalRuntime (use-arrival-scan.ts). The card,
+// the switch and Undo read it and call `dismissArrival` or `noteArrivalUndone`,
+// and every screen where a climber picks a board calls `noteExplicitBoardPick`.
+// Nothing here changes a board.
 //
-// The visit is kept in MMKV so a ✕ outlives the app being closed. It holds the
-// gym's own id and listed position, never where the phone is, and goes at
-// sign-out. What was found is memory only: a new launch looks again.
+// All of it belongs to one account. Whoever reads says for whom, and gets
+// nothing of anybody else's. A sign-out closes the store until the runtime opens
+// it for the next one, since it can overtake a scan that is still finishing.
+//
+// The visit and the undone switches are kept in MMKV (arrival-record.ts), so a ✕
+// outlives the app being closed. They hold a gym's or a board's id and the
+// listed position, never where the phone is, and go at sign-out. What was found
+// is memory only: a new launch looks again.
 
-import { useSyncExternalStore } from 'react';
+import { useEffect, useReducer, useSyncExternalStore } from 'react';
 import { createMMKV } from 'react-native-mmkv';
+import type { UserBoard } from '@boardsesh/shared-schema';
 import { gymArrivalFound } from '@boardsesh/analytics';
 import { track } from '../analytics';
 import type { ArrivalDecision } from './arrival-decision';
 import type { ArrivalPlace } from './arrival-place';
+import {
+  parseArrivalRecord,
+  serializeArrivalRecord,
+  withoutPicked,
+  withUndone,
+  type ArrivalRecord,
+  type UndonePair,
+} from './arrival-record';
 import { currentVisit, visitAfterDetection, type ArrivalVisit } from './arrival-visit';
 
-/** A card, a switch or a question, and when it was found. */
-export type Arrival = Exclude<ArrivalDecision, { outcome: 'none' }> & { detectedAt: number };
+type Finding = Exclude<ArrivalDecision, { outcome: 'none' }>;
 
-/** How long a finding outlives the opening that made it: the climber may have walked on. */
+/** A card, a switch or a question, and how far to trust it. */
+export type Arrival = Finding & {
+  /** Whose app found it. */
+  userId: string;
+  /** When the scan behind it listened. */
+  detectedAt: number;
+  /**
+   * The scan has listened long enough, and everything it heard has been looked
+   * up. Until then a finding may show the card, but nothing may act on its
+   * `switch` or `ask`: the climber's own board may be the next one heard.
+   */
+  settled: boolean;
+};
+
+/** How long a finding holds after its scan: the climber may have walked on. */
 export const ARRIVAL_MAX_AGE_MS = 5 * 60 * 1000;
 
-type VisitStorage = Pick<ReturnType<typeof createMMKV>, 'getString' | 'set' | 'remove'>;
+type ArrivalStorage = Pick<ReturnType<typeof createMMKV>, 'getString' | 'set' | 'remove'>;
 
 const STORAGE_ID = 'boardsesh-gym-arrival-v1';
-const VISIT_KEY = 'visit';
+const RECORD_KEY = 'record';
+const NOTHING_UNDONE: readonly UndonePair[] = [];
 
-let storage: VisitStorage | null | undefined;
+let storage: ArrivalStorage | null | undefined;
 // Undefined until read. Kept in memory too, so a visit works without storage.
-let visit: ArrivalVisit | null | undefined;
+let record: ArrivalRecord | null | undefined;
 let arrival: Arrival | null = null;
+// The account that may write. Null from a sign-out until ArrivalRuntime mounts again.
+let openFor: string | null = null;
 let pickedThisOpening = false;
 const listeners = new Set<() => void>();
 
-function getStorage(): VisitStorage | null {
+function getStorage(): ArrivalStorage | null {
   if (storage === undefined) {
     try {
       storage = createMMKV({ id: STORAGE_ID });
@@ -45,62 +76,36 @@ function getStorage(): VisitStorage | null {
   return storage;
 }
 
-const isRecord = (candidate: unknown): candidate is Record<string, unknown> =>
-  typeof candidate === 'object' && candidate !== null;
-const stringOrNull = (candidate: unknown): string | null => (typeof candidate === 'string' ? candidate : null);
-const numberOrNull = (candidate: unknown): number | null =>
-  typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : null;
-
-function parseVisit(stored: string | undefined): ArrivalVisit | null {
-  if (!stored) {
-    return null;
-  }
-  const parsed: unknown = JSON.parse(stored);
-  if (!isRecord(parsed) || !isRecord(parsed.place)) {
-    return null;
-  }
-  const lastDetectedAt = numberOrNull(parsed.lastDetectedAt);
-  const place: ArrivalPlace = {
-    gymUuid: stringOrNull(parsed.place.gymUuid),
-    gymName: null,
-    boardUuid: stringOrNull(parsed.place.boardUuid),
-    latitude: numberOrNull(parsed.place.latitude),
-    longitude: numberOrNull(parsed.place.longitude),
-  };
-  if (lastDetectedAt === null || (place.gymUuid === null && place.boardUuid === null)) {
-    return null;
-  }
-  const { silencedBy } = parsed;
-  return {
-    place,
-    lastDetectedAt,
-    silencedBy: silencedBy === 'dismissed' || silencedBy === 'picked' ? silencedBy : null,
-    reported: stringOrNull(parsed.reported),
-  };
-}
-
-function readVisit(): ArrivalVisit | null {
-  if (visit === undefined) {
+function readRecord(): ArrivalRecord | null {
+  if (record === undefined) {
     try {
-      visit = parseVisit(getStorage()?.getString(VISIT_KEY));
+      record = parseArrivalRecord(getStorage()?.getString(RECORD_KEY));
     } catch {
-      visit = null;
+      record = null;
     }
   }
-  return visit;
+  return record;
 }
 
-function writeVisit(next: ArrivalVisit | null): void {
-  visit = next;
+/** This climber's record, or an empty one: another account's is never carried on. */
+function recordOf(userId: string): ArrivalRecord {
+  const kept = readRecord();
+  return kept?.userId === userId ? kept : { userId, visit: null, undone: NOTHING_UNDONE };
+}
+
+function writeRecord(next: ArrivalRecord | null): void {
+  if (next === record) {
+    return;
+  }
+  record = next;
   try {
     if (next === null) {
-      getStorage()?.remove(VISIT_KEY);
+      getStorage()?.remove(RECORD_KEY);
     } else {
-      // The name is the card's only, and it never leaves memory.
-      getStorage()?.set(VISIT_KEY, JSON.stringify({ ...next, place: { ...next.place, gymName: null } }));
+      getStorage()?.set(RECORD_KEY, serializeArrivalRecord(next));
     }
   } catch {
-    // The visit still holds in memory for this launch.
+    // It still holds in memory for this launch.
   }
 }
 
@@ -121,19 +126,44 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** What the app found for this climber, or null. Read this at a tap. */
-export function getArrival(): Arrival | null {
-  return arrival;
+const isFresh = (found: Arrival, nowMs: number): boolean => {
+  const ageMs = nowMs - found.detectedAt;
+  return ageMs >= 0 && ageMs <= ARRIVAL_MAX_AGE_MS;
+};
+
+/**
+ * What the app found for this climber, or null. Read this at a tap. Null too for
+ * a finding over ARRIVAL_MAX_AGE_MS old, for another account's, and while nobody
+ * knows who the climber is.
+ */
+export function getArrival(userId: string | null, nowMs: number = Date.now()): Arrival | null {
+  return arrival !== null && arrival.userId === userId && isFresh(arrival, nowMs) ? arrival : null;
 }
 
-/** The same, for a component to draw. */
-export function useArrival(): Arrival | null {
-  return useSyncExternalStore(subscribe, getArrival, getArrival);
+/** The same, for a component to draw. It draws again when the finding gets too old. */
+export function useArrival(userId: string | null): Arrival | null {
+  const read = () => getArrival(userId);
+  const found = useSyncExternalStore(subscribe, read, read);
+  const [, drawAgain] = useReducer((count: number) => count + 1, 0);
+  const detectedAt = found?.detectedAt ?? null;
+  useEffect(() => {
+    if (detectedAt === null) {
+      return;
+    }
+    const timer = setTimeout(drawAgain, detectedAt + ARRIVAL_MAX_AGE_MS + 1 - Date.now());
+    return () => clearTimeout(timer);
+  }, [detectedAt]);
+  return found;
 }
 
-/** The visit still running, for the decision and for what shows only at a gym. */
-export function getArrivalVisit(nowMs: number = Date.now()): ArrivalVisit | null {
-  return currentVisit(readVisit(), nowMs);
+/** This climber's visit still running, for the decision and for what shows only at a gym. */
+export function getArrivalVisit(userId: string | null, nowMs: number = Date.now()): ArrivalVisit | null {
+  return userId === null ? null : currentVisit(recordOf(userId).visit, nowMs);
+}
+
+/** The switches this climber has undone. Each gets a card at most from then on. */
+export function getUndoneSwitches(userId: string | null): readonly UndonePair[] {
+  return userId === null ? NOTHING_UNDONE : recordOf(userId).undone;
 }
 
 /** The climber picked a board themselves since the app opened. */
@@ -141,38 +171,67 @@ export function hasPickedThisOpening(): boolean {
   return pickedThisOpening;
 }
 
-const boardIdsOf = (found: Exclude<ArrivalDecision, { outcome: 'none' }>): string =>
+const boardIdsOf = (found: Finding): string =>
   (found.outcome === 'switch' ? [found.board] : found.boards).map((board) => board.uuid).join(',');
 
+const isSameArrival = (first: Arrival, second: Arrival): boolean =>
+  first.userId === second.userId &&
+  first.detectedAt === second.detectedAt &&
+  first.settled === second.settled &&
+  first.outcome === second.outcome &&
+  first.evidence === second.evidence &&
+  first.place.gymUuid === second.place.gymUuid &&
+  boardIdsOf(first) === boardIdsOf(second);
+
+/** ArrivalRuntime only, on mount: this climber is signed in, and what is found from now on is theirs. */
+export function openArrivalsFor(userId: string): void {
+  openFor = userId;
+}
+
 /** ArrivalRuntime only: what the evidence says now. Carries the visit on, and reports a finding once a visit. */
-export function publishArrival(decision: ArrivalDecision, nowMs: number = Date.now()): void {
+export function publishArrival(
+  decision: ArrivalDecision,
+  { userId, detectedAt, settled }: Pick<Arrival, 'userId' | 'detectedAt' | 'settled'>,
+  nowMs: number = Date.now(),
+): void {
+  if (openFor !== userId) {
+    return;
+  }
   const { place } = decision;
+  const before = recordOf(userId);
+  let { visit } = before;
   if (place !== null) {
-    const carriedOn = visitAfterDetection(readVisit(), place, nowMs);
+    visit = visitAfterDetection(visit, place, nowMs);
     // A climber who picked a board before the scan named the gym has said what
     // they want there, for the whole visit.
-    const pickedHere = decision.outcome === 'none' && decision.reason === 'picked';
-    writeVisit(pickedHere ? { ...carriedOn, silencedBy: carriedOn.silencedBy ?? 'picked' } : carriedOn);
+    if (decision.outcome === 'none' && decision.reason === 'picked') {
+      visit = { ...visit, silencedBy: visit.silencedBy ?? 'picked' };
+    }
   }
   if (decision.outcome === 'none') {
+    if (visit !== before.visit) {
+      writeRecord({ ...before, visit });
+    }
     setArrival(null);
     return;
   }
-  const isUnchanged =
-    arrival !== null &&
-    arrival.outcome === decision.outcome &&
-    arrival.evidence === decision.evidence &&
-    arrival.place.gymUuid === decision.place.gymUuid &&
-    boardIdsOf(arrival) === boardIdsOf(decision);
-  if (!isUnchanged) {
-    setArrival({ ...decision, detectedAt: nowMs });
-  }
   const finding = `${decision.evidence}:${decision.outcome}`;
-  const running = readVisit();
-  if (running !== null && running.reported !== finding) {
-    writeVisit({ ...running, reported: finding });
+  const isNews = visit !== null && visit.reported !== finding;
+  writeRecord({ ...before, visit: visit === null ? null : { ...visit, reported: finding } });
+  const next: Arrival = { ...decision, userId, detectedAt, settled };
+  if (arrival === null || !isSameArrival(arrival, next)) {
+    setArrival(next);
+  }
+  if (isNews) {
     const event = gymArrivalFound({ evidence: decision.evidence, outcome: decision.outcome });
     track(event.name, event.properties);
+  }
+}
+
+/** ArrivalRuntime only: a box was just heard that nobody has looked up, or a new scan is due. */
+export function unsettleArrival(): void {
+  if (arrival?.settled) {
+    setArrival({ ...arrival, settled: false });
   }
 }
 
@@ -181,51 +240,94 @@ export function withdrawArrival(): void {
   setArrival(null);
 }
 
-/** ArrivalRuntime only: the app opened or came back. An old finding goes; a fresh one stays until the scan answers. */
+/**
+ * ArrivalRuntime only: the app opened or came back. An old finding goes. A fresh
+ * one may keep its card until the scan answers, but nothing may act on it: the
+ * climber may have moved meanwhile.
+ */
 export function beginArrivalOpening(nowMs: number = Date.now()): void {
   pickedThisOpening = false;
-  if (arrival !== null && nowMs - arrival.detectedAt > ARRIVAL_MAX_AGE_MS) {
+  if (arrival !== null && !isFresh(arrival, nowMs)) {
     setArrival(null);
   }
+  unsettleArrival();
 }
 
 function silenceVisit(silencedBy: 'dismissed' | 'picked', nowMs: number): void {
   // The finding's own place, in case the visit ended while the card stood there.
-  const place = arrival?.place ?? null;
-  const running = place === null ? getArrivalVisit(nowMs) : visitAfterDetection(readVisit(), place, nowMs);
-  if (running !== null) {
-    writeVisit({ ...running, silencedBy });
+  const kept = arrival === null ? readRecord() : recordOf(arrival.userId);
+  if (kept !== null) {
+    const visit =
+      arrival === null ? currentVisit(kept.visit, nowMs) : visitAfterDetection(kept.visit, arrival.place, nowMs);
+    if (visit !== null) {
+      writeRecord({ ...kept, visit: { ...visit, silencedBy } });
+    }
   }
   setArrival(null);
 }
 
-/** The ✕ on the card, or Undo after a switch: no more card and no switch for this visit. */
+/** The ✕ on the card: no more card and no switch for this visit. */
 export function dismissArrival(nowMs: number = Date.now()): void {
   silenceVisit('dismissed', nowMs);
 }
 
 /**
+ * Undo after the app switched. Two things: this visit gets no more card and no
+ * switch, and from the next one on this board at this gym gets a card at most,
+ * until the climber picks it there themselves. Pass what the switch was made
+ * from: by now the store has let the finding go.
+ */
+export function noteArrivalUndone(
+  { userId, place, board }: { userId: string; place: ArrivalPlace; board: Pick<UserBoard, 'uuid'> },
+  nowMs: number = Date.now(),
+): void {
+  if (openFor !== userId) {
+    return;
+  }
+  const kept = recordOf(userId);
+  writeRecord({
+    ...kept,
+    visit: { ...visitAfterDetection(kept.visit, place, nowMs), silencedBy: 'dismissed' },
+    undone:
+      place.gymUuid === null ? kept.undone : withUndone(kept.undone, { gymUuid: place.gymUuid, boardUuid: board.uuid }),
+  });
+  setArrival(null);
+}
+
+/**
  * The climber chose a board themselves (the picker, the switcher, a board link,
  * Switch on the card). It settles the visit: a scan still running, or the next
- * opening at this gym, must not move them off it.
+ * opening at this gym, must not move them off it. And it takes back an earlier
+ * Undo of a switch to this board.
  */
-export function noteExplicitBoardPick(nowMs: number = Date.now()): void {
+export function noteExplicitBoardPick(board: Pick<UserBoard, 'uuid' | 'gymUuid'>, nowMs: number = Date.now()): void {
   pickedThisOpening = true;
+  const kept = readRecord();
+  if (kept !== null) {
+    const undone = withoutPicked(kept.undone, board);
+    if (undone !== kept.undone) {
+      writeRecord({ ...kept, undone });
+    }
+  }
   silenceVisit('picked', nowMs);
 }
 
 /** Sign-out: nothing found, and nothing said at a gym, belongs to the next account. */
 export function clearArrival(): void {
+  openFor = null;
   pickedThisOpening = false;
-  writeVisit(null);
+  // Also when it couldn't be read: whatever is stored goes.
+  record = undefined;
+  writeRecord(null);
   setArrival(null);
 }
 
 /** For tests: a cold start, with the storage handle swapped. */
-export function resetArrivalStoreForTests(testStorage?: VisitStorage | null): void {
+export function resetArrivalStoreForTests(testStorage?: ArrivalStorage | null): void {
   storage = testStorage;
-  visit = undefined;
+  record = undefined;
   arrival = null;
+  openFor = null;
   pickedThisOpening = false;
   listeners.clear();
 }

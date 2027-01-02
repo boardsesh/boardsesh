@@ -7,6 +7,7 @@ import { useBluetoothConnectedStatus } from '../ble/bluetooth-status-store';
 import { useOptionalBluetoothContext } from '../../providers/bluetooth-provider';
 import { useOptionalQuantumBluetoothState } from '../../providers/quantum-bluetooth-context';
 import { useQueueSessionId } from '../../providers/queue-provider';
+import { useIsWledBleLinkOpen } from '../spray/wled-ble-link';
 import type { ArrivalInputs } from './arrival-decision';
 
 /**
@@ -22,12 +23,19 @@ export function useArrivalSession(): ArrivalInputs['session'] {
   return sessionAuthorityReady === true ? 'none' : 'unsettled';
 }
 
-/** This phone's link to a board, over either Bluetooth stack. */
+/**
+ * This phone's link to a board, over every transport: Bluetooth, Quantum, and a
+ * wall held with no board link (`virtualWallHeld`), which is how a spray wall's
+ * WLED controller is driven, over Wi-Fi or Bluetooth. `useIsWledBleLinkOpen` adds
+ * the WLED links outside a hold: setting the lights up, and letting them go.
+ */
 export function useArrivalLink(): ArrivalInputs['link'] {
   const isConnected = useBluetoothConnectedStatus();
-  const isConnecting = useOptionalBluetoothContext()?.loading === true;
+  const bluetooth = useOptionalBluetoothContext();
+  const isConnecting = bluetooth?.loading === true;
+  const isWledBleLinkOpen = useIsWledBleLinkOpen();
   const quantumStatus = useOptionalQuantumBluetoothState()?.status;
-  if (isConnected) {
+  if (isConnected || bluetooth?.virtualWallHeld === true || isWledBleLinkOpen) {
     return 'connected';
   }
   return isConnecting || quantumStatus === 'connecting' ? 'connecting' : 'none';

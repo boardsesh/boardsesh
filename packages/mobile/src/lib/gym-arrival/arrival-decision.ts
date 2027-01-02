@@ -14,7 +14,8 @@ import { toBoardName } from '@boardsesh/board-config';
 import type { QuickstartRow } from '../../components/board-discovery/quickstart-scan-rows';
 import { gymMostHeard, isSameBoard } from '../../components/board-discovery/picker-top-view';
 import { boardUuidOrNull } from '../boards/board-identity';
-import { isSamePlace, placeOfBoard, SAME_PLACE_METERS, type ArrivalPlace } from './arrival-place';
+import { isKnownToBeApart, isSamePlace, placeOfBoard, SAME_PLACE_METERS, type ArrivalPlace } from './arrival-place';
+import { isUndone, type UndonePair } from './arrival-record';
 import type { ArrivalVisit } from './arrival-visit';
 
 /** A position worse than this can't tell one gym from the next. */
@@ -64,6 +65,8 @@ export type ArrivalInputs = {
   evidence: ArrivalEvidence;
   /** The visit still running (`currentVisit`), for what the climber already said there. */
   visit: ArrivalVisit | null;
+  /** The switches the climber has undone, at any time: each gets a card at most. */
+  undone: readonly UndonePair[];
   /** The climber picked a board themselves since the app opened. */
   pickedThisOpening: boolean;
   /** Climbs is open and the climber has scrolled or tapped it. */
@@ -246,16 +249,19 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
     return none('nothing_found', place);
   }
 
-  // Changing the board by itself is for a climber who left one gym for another:
-  // both have to be known. Position alone never does it (someone may live next
-  // to a gym), and neither does a wall at no gym. A list already in use keeps
-  // its board too.
+  // Changing the board by itself is for a climber who left one gym for another,
+  // and both positions have to say so. The climber's own position alone never
+  // does it (someone may live next to a gym), and neither does a wall at no gym.
+  // A list already in use keeps its board, and a switch undone once at this gym
+  // is never made again, nor asked about.
   const mayAct =
     activeBoard !== null &&
     activePlace !== null &&
+    isKnownToBeApart(activePlace, place) &&
     found.evidence !== 'gps' &&
     place.gymUuid !== null &&
-    !inputs.climbsListTouched;
+    !inputs.climbsListTouched &&
+    !found.boards.some((board) => isUndone(inputs.undone, place, board));
   if (!mayAct) {
     return { outcome: 'card', ...found };
   }

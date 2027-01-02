@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { QuickstartScanDevice } from '../../ble/quickstart-scan-device';
 import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
-import { ARRIVAL_MAX_SERIALS, buildArrivalRows, isBoardHeard, serialsToLookUp } from '../arrival-rows';
+import {
+  ARRIVAL_MAX_SERIALS,
+  buildArrivalRows,
+  hasUnknownSerial,
+  isBoardHeard,
+  serialsToLookUp,
+} from '../arrival-rows';
 import { GYM_A, GYM_B, testBoard } from './arrival-test-boards';
 
 const serialBox = (serial: string, boardType: 'kilter' | 'tension' | null = 'kilter'): QuickstartScanDevice => ({
@@ -17,6 +23,15 @@ const mine = testBoard('mine', GYM_A, { serialNumber: '111' });
 const remembered = (serial: string, boardUuid: string) => [
   { deviceId: normalizeBoardDeviceId(`box-${serial}`), boardUuid, boardType: 'kilter' as const, savedAt: 1 },
 ];
+
+describe('hasUnknownSerial', () => {
+  it('is for a box with a serial this phone never used, whose type is known', () => {
+    expect(hasUnknownSerial([serialBox('111')], remembered('111', 'mine'))).toBe(false);
+    expect(hasUnknownSerial([serialBox('111'), serialBox('222')], remembered('111', 'mine'))).toBe(true);
+    expect(hasUnknownSerial([serialBox('111', 'tension')], remembered('111', 'mine'))).toBe(true);
+    expect(hasUnknownSerial([serialBox('222', null)], [])).toBe(false);
+  });
+});
 
 describe('serialsToLookUp', () => {
   it('asks about the strongest 20, and never a box whose type is not known', () => {

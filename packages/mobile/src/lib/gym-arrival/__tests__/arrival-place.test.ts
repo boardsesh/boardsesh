@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSamePlace, placeOfActiveBoard, placeOfBoard } from '../arrival-place';
+import { isKnownToBeApart, isSamePlace, placeOfActiveBoard, placeOfBoard } from '../arrival-place';
 import { GYM_A, GYM_A_DUPLICATE, GYM_B, NO_GYM, testBoard, trimmed } from './arrival-test-boards';
 
 const at = (place: Parameters<typeof testBoard>[1], uuid = 'board') => placeOfBoard(testBoard(uuid, place));
@@ -12,13 +12,22 @@ describe('isSamePlace', () => {
     expect(isSamePlace(at(GYM_A), at(GYM_B))).toBe(false);
   });
 
-  it('reads two gyms with no position as two places', () => {
+  it('calls two gyms the same only when their positions say so', () => {
     expect(isSamePlace(at(withoutPosition(GYM_A)), at(GYM_A_DUPLICATE))).toBe(false);
   });
 
   it('tells walls at no gym apart by the wall', () => {
     expect(isSamePlace(at(NO_GYM, 'home'), at(NO_GYM, 'home'))).toBe(true);
     expect(isSamePlace(at(NO_GYM, 'home'), at(NO_GYM, 'neighbour'))).toBe(false);
+  });
+});
+
+describe('isKnownToBeApart', () => {
+  it('needs both positions, more than 150 m from each other', () => {
+    expect(isKnownToBeApart(at(GYM_A), at(GYM_B))).toBe(true);
+    expect(isKnownToBeApart(at(GYM_A), at(GYM_A_DUPLICATE))).toBe(false);
+    expect(isKnownToBeApart(at(GYM_A), at(withoutPosition(GYM_B)))).toBe(false);
+    expect(isKnownToBeApart(at(withoutPosition(GYM_A)), at(GYM_B))).toBe(false);
   });
 });
 

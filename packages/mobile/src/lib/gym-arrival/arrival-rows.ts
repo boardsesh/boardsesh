@@ -57,6 +57,23 @@ export function isBoardHeard(
   });
 }
 
+/**
+ * Whether a box says a serial this phone doesn't know the board of. When the
+ * lookup failed, such a box may be any board, the climber's own gym's too.
+ */
+export function hasUnknownSerial(
+  devices: readonly QuickstartScanDevice[],
+  recognizedDevices: RecognizedBoardDevices,
+): boolean {
+  const recognizedById = indexRecognizedBoardDevices(recognizedDevices);
+  return devices.some(
+    (device) =>
+      device.kind === 'serial' &&
+      device.boardType !== null &&
+      recognizedById.get(normalizeBoardDeviceId(device.deviceId))?.boardType !== device.boardType,
+  );
+}
+
 export function buildArrivalRows({
   devices,
   lookup,

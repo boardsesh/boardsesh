@@ -45,8 +45,9 @@ function metersBetween(first: ArrivalPlace, second: ArrivalPlace): number | null
 }
 
 /**
- * The same gym, the same gymless wall, or within SAME_PLACE_METERS. Two gyms
- * with no position to compare are two places.
+ * The same gym, the same gymless wall, or within SAME_PLACE_METERS. With no
+ * position to compare, two listings don't count as the same, nor as known to be
+ * apart (`isKnownToBeApart`).
  */
 export function isSamePlace(first: ArrivalPlace, second: ArrivalPlace): boolean {
   if (first.gymUuid !== null && first.gymUuid === second.gymUuid) {
@@ -57,6 +58,16 @@ export function isSamePlace(first: ArrivalPlace, second: ArrivalPlace): boolean 
   }
   const meters = metersBetween(first, second);
   return meters !== null && meters <= SAME_PLACE_METERS;
+}
+
+/**
+ * Both have a position, more than SAME_PLACE_METERS from each other. Changing a
+ * climber's board by itself needs this: without a position, the other listing may
+ * be a duplicate of the gym they are on.
+ */
+export function isKnownToBeApart(first: ArrivalPlace, second: ArrivalPlace): boolean {
+  const meters = metersBetween(first, second);
+  return meters !== null && meters > SAME_PLACE_METERS;
 }
 
 /**
