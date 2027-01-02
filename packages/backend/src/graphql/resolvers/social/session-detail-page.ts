@@ -1,24 +1,24 @@
-import { and, desc, eq, inArray, isNull, notExists, or, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, notExists, sql, type SQL } from 'drizzle-orm';
 import {
-  anonymousOnBoardCondition,
   boardIdentityVisibleCondition,
   climbVideoBoardShownCondition,
   climbVideoLogCondition,
   climbVideoWatchableCondition,
-  resourceAccessCondition,
 } from '@boardsesh/db/queries';
 import {
   boardSessions,
   boardseshTicks as logs,
   gyms,
   hostedBetaVideos as videos,
+  sprayWalls,
   userBoards as boards,
+  users,
 } from '@boardsesh/db/schema';
 import type { ConnectionContext, SessionDetail } from '@boardsesh/shared-schema';
 import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { isWatchingOpenFor } from '../../../services/hosted-beta/switches';
-import { resolveSessionBoards } from '../../../services/session-board';
+import { parseSessionBoardPath, toBoardId } from '../../../services/session-board';
 import { viewerOf } from '../climb-videos/access';
 import { listVideos } from '../climb-videos/list';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
@@ -67,71 +67,73 @@ export async function sessionDetailVideos(
   return listVideos(viewerId, inArray(videos.id, ids), { limit: ids.length, withLinks: true });
 }
 
-const gymOfBoard = async (board: SQL, mayKnow: SQL | undefined): Promise<string | null> => {
-  const [found] = await db
-    .select({ name: gyms.name })
-    .from(boards)
-    .innerJoin(gyms, eq(gyms.id, boards.gymId))
-    .where(and(board, isNull(boards.deletedAt), isNull(gyms.deletedAt), mayKnow))
-    .limit(1);
-  return found?.name ?? null;
-};
-
-/** Everybody else's rule: the same as for the name of a board on a video (`climbVideoBoardVisibleCondition`). */
-const isShownOf = (climberId: string, viewerId: string | null) =>
-  and(climbVideoBoardShownCondition(sql`${climberId}::text`), boardIdentityVisibleCondition(boards.id, viewerId));
-
-/**
- * The gym that the session was at, for who may know. Whoever climbed in it knows where they were, for as long as they can
- * open the board. For everybody else every climber has to be fine with it: one who stays anonymous on boards of others
- * keeps the gym off the page. A climber's own day can be on any number of boards, so that names none.
- */
-export async function sessionDetailGymName(
-  { sessionId, ownerUserId }: Pick<SessionDetail, 'sessionId' | 'ownerUserId'>,
-  _: unknown,
-  ctx: ConnectionContext,
-): Promise<string | null> {
-  const viewerId = viewerOf(ctx);
+/** The board that the session itself names. Never one that a log brought in: anybody can put a log on a session. */
+async function boardOfSession(sessionId: string): Promise<SQL | null> {
   const boardOfDay = /^daily:board:([^:]+):/.exec(sessionId)?.[1];
   if (boardOfDay) {
-    return ownerUserId ? gymOfBoard(eq(boards.uuid, boardOfDay), isShownOf(ownerUserId, viewerId)) : null;
+    return eq(boards.uuid, boardOfDay);
   }
   if (sessionId.startsWith('daily:')) {
     return null;
   }
   const [session] = await db
-    .select({
-      id: boardSessions.id,
-      boardId: boardSessions.boardId,
-      boardPath: boardSessions.boardPath,
-      createdByUserId: boardSessions.createdByUserId,
-    })
+    .select({ boardId: boardSessions.boardId, boardPath: boardSessions.boardPath })
     .from(boardSessions)
     .where(eq(boardSessions.id, sessionId))
     .limit(1);
-  const boardId = session && (await resolveSessionBoards([session])).get(session.id);
-  if (!boardId) {
+  const boardId = toBoardId(session?.boardId);
+  if (boardId) {
+    return eq(boards.id, boardId);
+  }
+  const { slug } = parseSessionBoardPath(session?.boardPath);
+  return slug ? eq(boards.slug, slug) : null;
+}
+
+type GymOf = Pick<SessionDetail, 'sessionId' | 'ownerUserId' | 'participants'>;
+
+/**
+ * The gym that the session was at, by the rule for the board on somebody else's video: a listed gym, and a board that
+ * shows its place and that the viewer may see. That goes for the climbers of the session too, as it does on their own
+ * videos.
+ *
+ * And only on a page that names its host and every climber. Next to the gym, an unnamed one could be found: as the owner
+ * of the board for one. A named climber's video can still say where it was filmed, which is that climber's own choice.
+ * A climber's own day can be on any number of boards, so it has no gym.
+ */
+export async function sessionDetailGymName(
+  { sessionId, ownerUserId, participants }: GymOf,
+  _: unknown,
+  ctx: ConnectionContext,
+): Promise<string | null> {
+  const onPage = [...new Set(participants.map(({ userId }) => userId))];
+  if (!ownerUserId || onPage.length === 0) {
     return null;
   }
-  const isInSession = eq(logs.sessionId, sessionId);
-  const hasUnnamed = db
-    .select({ one: sql`1` })
-    .from(logs)
-    .where(and(isInSession, anonymousOnBoardCondition(logs.userId, boards.id, null)));
-  // Without a host there is nobody to ask for, and the climbers are asked about above.
-  const isShown = and(isShownOf(session.createdByUserId ?? '', viewerId), notExists(hasUnnamed));
-  if (viewerId === null) {
-    return gymOfBoard(eq(boards.id, boardId), isShown);
+  const board = await boardOfSession(sessionId);
+  if (!board) {
+    return null;
   }
-  const climbedHere =
-    session.createdByUserId === viewerId
-      ? sql`true`
-      : sql`EXISTS (${db
-          .select({ one: sql`1` })
-          .from(logs)
-          .where(and(isInSession, eq(logs.userId, viewerId)))})`;
-  return gymOfBoard(
-    eq(boards.id, boardId),
-    or(isShown, and(climbedHere, resourceAccessCondition('board', boards.uuid, viewerId))),
-  );
+  // The id of an unnamed climber is nobody's.
+  const named = db.select({ count: count() }).from(users).where(inArray(users.id, onPage));
+  const hiddenWall = db
+    .select({ one: sql`1` })
+    .from(sprayWalls)
+    .where(and(eq(sprayWalls.boardUuid, boards.uuid), isNotNull(sprayWalls.hiddenAt)));
+  const [found] = await db
+    .select({ name: gyms.name })
+    .from(boards)
+    .innerJoin(gyms, eq(gyms.id, boards.gymId))
+    .where(
+      and(
+        board,
+        isNull(boards.deletedAt),
+        // About no climber in particular: the page has said who is unnamed.
+        climbVideoBoardShownCondition(sql`NULL::text`),
+        boardIdentityVisibleCondition(boards.id, viewerOf(ctx)),
+        notExists(hiddenWall),
+        sql`(${named}) = ${onPage.length}`,
+      ),
+    )
+    .limit(1);
+  return found?.name ?? null;
 }

@@ -265,19 +265,111 @@ describe('the gym on a session page', () => {
     await expect(world.gymFor(session, viewer(world.people.stranger))).resolves.toBeNull();
   });
 
-  it.each(['owner', 'setter'] as const)('is for whoever climbed there when %s goes unnamed', async (person) => {
+  it.each(['owner', 'setter'] as const)('is not on a page that leaves %s unnamed', async (person) => {
     const world = await pageWorld();
-    const { owner, stranger, insider } = world.people;
+    const { owner, setter, stranger, insider, member } = world.people;
     const session = await world.addSession({ createdByUserId: insider });
     // Not on a board of their own, for either of them.
     await db.update(schema.userBoards).set({ ownerId: insider }).where(eq(schema.userBoards.id, world.board.id));
     await world.addClip(session);
-    await world.addClip(session, { userId: world.people.setter });
+    await world.addClip(session, { userId: setter });
     await world.goUnnamed(world.people[person]);
     await expect(world.gymFor(session, signedOut())).resolves.toBeNull();
     await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
-    await expect(world.gymFor(session, viewer(owner))).resolves.toBe(GYM);
-    await expect(world.gymFor(session, viewer(insider))).resolves.toBe(GYM);
+    // Fellow members see them named, and then the gym as well.
+    await world.join(session, owner);
+    await world.join(session, setter);
+    await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
+    await world.join(session, member);
+    for (const mate of [insider, owner, setter, member]) {
+      await expect(world.gymFor(session, viewer(mate))).resolves.toBe(GYM);
+    }
+  });
+
+  it('is not on a page with an unnamed host', async () => {
+    const world = await pageWorld();
+    const { owner, setter, stranger } = world.people;
+    const session = await world.addSession();
+    await world.addClip(session, { userId: setter });
+    await expect(world.gymFor(session, viewer(stranger))).resolves.toBe(GYM);
+    await world.goUnnamed(owner);
+    await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
+  });
+
+  it('does not give away that the unnamed climber is who owns the board', async () => {
+    const world = await pageWorld();
+    const { setter, stranger } = world.people;
+    const otherUuid = randomUUID();
+    const [otherWall] = await db
+      .insert(schema.userBoards)
+      .values({ ...world.board, id: undefined, uuid: otherUuid, slug: otherUuid })
+      .returning();
+    const session = await world.addSession();
+    await world.addClip(session);
+    await world.goUnnamed(setter);
+    // The board of the session is theirs, and in this session they only climbed on their other one.
+    await world.addClip(session, { userId: setter }, { boardId: otherWall.id });
+    for (const ctx of [signedOut(), viewer(stranger)]) {
+      const page = await world.page(session, ctx);
+      expect(page?.participants.filter(({ displayName }) => displayName === null).length).toBeGreaterThan(0);
+      expect(page?.participants.map(({ userId }) => userId)).not.toContain(setter);
+      expect(page?.gymName).toBeNull();
+    }
+  });
+
+  it('is not there for somebody who put a log of their own on the session', async () => {
+    const world = await pageWorld();
+    const { owner, stranger, insider } = world.people;
+    const session = await world.addSession({ createdByUserId: insider });
+    await world.addClip(session);
+    await world.goUnnamed(owner);
+    await world.addLog(world.on, { userId: stranger, sessionId: session, boardId: world.board.id });
+    await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
+  });
+
+  it('follows the place of the board for the climbers of the session as well', async () => {
+    const world = await pageWorld();
+    const { owner, setter } = world.people;
+    const session = await world.addSession();
+    await world.addClip(session);
+    await world.join(session, owner);
+    await db
+      .update(schema.userBoards)
+      .set({ hideLocation: true, isUnlisted: true, isPublic: false })
+      .where(eq(schema.userBoards.id, world.board.id));
+    await expect(world.gymFor(session, viewer(owner))).resolves.toBeNull();
+    await expect(world.gymFor(session, viewer(setter))).resolves.toBeNull();
+  });
+
+  it('is not there for a wall that we took down', async () => {
+    const world = await pageWorld();
+    const session = await world.addSession();
+    await world.addClip(session);
+    const layoutId = 900_000_000 + Math.floor(Math.random() * 1_000_000);
+    await db.insert(schema.sprayWalls).values({ boardUuid: world.boardUuid, layoutId });
+    await expect(world.gymFor(session, signedOut())).resolves.toBe(GYM);
+    await db
+      .update(schema.sprayWalls)
+      .set({ hiddenAt: new Date() })
+      .where(eq(schema.sprayWalls.boardUuid, world.boardUuid));
+    await expect(world.gymFor(session, signedOut())).resolves.toBeNull();
+  });
+
+  it('never comes from a log', async () => {
+    const world = await pageWorld();
+    const { stranger } = world.people;
+    const session = await world.addSession({ boardId: null });
+    await world.addClip(session, {}, { boardId: null });
+    await world.addLog(world.on, { userId: stranger, sessionId: session, boardId: world.board.id });
+    await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
+    await expect(world.gymFor(session, signedOut())).resolves.toBeNull();
+  });
+
+  it('is there when the path of the session names the board', async () => {
+    const world = await pageWorld();
+    const session = await world.addSession({ boardId: null, boardPath: `/b/${world.boardUuid}/40` });
+    await world.addClip(session);
+    await expect(world.gymFor(session, signedOut())).resolves.toBe(GYM);
   });
 
   it('is not there without a board that the session names', async () => {
@@ -296,5 +388,6 @@ describe('the gym on a session page', () => {
     await expect(world.gymFor(`daily:${owner}:${DAY}`, viewer(stranger))).resolves.toBeNull();
     await world.goUnnamed(owner);
     await expect(world.gymFor(onBoard, viewer(stranger))).resolves.toBeNull();
+    await expect(world.gymFor(onBoard, viewer(owner))).resolves.toBe(GYM);
   });
 });

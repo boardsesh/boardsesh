@@ -6,7 +6,7 @@ export const sessionDetailPageTypeDefs = /* GraphQL */ `
     climber whom the session doesn't name, and empty for a viewer who can't watch videos.
     """
     videos: [ClimbVideo!]!
-    "The gym it was at. Null without one, and for a viewer who may not know."
+    "The gym it was at. Null without one, for a viewer who may not know, and where the page leaves a climber unnamed."
     gymName: String
   }
 `;

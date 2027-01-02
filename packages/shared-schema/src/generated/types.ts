@@ -16902,7 +16902,7 @@ export type SessionDetail = {
   firstTickAt: Scalars['String']['output'];
   goal?: Maybe<Scalars['String']['output']>;
   gradeDistribution: Array<SessionGradeDistributionItem>;
-  /** The gym it was at. Null without one, and for a viewer who may not know. */
+  /** The gym it was at. Null without one, for a viewer who may not know, and where the page leaves a climber unnamed. */
   gymName?: Maybe<Scalars['String']['output']>;
   hardestGrade?: Maybe<Scalars['String']['output']>;
   healthKitWorkoutId?: Maybe<Scalars['String']['output']>;
