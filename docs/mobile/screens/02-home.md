@@ -2,21 +2,21 @@
 
 The web landing page (`/`) is marketing only since W-16 (#4435). This page covers the app's Home tab, top to bottom.
 
-**The rule Home is built on:** you are on a board; tap Climb. The first screen says which board, and one button takes the climber to it. Starting a session is an extra under that, never a step before climbing.
+**The rule Home is built on:** you are on a board; tap Climb. The bar says which board, and one button takes the climber to it. Starting a session is an extra under that, never a step before climbing.
 
-**One source for the board.** Every board-bound part (the board card, Fresh beta, This week on your board, At {gym}) reads `useHomeBoard()`, so a board switch moves them together. It is the climber's stored board. With none stored it is worked out from their own boards: the only one, else the busiest of the type they log most.
+**One source for the board.** Every board-bound part (the pill in the bar, Climb and Session, Fresh beta, This week on your board, At {gym}) reads `useHomeBoard()`, so a board switch moves them together. It is the climber's stored board. With none stored it is worked out from their own boards: the only one, else the busiest of the type they log most.
 
 ### Home tab
 
 **Mobile route:** `packages/mobile/app/(tabs)/home/index.tsx`, which renders `packages/mobile/src/screens/home/home-screen.tsx`. Its hooks sit beside it, one for each job: layout, beta board, feed, feed cards, refresh and header.
 
-**Layout:** A `FlashList` whose rows are the feed. Everything above the feed is the list header: at most one notice (see below), the sections the climber switched on, in their order, then a centred **Customize Home** text button, then the feed heading, always "From your crew". The top chrome floats over the list as on the other tabs: account avatar leading, notifications and find climbers trailing, and no title or scope menu on any platform (#9611). The iOS route keeps its `title` for the back button's long-press menu and draws it clear.
+**Layout:** A `FlashList` whose rows are the feed. Everything above the feed is the list header: at most one notice (see below), the sections the climber switched on, in their order, then a centred **Customize Home** text button, then the feed heading, always "From your crew". The top chrome floats over the list as on the other tabs: account avatar leading, the board you're on beside it (see [the board pill](#the-board-pill)), notifications and find climbers trailing, and no title or scope menu on any platform (#9611). The iOS route keeps its `title` for the back button's long-press menu and draws it clear.
 
-**Signed out:** a "Sign in to see your feed" placard takes the whole screen: no bar, sections or feed. Native redirects to login before Home renders, so this is mostly the browser app.
+**Signed out:** a "Sign in to see your feed" placard takes the whole screen: no bar, sections or feed. The board pill sits under Sign in there, so somebody signed out can still find and change their board. Native redirects to login before Home renders, so this is mostly the browser app.
 
 **How it looks.** Large art leads and the shapes alternate, so sections don't read as one long list. Climbs and playlists are horizontal shelves of cards: `HomeClimbCards` draws every shelf of climbs from `ClimbArtCard` (`large`, 148 wide, for climbs new to them; `compact`, 104, for ones they saved), and playlists use Discover's cover card. Back to your projects is the only list above the feed, compact because the climber knows those climbs and looks for the grade and the tries. A section's title is a `ShelfHeader` with its action beside it, never a row under the content, and sections stand 28 pt apart (`SHELF_SECTION_GAP`), except the crew rings, which keep 20 pt under them. A climb card's art stands in one filled frame whatever the board's shape, so boards side by side start and end level. Beside its grade is an angle at most; anything longer ("set at 40°") is a line under it, where it wraps. The room for those lines comes from the climber's text size (`useClimbCardDetailHeight`), so the cards of a shelf are equally tall. Only a playlist shelf has its height before its cards are drawn; a shelf of climbs takes it from them.
 
-**The first frame.** The native tab bar draws Home while it is hidden, and that is what a tap on Home shows first. Nothing may ask for data then, so `HomeSectionPlaces` draws boxes from what this phone kept of last time: the rings' circles, the board card and the quick tiles. The board card's box is as tall as the card was last time at this width and text size (`src/lib/home-board-card-memory.ts`, on the phone only, dropped at sign-out), and a guess from the text size before there was one. So the card and the tiles stay where their boxes were. What can still move them: a first launch with a long board name, another board since, an import card, and the "climbing here" row, which is known only after a request. Customize Home, the feed heading and the feed come in with the sections. The sections under the tiles have no box and take their place as each has something to show.
+**The first frame.** The native tab bar draws Home while it is hidden, and that is what a tap on Home shows first. Nothing may ask for data then, so `HomeSectionPlaces` draws boxes from what this phone kept of last time: the rings' circles, Climb and Session, and the quick tiles. The boxes of Climb and Session are as tall as the two were last time at this width and text size (`src/lib/home-climb-tiles-memory.ts`, on the phone only, dropped at sign-out), and a guess from the text size before there was one. So the tiles stay where their boxes were. What can still move them: a phone with no board, a session that started or ended since, and an import card. "N climbing here" is known only after a request; it goes on a tile that has room for it, and only makes the row taller at a large text size. Customize Home, the feed heading and the feed come in with the sections. The sections under the tiles have no box and take their place as each has something to show.
 
 ### Notices: one at a time
 
@@ -38,7 +38,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
 | `rings` | Your crew now | The crew rings: climbers you follow who are on a wall now or posted videos (`HomeCrewRingsSection`); see below | shown |
-| `jumpBackIn` | Jump back in | The board you're on and one Climb button (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. Quick tiles come last; see below. Pinned | always shown |
+| `jumpBackIn` | Jump back in | Climb and Session, the first two tiles of its grid (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. Quick tiles come last; see below. Pinned | always shown |
 | `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
@@ -69,23 +69,37 @@ The climber shows or hides each section and orders all but the feed, which stays
 - **After watching:** back on Home the phone sends what was watched at once (`useRingsAfterWatching`) and asks for the rings again when the server has it. With the watch history off the server calls everything unwatched, so the phone goes by its own mark: per climber the newest video they had when their ring was opened (`src/lib/crew-rings-memory.ts`, one account, on the phone only). Turning the history on or off, or clearing it, drops the marks. Every account boundary drops the whole record. A phone asks the server once per sign-in and start whether the history is off (`learnWatchHistoryOnce`), as a new install can't know.
 - **Requests:** one for live sessions (every 60 seconds while Home is in front) and one for videos (old after 5 minutes). Neither while the section is hidden, Home is not in front, or for somebody who is signed out or follows nobody. Who may not watch videos gets the live rings alone. The number they follow is asked for first, unless there were rings last time.
 - **Space:** still circles hold the place from the first frame, while the first answers are on their way, unless there was nobody last time or they follow nobody. Then nothing is drawn. The row sits above the Climb button, so it only appears with the first frame of a visit, or within 2.5 seconds after a pull (`useRingsRoom`). What is found later waits for the next visit, and `Live Sessions Shelf Viewed` counts it with `state: 'withheld'`. A row with nobody left closes up once no finger is on Home (`home-touch.ts`). A failed request draws no error row.
-- A session listed only for a followed board or the selected board, with nobody you follow in it, has no ring. The board card counts it (see below), and the board's own sheet lists it under "Climbing here now".
+- A session listed only for a followed board or the selected board, with nobody you follow in it, has no ring. The Session tile counts it (see below), and the board's own sheet lists it under "Climbing here now".
+
+### The board pill
+
+`components/home/board-pill/` draws the board you're on in the top bar: a round picture of it, its name with a caret, then "{gym} · {angle}°", or the size when it has no gym ("7x10 · 40°"). The size comes from the app's own board catalogue, so it needs no signal. A tap opens the board picker, which comes back to Home. `HomeBoardPillView` draws every state from props, `useHomeBoardPill` fills them, and the stories are `dev/stories/home-board-pill--*`. How it sits in each bar is in [mobile chrome](../../design/mobile-chrome.md#homes-board-pill).
+
+- **The name** leaves out the gym, which is on the line under it, and a board called after its make is short: "Kilter Original" for "Kilter Board Original" (`home-board-summary.ts`). A Tension Board 2 keeps its 2 ("Tension 2 Mirror"), which tells it from the first one.
+- **No room:** the gym shortens first, then the name, and the angle never. Under 112pt the pill is the picture and the caret. The screen reader label always has all of it.
+- **Reading the board:** two grey lines and nothing to tap.
+- **No board:** "Find your board", which opens the picker and goes on to Climbs after the pick.
+- **The stored board could not be read:** "Retry", with what went wrong under it. It never says Find your board, and never names a board Home worked out: Climb would save that one over the climber's pick.
+- **After a pick:** in iOS 26's bar the pill keeps the last board until the picker has slid away (`useSettledHeaderValue`), because a title that changes under a closing screen can freeze the bar (#6619). The tiles change at once.
+- **Analytics:** `Home Board Pill Tapped { action: 'switch' | 'find' | 'retry', board_name }`.
+
+The pill and the tiles under it read the board from one hook, `useHomeBoardState`, so they agree, except for the moment the pill waits for a closing screen.
 
 ### Jump back in
 
-`components/home/jump-back-in/` leads Home with where the climber is. A session is an extra under it, never a step before climbing. `JumpBackInSection` has no shelf title: the card's caption says what it is. `HomeBoardCardView` draws every state from props, `useHomeBoardCard` fills them, and the stories are `dev/stories/home-board-card--*`.
+`components/home/jump-back-in/` leads Home with the way back to climbing. A session is an extra beside it, never a step before. `JumpBackInSection` has no shelf title, as the bar says where you are. **Climb** and **Session** are the first two tiles of its grid (`HomeActionTile`): Climb is filled, and the quick tiles under them are quiet. `HomeClimbTilesView` draws every state from props, `useHomeClimbTiles` fills them, and the stories are `dev/stories/home-climb-tiles--*`.
 
-- **On a board:** "You're on", the board's name, then "{gym} · {angle}°", or the size when it has no gym ("7x10 · 40°"). The size comes from the app's own board catalogue, so it needs no signal. **Climb** opens the Climbs tab on that board. **Start a session with crew** opens the Session tab.
-- **Session running:** the caption reads "Session running · 14 sends · with Alex" beside an amber dot, and the button is **Keep climbing**. The count is the live one, or `sessionSummary` until that arrives. A name shows only when exactly one other climber is in. **Open session** takes the place of Start. Ending a session stays on the Session tab.
-- **Climbers here:** "N climbing here now" under the buttons, when a live session of a followed climber or board is on this board. It counts the climbers in them, and a tap opens the biggest session. It reads what the crew rings asked for (`useFollowedLiveSessions(false)`) and asks for nothing itself, so it needs the rings on, somebody followed and a signal. Never while the climber is in a session.
-- **No board:** a dashed outline and **Find your board**, which opens the board picker and goes on to Climbs after the pick.
-- **Reading the board:** a skeleton while it is worked out, and Retry when the stored board could not be read. Neither ever says Find your board, and a failed read never falls back to a board Home worked out: Climb would save that one over the climber's pick.
-- **Changing board:** the whole top of the card is one button and one screen reader stop. It opens the board picker, which comes back to Home.
-- The board is `useHomeBoard()` (see the top of this page). It can be a board Home worked out from the climber's own before they picked one; Climb and Start then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
+- **On a board:** **Climb** opens the Climbs tab on that board. **Session** opens the Session tab; its screen reader label is "Start a session with crew".
+- **Session running:** **Keep climbing**, and **Open session** with an amber dot and "14 sends · with Alex". The count is the live one, or `sessionSummary` until that arrives; with none to count it says "Live". The name is there when exactly one other climber is in. The line wraps, and is never cut. Ending a session stays on the Session tab.
+- **Climbers here:** the Session tile says "N climbing here" beside an amber dot, when a live session of a followed climber or board is on this board. It counts the climbers in them. The tile still starts a session of your own, as with nobody here: joining theirs is on the crew rings. It reads what the crew rings asked for (`useFollowedLiveSessions(false)`) and asks for nothing itself, so it needs the rings on, somebody followed and a signal. Never while the climber is in a session.
+- **No board, or a failed read:** a card in the place of the two tiles (`HomeBoardPromptCard`): a dashed outline with **Find your board**, or what went wrong with **Retry**. They do what the pill does.
+- **Reading the board:** two grey tiles.
+- **Large text:** one tile to a row from AX1, as the quick tiles. A word that would break mid-word ("Weiterklettern") starts a size smaller, then takes room from the art, so no title breaks in any language from 320pt up (`home-action-tile-layout.ts`).
+- The board is `useHomeBoard()` (see the top of this page). It can be a board Home worked out from the climber's own before they picked one; Climb and Session then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
 
 #### Your import
 
-`HomeImportHero` is the way back into a video import. It sits under the board card, never above it, and has no switch of its own. With no import and nothing waiting it draws nothing and reads no videos, only the count of what waits. `HomeImportHeroView` draws every state from props; the stories are `dev/stories/home-import-hero--*`.
+`HomeImportHero` is the way back into a video import. It sits under Climb and Session, never above them, and has no switch of its own. With no import and nothing waiting it draws nothing and reads no videos, only the count of what waits. `HomeImportHeroView` draws every state from props; the stories are `dev/stories/home-import-hero--*`.
 
 It says the first of these that applies (`runHeroPlan`):
 
@@ -109,20 +123,20 @@ It says the first of these that applies (`runHeroPlan`):
 
 After a start the card waits until it is known whether the last launch left an import (`importPipeline.isResumeSettled`), so a count never shows for a moment before the import itself.
 
-- No button here is ever filled: Climb on the board card is the one filled button of the first screen.
+- No button here is ever filled: Climb is the one filled button of the first screen.
 - At most three pictures, each an `AttemptStill`, which hides it from session replays.
 - It follows the import run (`import-wizard/HomeRunHero.tsx`, loaded only once there is one). Without a run it counts what waits in review. It hides while other videos come in, as "Running now" has those; with `long-tasks` off there is no such row, so it stays. The browser app has no imports.
 - "Running now" leaves out the import that has this card; see [long-running tasks](../long-running-tasks.md#where-tasks-show).
 
 #### Quick tiles
 
-`HomeQuickTiles` sits last in Jump back in, under the board card and the import card. Four tiles, two to a row, one from AX1 up; `QuickTile` and `QuickTileGrid` are the ones Discover's quick grid draws. None is a filled button. `HomeQuickTilesView` draws them from props, and the stories are `dev/stories/home-quick-tiles--*`.
+`HomeQuickTiles` sits last in Jump back in, under Climb and Session and the import card. Without an import the two read as one grid, 8pt apart. Four tiles, two to a row, one from AX1 up; `QuickTile` and `QuickTileGrid` are the ones Discover's quick grid draws. None is filled: Climb is. `HomeQuickTilesView` draws them from props, and the stories are `dev/stories/home-quick-tiles--*`.
 
 | Tile | Shows | Opens | Left out |
 | --- | --- | --- | --- |
 | Top project | The climb on its board, its name (two lines) and grade. The grade is the one they logged last, else the climb's own. It has its own line, so it is never cut | The climb, as a Back to your projects row does | No project, or neither the phone nor the server knows its board |
 | Climb later | Its cover and title. The count is in the screen reader label only, and never "0 climbs" | The Climb later list | Signed out, or a server without Climb later. Kept while the saves load |
-| At your level | Its cover | The At your level smart list, which follows the biggest board the climber has, not always the board on the card | Signed out |
+| At your level | Its cover | The At your level smart list, which follows the biggest board the climber has, not always the board in the bar | Signed out |
 | Your videos | A video glyph | `/my-attempts` | Signed out, or a build without the video library |
 
 **No holes, and tiles never move under a thumb** (`home-quick-tile-slots.ts`). The tiles there are fill the grid in a fixed order, and with an odd number the last one is as wide as the row. A tile still on its way (the top project's logbook or board, the video library opening) has a grey box in its place, unless it was not there last time (`src/lib/home-quick-tiles-memory.ts`, one account, on the phone only, dropped at sign-out). One that turns up without a box waits until Home or the app next comes to the front, and so does a first project logged while Home is open. One that is not coming closes up at once, or when the finger on Home lifts (a lift that got lost counts after 5 seconds, or when the app is left).
@@ -148,7 +162,7 @@ Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' 
 
 ### Fresh beta
 
-A horizontal shelf of community beta videos, off by default except where there is a video feed. It reads `recentBetaLinks(limit: 20, boardType, layoutId)` through `useRecentBetaLinks`: with a home board (the one on Jump back in's card) it keeps to that board type and layout and names the board type ("Fresh beta on your Kilter"); on a spray wall it is filtered the same way but titled plain "Fresh beta"; with no home board it is every board ("Fresh beta"). The server does the layout filter, so there is no over-fetch. Each card is the shared `HostedVideoCard` or `BetaVideoCard` at the `large` size, 130×231 (opens the video). Under it: the climb name and grade, the climber and angle, and likes and replies when there are any (`HomeBetaCaption`); a tap on those words opens the climb in the player. The links come without a grade, so `useLinkGrades` asks `climbStatsForClimbs` once per board type for all of them, signed in only; without an answer the card has its name and no grade. One page, at most 20, in a horizontal `FlatList` with fixed `getItemLayout`. It mounts after Home's first focus and asks once the home board has resolved. It has no fold-away chevron: the Home switch hides it.
+A horizontal shelf of community beta videos, off by default except where there is a video feed. It reads `recentBetaLinks(limit: 20, boardType, layoutId)` through `useRecentBetaLinks`: with a home board (the one in Home's bar) it keeps to that board type and layout and names the board type ("Fresh beta on your Kilter"); on a spray wall it is filtered the same way but titled plain "Fresh beta"; with no home board it is every board ("Fresh beta"). The server does the layout filter, so there is no over-fetch. Each card is the shared `HostedVideoCard` or `BetaVideoCard` at the `large` size, 130×231 (opens the video). Under it: the climb name and grade, the climber and angle, and likes and replies when there are any (`HomeBetaCaption`); a tap on those words opens the climb in the player. The links come without a grade, so `useLinkGrades` asks `climbStatsForClimbs` once per board type for all of them, signed in only; without an answer the card has its name and no grade. One page, at most 20, in a horizontal `FlatList` with fixed `getItemLayout`. It mounts after Home's first focus and asks once the home board has resolved. It has no fold-away chevron: the Home switch hides it.
 
 For climbers who can watch hosted videos, on a board whose type has a [video feed](../../product/video-feed.md#in-the-app), the shelf is on by default, leads with the videos posted on Boardsesh and has **Watch all**. That default is never stored (`changingDefaults` in `section-layout-store.ts`): a stored layout only has a switch for Fresh beta once the climber used it themselves.
 
@@ -162,7 +176,7 @@ It is built from the ticks on this phone (`useWeekSummary`), so it asks the serv
 
 ### This week on your {board}
 
-`HomeBoardWeekSection` (`src/components/home/board-week/`, #8257): **Trending** and **New** on the board on the board card, a shelf of three climbs each. The title names the board type ("This week on your Kilter"). What goes on each list is in [the lists](../../data/trending.md#the-lists).
+`HomeBoardWeekSection` (`src/components/home/board-week/`, #8257): **Trending** and **New** on the board in Home's bar, a shelf of three climbs each. The title names the board type ("This week on your Kilter"). What goes on each list is in [the lists](../../data/trending.md#the-lists).
 
 - **Request:** one `weekOnBoard` with the board, its size, the angle and `limit: 3`, never batched with another query, so a server that does not know it costs Home only this section. It is kept for 15 minutes and not retried. Pull to refresh asks again, and so does a logged send, which takes its climb off; a send logged on another tab waits until Home is in front (`subscribed`). An angle change keeps the cards up while the new ones load; another account, board or size never shows them.
 - **A card:** the art, the name, the grade at the climb's most climbed angle (which it names when that is not the board's), a tag when there is one (Your project, In your range, A step up, At your best), then one line on why: up to three followed climbers who logged it, or else how often it was climbed (climbers from our logs or ascents from every app, as `countKind` says). Trending counts over the list's 7 or 28 days and gives the usual; New counts everything since the climb was set. VoiceOver reads both. The words are "logged it" and not "sent it" or "tried it": the server says who has it in their logbook, not whether they sent it.
@@ -223,11 +237,11 @@ Taps send `Home Section Tapped` with `section: 'newBenchmarks'`, `target: 'climb
 
 ### At your level
 
-`HomePlaylistsSection` (#7689): a shelf of Discover's cover cards (`PlaylistShelf`, `DiscoverSmartPlaylistCard`) with the Hidden gems, New and At your level smart lists (last, as it has a quick tile higher up), and **All playlists** beside the title, which opens Discover. A card says how many climbs, not a grade range: the server gives none for a smart list. The counts come from `mySmartPlaylistCounts`, the query Discover asks. Neither the counts nor the lists name a board, so both are for the biggest one the climber has. New is the exception: once This week on your {board} has its answer, the card shows that answer's `new.totalCount` and opens New on the board on the card, as See all there does. It asks for nothing itself, so with that section hidden or empty New is like the other two. Until they arrive, or with no signal, the cards show without a count. Taps send `Home Section Tapped` with `section: 'playlists'` and the list's type, or `all`.
+`HomePlaylistsSection` (#7689): a shelf of Discover's cover cards (`PlaylistShelf`, `DiscoverSmartPlaylistCard`) with the Hidden gems, New and At your level smart lists (last, as it has a quick tile higher up), and **All playlists** beside the title, which opens Discover. A card says how many climbs, not a grade range: the server gives none for a smart list. The counts come from `mySmartPlaylistCounts`, the query Discover asks. Neither the counts nor the lists name a board, so both are for the biggest one the climber has. New is the exception: once This week on your {board} has its answer, the card shows that answer's `new.totalCount` and opens New on the board in Home's bar, as See all there does. It asks for nothing itself, so with that section hidden or empty New is like the other two. Until they arrive, or with no signal, the cards show without a count. Taps send `Home Section Tapped` with `section: 'playlists'` and the list's type, or `all`.
 
 ### Session
 
-`HomeSessionSection`, hidden by default. While a session runs it shows the timer and **Open session**; else the last workout this phone ran. With neither it draws nothing, and it has no Start button, as the board card has one. The timer comes from `sessionSummary` and stays hidden until the start time loads. Open session sends `Home Section Tapped { section: 'session', target: 'open' }`.
+`HomeSessionSection`, hidden by default. While a session runs it shows the timer and **Open session**; else the last workout this phone ran. With neither it draws nothing, and it has no Start button, as Jump back in's Session tile has one. The timer comes from `sessionSummary` and stays hidden until the start time loads. Open session sends `Home Section Tapped { section: 'session', target: 'open' }`.
 
 ### From your crew
 
@@ -281,7 +295,7 @@ Every edit reports `Setting Changed { page: 'homeScreen', key, value }`: a switc
 
 `homeSectionsStore` in `packages/mobile/src/lib/home-sections.ts` is a `createSectionLayoutStore` over the MMKV settings key `homeSectionsV2` (`SectionLayoutRecord | null`, through `settingsLayoutStorage`). It is synchronous, so Home knows the layout before its first frame. A layout equal to the defaults is stored as `null`, so a climber who never customised follows a later release's defaults; a section added later slots in where the defaults put it. The record is per device and survives sign-out; Reset all settings clears it. Older bundles ignore the key.
 
-The key before Home v3 was `homeSectionsV1`. The first launch without a V2 value fills it from V1 before the first frame (`importSettingOnce`, `src/lib/home-sections-migration.ts`), once, and never writes V1 again. Everybody gets the new order. What a climber had switched off stays off, with Climbing now's switch carried to `rings` and Fresh beta's kept either way. A section that was on says nothing about a choice, as V1 stored every switch, so it takes its new default; that is also why Session goes off. V1's `board` (Your board) is gone: the board card in Jump back in takes its place. A climber who never customised Home stays on `null`, the defaults.
+The key before Home v3 was `homeSectionsV1`. The first launch without a V2 value fills it from V1 before the first frame (`importSettingOnce`, `src/lib/home-sections-migration.ts`), once, and never writes V1 again. Everybody gets the new order. What a climber had switched off stays off, with Climbing now's switch carried to `rings` and Fresh beta's kept either way. A section that was on says nothing about a choice, as V1 stored every switch, so it takes its new default; that is also why Session goes off. V1's `board` (Your board) is gone: the pill in the bar and Jump back in take its place. A climber who never customised Home stays on `null`, the defaults.
 
 Screenshot builds start every launch on the default Home and never save an edit, so captures stay identical across runs on the same simulator. An edit still applies for the rest of that launch, so a capture can show a customised Home.
 
@@ -309,14 +323,13 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 ### Navigation
 
 - Climb and Keep climbing → Climbs tab. Reports `Home Climb Tapped { board_name, has_session }` once the board is picked
-- Board name and Find your board → the board picker (`/boards`)
-- Start a session with crew → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
+- The board pill and Find your board → the board picker (`/boards`). The pill reports `Home Board Pill Tapped`
+- Session, with or without "N climbing here" → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
 - Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - At your gym → the gym page, a pick's list (pushed `withAnchor`, as Playlists is), or the comp. Reports `Home Section Tapped { section: 'gym', target }`: `gym` (See gym), `pick` (beside `Gym Pick Opened { surface: 'home' }`), `today`, `comp`, and from the notice's ⋯ `noticeReport` and `noticeRemove`
 - Crew rings → join preview (`source: 'home_rail'`), Record for the session this phone is in, or the video player. They report `Live Session Card Tapped { surface: 'home_rings' }` and `Home Section Tapped { section: 'rings', target: 'video' }`
-- N climbing here now (board card) → join preview of the biggest session. Reports `Live Session Card Tapped { surface: 'home_board_card' }`
 - Find climbers (empty crew feed) → `/users/search`
 - This week on your board → play drawer, or the whole list (`Smart Playlist Opened { source: 'home' }`)
 - Feed cards → session detail, play drawer

@@ -195,7 +195,7 @@ afterEach(() => {
 });
 
 describe('HomeSessionSection', () => {
-  it("shows yesterday's workout and its detail line, and leaves Start to the board card", () => {
+  it("shows yesterday's workout and its detail line, and leaves Start to the Session tile", () => {
     rememberWorkout('user-1', 1);
     render(createElement(HomeSessionSection));
     const lastWorkout = screen.getByTestId('home-session-last-workout');

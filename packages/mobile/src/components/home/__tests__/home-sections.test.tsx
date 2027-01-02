@@ -59,7 +59,7 @@ it.each<[string, HomeTopSectionId[], string]>([
   expect(screen.getByTestId('climb-later').textContent).toBe(told);
 });
 
-it('keeps the board card in its place under the crew rings, with Session on', () => {
+it('keeps Jump back in in its place under the crew rings, with Session on', () => {
   const { container } = renderSections(['rings', 'jumpBackIn', 'session']);
   const drawn = [...container.querySelectorAll('p')].map((card) => [card.dataset.testid, card.textContent]);
   expect(drawn).toEqual([

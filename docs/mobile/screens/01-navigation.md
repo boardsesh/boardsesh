@@ -176,6 +176,10 @@ QA before removing it.
   visible and Start stays disabled until the native tab leaves Session, so live
   settings never flash during the handoff. Switching tabs manually while creation
   is pending cancels the automatic redirect, while session and queue creation finish.
+- **The board on Home:** the pill in Home's top bar names the board and opens the
+  picker, which returns to Home; a very first pick goes on to Climbs. Home's Climb
+  tile opens Climbs on that board and its Session tile opens Session. See
+  [Home](02-home.md#the-board-pill).
 - **Restoring a board:** local disk reads and bounded retries run independently
   of internet connectivity. Pending reads show loading; failed reads offer Retry.
   Only a successful read returning no board permits setup or a Choose board prompt.

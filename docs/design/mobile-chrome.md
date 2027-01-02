@@ -176,6 +176,39 @@ left out. The capsule and the controls under the bar are always custom views.
 
 iOS 18 and the Material variant keep the glass capsules.
 
+### Home's board pill
+
+Home's bar has no title. In its place is `HomeBoardPill`: a round window onto the board
+(`BoardThumbnail` with `shape="circle"`), the board's name with a caret, and the gym and angle under
+it. What it says is in [Home](../mobile/screens/02-home.md#the-board-pill).
+
+| Bar | Where it sits | Size |
+| --- | --- | --- |
+| iOS 26, horizontal | UIKit's title view (`centerContent`), between the glass avatar and the native bell and find climbers | 44pt glass capsule |
+| iOS, JS glass header | Beside the avatar island | 44pt glass capsule |
+| Material | Beside the avatar in `MaterialTopAppBar` | 48dp card with a shadow |
+| iPhone Duo | UIKit's title view too, alone in the bar: the account, the bell and find climbers are on the side rail | 44pt glass capsule |
+
+- The title slot is as tall as its control (`centerContentHeight`, 38pt by default): UIKit gives a title
+  view no touches outside its box.
+- The pill takes the width of its words up to 280pt, or what the bar has left.
+  `NativeTitleMaxWidthContext` says how much that is: UIKit's slot, or what `HomeTopChromeView` measured
+  (199pt at 402pt, 172pt at 375pt and 117pt at 320pt on iOS 26). Under 112pt it is the picture and the caret.
+- It starts beside the avatar in every bar. UIKit centres a title view that fits, so on iOS 26 the slot takes all
+  the room there is (`centerContentAlign="start"`) and the pill stands at its leading edge. Otherwise it would
+  move sideways when the board loads.
+  On the iPhone Duo the slot comes out narrower than `nativeItemsTitleMaxWidth` says: react-native-screens lays the
+  header out in a box padded by the bar's margins plus its content view's, and both hold the 84pt side inset. UIKit
+  then centres the narrower slot. JS can't widen it, as the title view's own style is out of reach.
+- On iOS 26 the board's picture is drawn inside the glass (`GlassSurface childrenInGlass`). UIKit's scroll edge
+  effect takes its shape from the labels, pictures, glass and controls in the bar, and a picture beside the glass
+  shaded the top of the tiles under it.
+- It holds the last board while a screen over Home closes (`useSettledHeaderValue`, #6619), as the capsule on Climbs does.
+- Its labels shrink with `flexShrink: 1`, never `flex: 1`, and nothing in it fades in with Reanimated: neither
+  works in a native title view.
+- It is one element for good that reads the board itself, so a new board draws the pill again and is no new title
+  view (`use-home-header.tsx`).
+
 ### Controls pinned under the bar
 
 Some root tabs pin a block of controls under the UIKit navigation bar: Climbs has its filter chips,

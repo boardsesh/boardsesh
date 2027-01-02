@@ -966,12 +966,14 @@ bringing it back send no event.
 
 ## Home (mobile, #9611)
 
-Typed in `packages/shared/analytics/src/home-events.ts` (`Home Section Tapped`, `Home Climb Tapped`) and sent through the
-app's consent-gated `track`. None carries an id, a name or a climb.
+Typed in `packages/shared/analytics/src/home-events.ts` (`Home Section Tapped`, `Home Climb Tapped`) and
+`home-board-pill-events.ts` (`Home Board Pill Tapped`), and sent through the app's consent-gated `track`. None carries an
+id, a name or a climb.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Home Climb Tapped` | `board_name` (the board type), `has_session` | Climb or Keep climbing on the board card, once the board is picked |
+| `Home Climb Tapped` | `board_name` (the board type), `has_session` | The Climb or Keep climbing tile, once the board is picked |
+| `Home Board Pill Tapped` | `action` (`switch` / `find` / `retry`), `board_name` (the board type, null without a board) | The board in Home's bar: to change it, to find a first one, or to read the stored one again |
 | `Home Section Tapped` | `section`, `target` (table below) | A tap inside one of Home's sections or its year recap notice |
 
 | `section` | `target` |
@@ -1002,7 +1004,7 @@ The crew rings replaced the live sessions rail on Home and add no event name. Th
 | Event | Properties | When |
 | --- | --- | --- |
 | `Live Sessions Shelf Viewed` | `surface: 'home_rings'`, `count` (rings drawn), `live_count`, `new_count`, `seen_count`, `state` (`loaded` / `empty` / `following_nobody` / `offline` / `error`) | Once per visit to Home with the section on, once it is known how asking went. It also fires with nobody in the row, so visits are the denominator |
-| `Live Session Card Tapped` | `surface: 'home_rings'` with the three counts, or `surface: 'home_board_card'` with `climbing_count`; `reason`, `viewerIsMember`, `participantCount` | A tap on an amber ring, or on "N climbing here now" on the board card |
+| `Live Session Card Tapped` | `surface: 'home_rings'` with the three counts; `reason`, `viewerIsMember`, `participantCount` | A tap on an amber ring. Until the board moved into Home's bar, "N climbing here now" on the board card sent it too, with `surface: 'home_board_card'` and `climbing_count`; the Session tile never joins |
 | `Home Section Tapped` | `section: 'rings'`, `target: 'video'`, `surface: 'home_rings'` and the three counts | A tap on a ring that opens the player |
 
 `Live Session Joined` keeps `source: 'home_rail'` for every join that starts on Home, so joins compare across the change.

@@ -54,8 +54,8 @@ export type CardActionRowProps = {
   leadingKey?: string;
   /**
    * The edge a row of buttons sits at. `end`, the default, is a card's trailing edge. `start` is for a button on
-   * its own under a card, lined up with the card's leading edge. `fill` is Home's board card alone: one full-width
-   * button is the point of that card, with the quieter one always under it.
+   * its own under a card, lined up with the card's leading edge. `fill` is Home's "Find your board" card
+   * alone: one full-width button is the point of that card, with a quieter one always under it.
    */
   align?: 'start' | 'end' | 'fill';
   /** Outer spacing only: the room the card leaves above its buttons. */

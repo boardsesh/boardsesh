@@ -2,12 +2,12 @@ import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 import { boardGymLink, type BoardGymLink } from '../../gym-page/board-gym-link';
 
 export type HomeGym = BoardGymLink & {
-  /** The board on the board card, with the gym it is known to be at. */
+  /** The board in Home's bar, with the gym it is known to be at. */
   board: UserBoard;
 };
 
 /**
- * The gym of the board on the board card. The stored board can lack its gym (a cold start reads a trimmed copy), and
+ * The gym of the board in Home's bar. The stored board can lack its gym (a cold start reads a trimmed copy), and
  * then the climber's own copy of it has it. Null on a wall with no gym. A home wall can have one all the same: ask
  * `isGymForHome` too.
  */

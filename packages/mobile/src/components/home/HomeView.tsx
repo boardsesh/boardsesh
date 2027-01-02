@@ -43,6 +43,8 @@ export type HomeViewProps = {
   handleFindClimbers: () => void;
   loadNextPage: () => void;
   onSignIn: () => void;
+  /** The board you're on and the way to another. Only for a signed-out climber, whose Home has no top bar. */
+  boardControl?: ReactNode;
   header?: ReactNode;
   chrome?: ReactNode;
   overlays?: ReactNode;
@@ -80,6 +82,7 @@ export function HomeView({
   handleFindClimbers,
   loadNextPage,
   onSignIn,
+  boardControl,
   header,
   chrome,
   overlays,
@@ -103,7 +106,12 @@ export function HomeView({
           icon="people"
           title={t('mobile.home.signInTitle')}
           body={t('mobile.home.signInBody')}
-          actions={<Button title={tCommon('userDrawer.signIn')} onPress={onSignIn} />}
+          actions={
+            <>
+              <Button title={tCommon('userDrawer.signIn')} onPress={onSignIn} />
+              {boardControl}
+            </>
+          }
         />
       </View>
     );

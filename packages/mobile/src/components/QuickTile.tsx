@@ -25,6 +25,9 @@ export { QUICK_TILE_HEIGHT };
 /** How wide a tile's title can draw, from the grid it sits in; 0 outside one. */
 const QuickTileTitleWidth = createContext(0);
 
+/** For a tile with a look of its own in the same grid, so its title stops growing where the others do. */
+export const useQuickTileTitleWidth = () => useContext(QuickTileTitleWidth);
+
 export type QuickTileProps = {
   /** The art flush left, 56pt square. */
   art: ReactNode;
@@ -53,7 +56,7 @@ export const QuickTile = memo(function QuickTile({
   testID,
 }: QuickTileProps) {
   const { systemColors, textStyles } = useTheme();
-  const titleWidth = useContext(QuickTileTitleWidth);
+  const titleWidth = useQuickTileTitleWidth();
   const baseFontSize = textStyles.footnote.fontSize ?? fallbackTextStyles.footnote.fontSize ?? 0;
   const titleMaxScale = useMemo(
     () => quickTileTitleMaxScale(title, titleWidth, baseFontSize),

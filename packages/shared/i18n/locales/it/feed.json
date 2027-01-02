@@ -14,6 +14,8 @@
         "withClimber": "con {{name}}",
         "climbingHere_one": "{{count}} in arrampicata qui ora",
         "climbingHere_other": "{{count}} in arrampicata qui ora",
+        "climbingHereShort_one": "{{count}} arrampica qui",
+        "climbingHereShort_other": "{{count}} arrampicano qui",
         "switchHint": "Apre i tuoi pannelli per cambiare",
         "findTitle": "Trova il tuo pannello",
         "findBody": "Scegli il pannello su cui arrampichi per vedere blocchi, beta e la tua crew."

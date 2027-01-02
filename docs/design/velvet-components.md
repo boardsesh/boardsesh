@@ -45,8 +45,8 @@ videos: it lines up with the card's leading edge and follows the same wrap rule.
 stays at the trailing edge.
 
 `align="fill"` stacks the buttons at the card's full width at every text size, the primary on top. It is
-for Home's board card only, where one large Climb button is the point of the card and "Start a session
-with crew" is a quiet text button under it. Every other card keeps the trailing edge.
+for Home's "Find your board" card only (`HomeBoardPromptCard`), where one large button is the point of the
+card. Every other card keeps the trailing edge.
 
 **The wrap rule.** The buttons stack, each the card's full width with 8pt between them:
 
@@ -144,11 +144,12 @@ page with 32pt above and below, `quiet` is one secondary footnote line at the gu
 ## `BoardThumbnail`
 
 **`BoardThumbnail`** (`components/boards/`) `{ board: { boardType, layoutId, sizeId, setIds }, size:
-'compact' | 'regular' | 'large' | number, accessibilityHidden? }`: a board's bare art in a 36×44, 44×56 or 72×92 slot
+'compact' | 'regular' | 'large' | number, shape?: 'slot' | 'circle', accessibilityHidden? }`: a board's bare art in a 36×44, 44×56 or 72×92 slot
 (or a square of `size` points). The art keeps its own aspect ratio with a `separator` hairline on it
 and no tile behind it; an unknown config shows the boards glyph and a spray wall shows its cached
 photo, or a camera glyph until the photo is on disk. It renders at 400px so it shares the raster
-cache with board discovery. `BoardThumbnailView` is the same slot with the art passed in, for
+cache with board discovery. `shape="circle"` is a round window onto the middle of the board, twice as
+close, for a picture so small that the whole board would be a smudge (Home's board pill). `BoardThumbnailView` is the same slot with the art passed in, for
 stories.
 
 ## `Avatar`

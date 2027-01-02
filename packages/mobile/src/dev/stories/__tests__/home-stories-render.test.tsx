@@ -62,6 +62,7 @@ vi.mock('react-native', () => ({
     announceForAccessibility: () => {},
     addEventListener: () => ({ remove: () => {} }),
     isReduceMotionEnabled: async () => false,
+    isReduceTransparencyEnabled: async () => false,
   },
   Animated: { View: passthrough, Value: class {}, createAnimatedComponent: () => passthrough },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
@@ -159,6 +160,7 @@ vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () =>
 vi.mock('../../../components/task-progress/HomeRunningNow', () => ({ HomeRunningNow: () => null }));
 vi.mock('../../../components/climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => null }));
 vi.mock('../../../components/attempts/AttemptStill', () => ({ AttemptStill: () => null }));
+vi.mock('../../../components/feed/HomeNativeBarView', () => ({ HomeNativeBarView: () => null }));
 vi.mock('../../../components/feed/HomeTopChromeView', () => ({ HomeTopChromeView: () => null }));
 // Board art and the scenes of other screens, with their gestures and GPU.
 vi.mock('../StoryClimbRow', () => ({ StoryClimbArtObserverProvider: passthrough, StoryClimbThumbnail: () => null }));
