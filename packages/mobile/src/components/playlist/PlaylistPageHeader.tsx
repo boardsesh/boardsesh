@@ -29,7 +29,8 @@ import {
   layoutPlaylistPageHeader,
   type PageHeaderStamp,
 } from './playlist-page-header-layout';
-import { CoverPlate, GradeGround, gradeCoverAccessibilityLabel } from './PlaylistCoverArt';
+import { CoverPlate } from './CoverPlate';
+import { GradeGround, gradeCoverAccessibilityLabel } from './PlaylistCoverArt';
 import { STAMP_FILL, StampAvatar } from './PlaylistCoverStamp';
 
 /** The stamp on the playlist page: the cover's, with the creator's name, and their id to open their profile. */

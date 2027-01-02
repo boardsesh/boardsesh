@@ -4,8 +4,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
 import grainSource from '@boardsesh/frosted-bokeh/grain.png';
 import { playlistCoverColors, type PlaylistMixKind } from '@boardsesh/playlist-covers';
-import { ClimbListThumbnail } from '../ClimbListThumbnail';
-import { LIST_RENDER_WIDTH_FLOOR } from '../climb-list-thumbnail-metrics';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius } from '../../theme/tokens';
 import { useCoverBoardReady } from '../../lib/playlists/cover-board-ready';
@@ -21,7 +19,7 @@ import {
   type PlaylistCoverRenderProps,
 } from '../../lib/playlists/playlist-cover-board';
 import { decimalSeparatorFor, compactSaveCount, type PlaylistStampProps } from '../../lib/playlists/playlist-stamp';
-import { coverBoardAspect, coverRenderBox } from './playlist-cover-layout';
+import { coverBoardAspect } from './playlist-cover-layout';
 import { coverStampGeometry, type CoverStampContent, type CoverStampGeometry } from './playlist-cover-stamp-layout';
 import { PlaylistCoverStamp } from './PlaylistCoverStamp';
 import {
@@ -41,6 +39,7 @@ import {
   type GradeCoverSpec,
   type GradeCoverSurface,
 } from './playlist-grade-cover-layout';
+import { CoverPlate } from './CoverPlate';
 import { PlaylistCover } from './PlaylistCover';
 import { resolvePlaylistEmojiIcon } from './playlist-icon';
 
@@ -392,54 +391,6 @@ function GradeCoverBody({
   );
 }
 
-type CoverPlateProps = {
-  render: PlaylistCoverRender;
-  plate: GradeCoverPlate;
-  onArtError: (error: unknown) => void;
-};
-
-/** A cover's veil: none, so the gradient shows between the holds. */
-export const COVER_VEIL_OPACITY = 0;
-/** The unlit holds on a cover: dimmed, so the lit climb stands out. The lit holds draw at full strength. */
-export const COVER_UNLIT_HOLD_OPACITY = 0.4;
-
-/**
- * One climb on its board, standing straight on the plate's bottom edge. See-through:
- * no panel, wash or shadow behind it, so only the holds draw on the gradient,
- * the unlit ones at {@link COVER_UNLIT_HOLD_OPACITY}. Covers only: the climb list and
- * the player draw their boards as before.
- */
-export const CoverPlate = memo(function CoverPlate({ render, plate, onArtError }: CoverPlateProps) {
-  const box = useMemo(() => coverRenderBox(render, plate.width, plate.height), [render, plate.width, plate.height]);
-  const frame = useMemo(
-    () => ({ left: plate.left, top: plate.top, width: plate.width, height: plate.height }),
-    [plate.left, plate.top, plate.width, plate.height],
-  );
-  if (!box) {
-    return null;
-  }
-  return (
-    <View style={[styles.plate, frame]}>
-      <ClimbListThumbnail
-        climbUuid={render.climbUuid}
-        frames={render.frames}
-        boardName={render.boardName}
-        layoutId={render.layoutId}
-        sizeId={render.sizeId}
-        setIds={render.setIds}
-        size={box}
-        cornerRadius={0}
-        placeholderColor="transparent"
-        maxVeilOpacity={COVER_VEIL_OPACITY}
-        backgroundOpacity={COVER_UNLIT_HOLD_OPACITY}
-        renderWidth={LIST_RENDER_WIDTH_FLOOR}
-        loadSprayWall={false}
-        onArtError={onArtError}
-      />
-    </View>
-  );
-});
-
 type GradeLockupProps = {
   kicker: string;
   layout: GradeCoverLayout;
@@ -541,7 +492,6 @@ const styles = StyleSheet.create({
     opacity: GRAIN_OPACITY,
   },
   // The art is floored to whole points: sit it on the plate's bottom edge, not a hair above.
-  plate: { position: 'absolute', alignItems: 'center', justifyContent: 'flex-end' },
   lockup: { position: 'absolute' },
   // Full white: at 92% the kicker fell to 4.1:1 on the lightest grade grounds, under the 4.5:1 small type needs.
   kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },

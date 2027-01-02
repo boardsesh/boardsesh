@@ -16,6 +16,8 @@ import { useAuth } from '../../../providers/auth-provider';
 
 /** Trending is worked out nightly and New is cached for an hour on the server. */
 const STALE_MS = 15 * 60 * 1000;
+/** Of each list. The rest is behind See all. */
+const CLIMBS = 10;
 
 export type BoardWeek = GetWeekOnBoardQueryResponse['weekOnBoard'] & {
   /** The board the lists are for, the one in Home's bar. */
@@ -65,7 +67,7 @@ export function useBoardWeek({ asks = true }: { asks?: boolean } = {}): BoardWee
       const { uuid, sizeId, angle } = askedFor as UserBoard;
       const response = await getHttpClient().request<GetWeekOnBoardQueryResponse, GetWeekOnBoardQueryVariables>(
         GET_WEEK_ON_BOARD,
-        { input: { boardUuid: uuid, sizeId, angle, limit: 3 } },
+        { input: { boardUuid: uuid, sizeId, angle, limit: CLIMBS } },
       );
       return response.weekOnBoard;
     },
