@@ -15,8 +15,8 @@ export const SAMSUNG_TV = '[TV] Samsung 7 Series (55)';
 
 /** As `createBoardseshBeaconUid` makes them: our namespace and a random instance. */
 export const ourBeaconUid = () => `3d93240b5ca7df37409d${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-/** A device name that ends in a serial number, so it counts as unique. */
-export const plugName = () => `ShellyPlug-1${randomUUID().replaceAll('-', '').slice(0, 11)}`;
+/** A name that ends in the device's own address, so it counts alone. */
+export const plugName = () => `ShellyPlug-1a${randomUUID().replaceAll('-', '').slice(0, 10)}`;
 
 type BoardOverrides = Partial<typeof schema.userBoards.$inferInsert>;
 

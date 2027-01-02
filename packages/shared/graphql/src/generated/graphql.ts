@@ -6420,8 +6420,8 @@ export type GymBeacon = {
   identity: Scalars['String']['output'];
   kind: GymBeaconKind;
   /**
-   * Other devices broadcast the same, here or at another gym. Phones then want a second
-   * sign: their location near the gym, or another of its devices.
+   * Other devices may broadcast the same. Phones then want a second sign: their location
+   * near the gym, or a device of the gym that only it has.
    */
   needsSecondSign: Scalars['Boolean']['output'];
   place: GymBeaconPlace;

@@ -300,6 +300,10 @@ export const socialGymOwnerReassignMutations = {
 
       // What the last owner told the climbers is not the next one's to answer for.
       await clearStaffContent(tx, gym.id, performedBy);
+      // With no staff nobody can look after the devices. The next owner keeps them: they are still on the wall.
+      if (validated.newOwnerId === SYSTEM_BOARD_OWNER_ID) {
+        await tx.delete(dbSchema.gymBeacons).where(eq(dbSchema.gymBeacons.gymId, gym.id));
+      }
 
       return {
         gymUuid: gym.uuid,

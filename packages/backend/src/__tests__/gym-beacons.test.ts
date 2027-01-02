@@ -5,6 +5,7 @@ import { db } from '../db/client';
 import { SYSTEM_BOARD_OWNER_ID } from '../graphql/resolvers/board-presence/shared';
 import { gymClaimProbationEndsAt } from '../graphql/resolvers/social/gym-claim-guardrails';
 import { applyGymClaim } from '../graphql/resolvers/social/gym-claims';
+import { gymBeaconFieldResolvers } from '../graphql/resolvers/social/gym-beacons';
 import { GYM_BEACONS_MAX } from '../graphql/resolvers/social/gym-beacons/write';
 import { resetGymBeaconsFlagForTests } from '../services/gym-beacons-flag';
 import { resetAllRateLimits } from '../utils/rate-limiter';
@@ -21,7 +22,7 @@ import {
   SAMSUNG_TV,
   turnBeacons,
 } from './helpers/gym-beacon-world';
-import { addGym, addPerson, addSystemOwner, code } from './helpers/gym-notice-world';
+import { addGym, addPerson, addSystemOwner, as, code } from './helpers/gym-notice-world';
 
 const { gymBeacons, gymClaims, gymMembers, userBoards } = schema;
 
@@ -69,14 +70,15 @@ describe('registering a device', () => {
     expect(await beaconRows(gym.id)).toMatchObject([{ addedByUserId: owner }, { addedByUserId: owner }]);
   });
 
-  it('wants a second sign once another live gym has the same device, and not before', async () => {
+  it('wants a second sign once another gym has the same device, and not before', async () => {
     const identity = plugName();
     await add(gym.uuid, owner, { kind: 'NAME', identity });
     expect(await beacons(gym.uuid, owner)).toMatchObject([{ needsSecondSign: false }]);
     const elsewhere = await addGym(climber);
     expect(await add(elsewhere.uuid, climber, { kind: 'NAME', identity })).toMatchObject({ needsSecondSign: true });
     expect(await beacons(gym.uuid, owner)).toMatchObject([{ needsSecondSign: true }]);
-    await db.update(schema.gyms).set({ deletedAt: new Date() }).where(eq(schema.gyms.id, elsewhere.id));
+    // From a gym climbers can't find, nobody can make another gym's device common.
+    await db.update(schema.gyms).set({ isPublic: false }).where(eq(schema.gyms.id, elsewhere.id));
     expect(await beacons(gym.uuid, owner)).toMatchObject([{ needsSecondSign: false }]);
   });
 
@@ -108,7 +110,11 @@ describe('registering a device', () => {
       await addBoard(gym.id, owner, { deletedAt: new Date() }),
       await addBoard(elsewhere.id, climber),
       await addBoard(null, owner),
+      await addBoard(gym.id, owner),
     ];
+    await db
+      .insert(schema.resourcePrivacy)
+      .values({ kind: 'board', resourceId: hidden[5].uuid, ownerId: owner, audience: 'only_me' });
     for (const board of hidden) {
       await expect(add(gym.uuid, owner, { boardUuid: board.uuid })).rejects.toEqual(code('BAD_USER_INPUT'));
     }
@@ -164,6 +170,13 @@ describe('who can manage devices', () => {
     const listed = await addGym(climber, { isClaimed: false });
     expect(await canManage(listed.uuid, climber)).toBe(false);
     await expect(add(listed.uuid, climber)).rejects.toEqual(code('GYM_HAS_NO_STAFF'));
+  });
+
+  it('is settled by the listing state where the gym brings one, and only to refuse', async () => {
+    const field = gymBeaconFieldResolvers.viewerCanManageGymBeacons;
+    expect(await field({ uuid: gym.uuid, listingState: 'UNCLAIMED' }, null, as(owner))).toBe(false);
+    expect(await field({ uuid: gym.uuid, listingState: 'RUN_BY_GYM' }, null, as(owner))).toBe(true);
+    expect(await field({ uuid: gym.uuid, listingState: 'RUN_BY_GYM' }, null, as(climber))).toBe(false);
   });
 
   it('waits for the end of probation to add or move, and never to remove', async () => {

@@ -37,17 +37,31 @@ describe('normalizeBeaconName', () => {
   it('drops padding and keeps the case', () => {
     expect(normalizeBeaconName('  [TV]  Samsung 7\u200b Series\u0000\u0000')).toBe('[TV] Samsung 7 Series');
   });
+  it('gives the same back for a name it cleaned before', () => {
+    const once = normalizeBeaconName('Cafe\u200d\u0301 TV');
+    expect(once).toBe('Caf\u00e9 TV');
+    expect(normalizeBeaconName(once!)).toBe(once);
+  });
   it.each(['', 'TV', '\u0000\u0000\u0000', 'x'.repeat(65)])('refuses %j', (name) =>
     expect(normalizeBeaconName(name)).toBeNull(),
   );
 });
 
 describe('isCommonIdentity', () => {
-  it.each(['[TV] Samsung 7 Series (55)', 'LG webOS TV UP7500', 'BlueCharm_124', 'Front-facade', 'Beacon-000000'])(
-    'name %s needs a second sign',
-    (name) => expect(isCommon('name', name)).toBe(true),
-  );
-  it.each(['ShellyPlug-a8032abe54dc', 'KBPro_492817', 'Sign #7F03A2'])('name %s counts alone', (name) =>
+  it.each([
+    '[TV] Samsung 7 Series (55)',
+    'LG webOS TV UP7500',
+    'TCL 55C825',
+    'Front-facade',
+    'KBPro_492817',
+    'Beacon-000001',
+    'Sign #7F03A2',
+    'Polar H10 9A3F21B7',
+    'ESP32-112233445566',
+    'Sensor-aabbccddeeff',
+    'Sensor-0123456789ab',
+  ])('name %s needs a second sign', (name) => expect(isCommon('name', name)).toBe(true));
+  it.each(['ShellyPlug-a8032abe54dc', 'shellyplus1-A8032ABE54DC'])('name %s counts alone', (name) =>
     expect(isCommon('name', name)).toBe(false),
   );
   it('trusts an ID of ours', () => {
@@ -60,9 +74,10 @@ describe('isCommonIdentity', () => {
     ).toBe(false);
   });
   it.each([
-    ['a factory namespace', '6b6b6d636e2e636f6d015f02c81e9ab4'],
-    ['a sample namespace', 'edd1ebeac04e5defa0175f02c81e9ab4'],
-    ['a counted instance', `${BOARDSESH_BEACON_NAMESPACE}000000000001`],
+    ['a factory ID', '6b6b6d636e2e636f6d015f02c81e9ab4'],
+    ['an ID from an example', '00112233445566778899aabbccddeeff'],
+    ['a counted instance', `${BOARDSESH_BEACON_NAMESPACE}000000001001`],
+    ['a typed instance', `${BOARDSESH_BEACON_NAMESPACE}123456789abc`],
     ['zeros', '0'.repeat(32)],
     ['a repeated instance', `${BOARDSESH_BEACON_NAMESPACE}ffffffffffff`],
   ])('treats %s as common', (_, uid) => expect(isCommon('eddystone', uid)).toBe(true));

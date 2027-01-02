@@ -1,11 +1,11 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { isCommonIdentity } from '@boardsesh/gym-beacons';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import type { GymBeacon } from '@boardsesh/shared-schema/generated';
+import type { GymBeacon, GymListingState } from '@boardsesh/shared-schema/generated';
 import type { DbTransaction } from '../../../../db/after-commit';
 import { db } from '../../../../db/client';
-import { listedAtGym, sharedIdentityCondition } from '../../../../lib/gym-beacon-file/query';
+import { listedAtGym, readCountingBeacons } from '../../../../lib/gym-beacon-file/query';
 import { canUseGymBeacons } from '../../../../services/gym-beacons-flag';
 import { UUIDSchema } from '../../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
@@ -19,24 +19,28 @@ type Executor = typeof db | DbTransaction;
 /** This gym's devices, oldest first, or the one asked for. */
 export async function readGymBeacons(gymId: number, executor: Executor = db, beaconId?: string): Promise<GymBeacon[]> {
   const found = await executor
-    .select({
-      beacon: gymBeacons,
-      boardUuid: userBoards.uuid,
-      boardName: userBoards.name,
-      isShared: sql<boolean>`${sharedIdentityCondition()}`,
-    })
+    .select({ beacon: gymBeacons, boardUuid: userBoards.uuid, boardName: userBoards.name })
     .from(gymBeacons)
     .leftJoin(userBoards, and(eq(userBoards.id, gymBeacons.boardId), listedAtGym(sql`${gymBeacons.gymId}`)))
     .where(and(eq(gymBeacons.gymId, gymId), beaconId ? eq(gymBeacons.id, beaconId) : undefined))
     .orderBy(asc(gymBeacons.createdAt), asc(gymBeacons.id));
-  return found.map(({ beacon, boardUuid, boardName, isShared }) => ({
+  if (found.length === 0) {
+    return [];
+  }
+  const identities = found.map(({ beacon }) => beacon.identity);
+  const elsewhere = await readCountingBeacons(
+    and(ne(gymBeacons.gymId, gymId), inArray(gymBeacons.identity, identities)),
+    executor,
+  );
+  const sharedWithAnotherGym = new Set(elsewhere.map(({ kind, identity }) => `${kind}:${identity}`));
+  return found.map(({ beacon, boardUuid, boardName }) => ({
     uuid: beacon.id,
     kind: beacon.kind === 'eddystone' ? 'EDDYSTONE' : 'NAME',
     identity: beacon.identity,
     deviceName: beacon.deviceName,
     place: beacon.boardId === null ? 'RECEPTION' : 'BOARD',
     board: boardUuid !== null && boardName !== null ? { uuid: boardUuid, name: boardName } : null,
-    needsSecondSign: isShared || isCommonIdentity(beacon),
+    needsSecondSign: isCommonIdentity(beacon) || sharedWithAnotherGym.has(`${beacon.kind}:${beacon.identity}`),
     createdAt: beacon.createdAt.toISOString(),
   }));
 }
@@ -66,10 +70,14 @@ export const gymBeaconsQuery = async (
   return managed ? readGymBeacons(managed.gymId) : [];
 };
 
+/** `enrichGym` has worked out `listingState` already, which spares a list of gyms the queries. */
+type GymParent = { uuid: string; listingState?: GymListingState };
+
 export const gymBeaconFieldResolvers = {
   viewerCanManageGymBeacons: async (
-    { uuid }: { uuid: string },
+    { uuid, listingState }: GymParent,
     _args: unknown,
     ctx: ConnectionContext,
-  ): Promise<boolean> => (await canManage(uuid, ctx)) !== null,
+  ): Promise<boolean> =>
+    (listingState === undefined || listingState === 'RUN_BY_GYM') && (await canManage(uuid, ctx)) !== null,
 };

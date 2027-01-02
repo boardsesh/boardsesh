@@ -35,8 +35,9 @@ export function normalizeEddystoneUid(uid: string): string | null {
 /** An advertised name without the padding some devices add. Case stays: it is part of the name. Null when unusable. */
 export function normalizeBeaconName(name: string): string | null {
   const cleaned = name
-    .normalize('NFC')
     .replace(/[\p{Cc}\p{Cf}]/gu, '')
+    // After the removals, which can bring a letter and its accent together.
+    .normalize('NFC')
     .replace(/\s+/g, ' ')
     .trim();
   const length = Array.from(cleaned).length;

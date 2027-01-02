@@ -1,8 +1,9 @@
-import { and, asc, eq, exists, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
-import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { QueryBuilder } from 'drizzle-orm/pg-core';
 import type { BeaconIdentity } from '@boardsesh/gym-beacons';
-import { gymBeacons, gyms, userBoards } from '@boardsesh/db/schema';
+import { gymBeacons, gymMembers, gyms, userBoards } from '@boardsesh/db/schema';
 import { SYSTEM_BOARD_OWNER_ID } from '@boardsesh/shared-schema';
+import type { DbTransaction } from '../../db/after-commit';
 import { db } from '../../db/client';
 import { gymBoardListingConditions } from '../../graphql/resolvers/social/gym-discovery-filters';
 import { ownerHoldsClaimOrHandoverColumn } from '../../graphql/resolvers/social/gym-run-by-staff';
@@ -12,8 +13,6 @@ export type GymBeaconFileRow = BeaconIdentity & {
   gymId: number;
   /** Null for a device that only says which gym it is. */
   boardUuid: string | null;
-  /** Another gym registered the same device, so on its own it says nothing. */
-  isShared: boolean;
 };
 
 export type GymBeaconFileGymRow = {
@@ -24,34 +23,14 @@ export type GymBeaconFileGymRow = {
   longitude: number | null;
 };
 
+/** A live board at a gym, also one that climbers can't see. */
+export type GymBeaconFileBoardRow = { gymId: number; uuid: string; isListed: boolean; isGymsOwn: boolean };
+
 export type GymBeaconFileRows = {
   beacons: GymBeaconFileRow[];
   gyms: GymBeaconFileGymRow[];
-  /** Every board a signed-out climber sees at those gyms. */
-  boards: { gymId: number; uuid: string }[];
+  boards: GymBeaconFileBoardRow[];
 };
-
-const otherBeacons = alias(gymBeacons, 'other_gym_beacons');
-const otherGyms = alias(gyms, 'other_gyms');
-
-/** For a query over `gym_beacons`: another live gym registered a device that broadcasts the same. */
-export function sharedIdentityCondition(): SQL {
-  return exists(
-    new QueryBuilder()
-      .select({ one: sql`1` })
-      .from(otherBeacons)
-      .innerJoin(otherGyms, eq(otherGyms.id, otherBeacons.gymId))
-      .where(
-        and(
-          eq(otherBeacons.kind, gymBeacons.kind),
-          eq(otherBeacons.identity, gymBeacons.identity),
-          ne(otherBeacons.gymId, gymBeacons.gymId),
-          isNull(otherGyms.deletedAt),
-          isNull(otherGyms.mergedIntoGymId),
-        ),
-      ),
-  );
-}
 
 /**
  * For a query over `user_boards`: a board climbers can see at this gym, as a
@@ -72,31 +51,52 @@ const gymScope = () =>
     ownerHoldsClaimOrHandoverColumn(),
   );
 
-/** Every device that counts today. One whose board left the gym is skipped until staff move it. */
-export async function loadGymBeaconFileRows(): Promise<GymBeaconFileRows> {
-  const found = await db
+/**
+ * The devices that count today, all or those that match. One whose board left the
+ * gym is skipped until staff move it. Nothing else makes another gym's device
+ * common either, so nobody can do that from a gym climbers can't find.
+ */
+export function readCountingBeacons(
+  where?: SQL,
+  executor: typeof db | DbTransaction = db,
+): Promise<GymBeaconFileRow[]> {
+  return executor
     .select({
       gymId: gymBeacons.gymId,
-      boardId: gymBeacons.boardId,
       boardUuid: userBoards.uuid,
       kind: gymBeacons.kind,
       identity: gymBeacons.identity,
-      isShared: sql<boolean>`${sharedIdentityCondition()}`,
     })
     .from(gymBeacons)
     .innerJoin(gyms, eq(gyms.id, gymBeacons.gymId))
     .leftJoin(userBoards, and(eq(userBoards.id, gymBeacons.boardId), listedAtGym(sql`${gymBeacons.gymId}`)))
-    .where(gymScope())
+    .where(and(gymScope(), or(isNull(gymBeacons.boardId), isNotNull(userBoards.id)), where))
     .orderBy(asc(gymBeacons.gymId), asc(gymBeacons.createdAt), asc(gymBeacons.id));
-  const beacons = found.flatMap(({ boardId, ...beacon }) =>
-    boardId !== null && beacon.boardUuid === null ? [] : [beacon],
+}
+
+/** The board's owner also runs the gym, or it came from a sync. Any climber can list their own board at a gym. */
+const isGymsOwnBoard = () =>
+  or(
+    eq(userBoards.ownerId, SYSTEM_BOARD_OWNER_ID),
+    eq(userBoards.ownerId, gyms.ownerId),
+    inArray(
+      userBoards.ownerId,
+      new QueryBuilder()
+        .select({ userId: gymMembers.userId })
+        .from(gymMembers)
+        .where(and(eq(gymMembers.gymId, gyms.id), inArray(gymMembers.role, ['admin', 'editor']))),
+    ),
   );
+
+/** Everything the public file is made of. */
+export async function loadGymBeaconFileRows(): Promise<GymBeaconFileRows> {
+  const beacons = await readCountingBeacons();
   const gymIds = [...new Set(beacons.map((beacon) => beacon.gymId))];
   if (gymIds.length === 0) {
     return { beacons, gyms: [], boards: [] };
   }
 
-  const [gymRows, boardRows] = await Promise.all([
+  const [gymRows, boards] = await Promise.all([
     db
       .select({
         id: gyms.id,
@@ -109,14 +109,15 @@ export async function loadGymBeaconFileRows(): Promise<GymBeaconFileRows> {
       .where(inArray(gyms.id, gymIds))
       .orderBy(asc(gyms.id)),
     db
-      .select({ gymId: userBoards.gymId, uuid: userBoards.uuid })
+      .select({
+        gymId: gyms.id,
+        uuid: userBoards.uuid,
+        isListed: sql<boolean>`(${and(...gymBoardListingConditions())}) IS TRUE`,
+        isGymsOwn: sql<boolean>`(${isGymsOwnBoard()}) IS TRUE`,
+      })
       .from(userBoards)
-      .where(and(inArray(userBoards.gymId, gymIds), ...gymBoardListingConditions()))
-      .orderBy(asc(userBoards.id)),
+      .innerJoin(gyms, eq(gyms.id, userBoards.gymId))
+      .where(and(inArray(gyms.id, gymIds), isNull(userBoards.deletedAt))),
   ]);
-  return {
-    beacons,
-    gyms: gymRows,
-    boards: boardRows.flatMap(({ gymId, uuid }) => (gymId === null ? [] : [{ gymId, uuid }])),
-  };
+  return { beacons, gyms: gymRows, boards };
 }

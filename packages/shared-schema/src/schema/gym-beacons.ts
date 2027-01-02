@@ -37,8 +37,8 @@ export const gymBeaconsTypeDefs = /* GraphQL */ `
     """
     board: GymBeaconBoard
     """
-    Other devices broadcast the same, here or at another gym. Phones then want a second
-    sign: their location near the gym, or another of its devices.
+    Other devices may broadcast the same. Phones then want a second sign: their location
+    near the gym, or a device of the gym that only it has.
     """
     needsSecondSign: Boolean!
     createdAt: String!
