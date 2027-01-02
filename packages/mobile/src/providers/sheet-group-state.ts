@@ -22,22 +22,15 @@ export type GroupState = {
   presentedId: string | null;
   inFlight: InFlight | null;
   /** An iOS dismiss that settled on the ceiling. No present until it is gone (LATE_DISMISS_HOLD_MS). */
-  lateDismiss: {
-    id: string;
-    timer: ReturnType<typeof setTimeout>;
-    /** What `SheetCoordinator.whenGone` was given meanwhile. */
-    whenGone: (() => void)[];
-  } | null;
+  lateDismiss: { id: string; timer: ReturnType<typeof setTimeout> } | null;
 };
 
 /** A sheet of this group may still be on the screen. */
 export const isOnScreen = ({ presentedId, inFlight, lateDismiss }: GroupState) =>
   presentedId !== null || inFlight !== null || lateDismiss !== null;
 
-/** Ends the wait for a late dismiss. Returns what waited for it, for the caller to run. */
-export function takeLateDismiss(state: GroupState): (() => void)[] {
-  const late = state.lateDismiss;
-  clearTimeout(late?.timer);
+/** Ends the wait for a late dismiss. */
+export function endLateDismiss(state: GroupState): void {
+  clearTimeout(state.lateDismiss?.timer);
   state.lateDismiss = null;
-  return late?.whenGone ?? [];
 }

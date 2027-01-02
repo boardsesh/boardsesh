@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useNativeGlass } from '../../hooks/use-native-glass';
 import { useTheme } from '../../providers/theme-provider';
@@ -15,6 +15,8 @@ export function useOpenHalfPicker(returnTo: BoardReturnTo) {
   const { systemColors } = useTheme();
   const background = useNativeGlass() ? 'transparent' : systemColors.background;
   const isFocused = useIsFocused();
+  const canOpen = useRef(isFocused);
+  canOpen.current = isFocused;
   useEffect(() => {
     if (!isFocused) {
       cancelHalfPicker();
@@ -24,7 +26,8 @@ export function useOpenHalfPicker(returnTo: BoardReturnTo) {
 
   return useCallback(
     (gymRow: PickerGymRowRequest) => {
-      if (requestHalfPicker({ background })) {
+      // The opener stays in reach of a finger while the picker slides over it.
+      if (canOpen.current && requestHalfPicker({ background })) {
         router.push({ pathname: '/boards', params: { returnTo, ...pickerGymRowParams(gymRow) } });
       }
     },

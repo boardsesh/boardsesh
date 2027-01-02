@@ -5,12 +5,15 @@ import { createElement, type ReactNode } from 'react';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import type { GymBoardCover } from '../../../src/components/board-discovery/gym-board-covers';
+import type { BoardCardMenu } from '../../../src/components/board-discovery/BoardDiscoveryCardView';
+import type { GymRowBoard } from '../../../src/components/board-discovery/GymBoardCovers';
 
 type Children = { children?: ReactNode };
 type Item = { key: string };
 type CoversProps = {
-  covers: GymBoardCover[];
+  boards: GymRowBoard[];
+  menu?: BoardCardMenu;
+  menuKeys?: ReadonlySet<string>;
   isLoading: boolean;
   onSelect: (board: UserBoard, position: number) => void;
 };
@@ -21,6 +24,8 @@ const taps = vi.hoisted(() => ({
   dismissTo: vi.fn(),
   track: vi.fn(),
   setActiveBoard: vi.fn(async () => {}),
+  tellCrew: vi.fn(),
+  clearBoardOverride: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
   params: {} as Record<string, string>,
@@ -201,6 +206,13 @@ vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
 vi.mock('../../../src/providers/queue-provider', () => ({
   useQueueActions: () => ({ clearSession: vi.fn(async () => {}) }),
 }));
+vi.mock('../../../src/providers/drawer-host-provider', () => ({
+  useDrawerHost: () => ({ clearBoardOverride: taps.clearBoardOverride }),
+}));
+vi.mock('../../../src/providers/use-session-board-broadcast', () => ({
+  useSessionBoardBroadcast: () => taps.tellCrew,
+}));
+vi.mock('../../../src/lib/announce-queued', () => ({ announceQueued: vi.fn() }));
 vi.mock('../../../src/providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: true, refreshAuthState: vi.fn() }),
 }));
@@ -255,7 +267,7 @@ const GARAGE = board('garage', 'Garage', { ownerId: 'me', isOwned: true });
 const FAR = board('far', 'The far one', { gymUuid: 'far-gym', gymName: 'Far gym' });
 
 const coversProps = () => drawn.covers as CoversProps | null;
-const coverUuids = () => coversProps()?.covers.map((cover) => cover.board.uuid);
+const coverUuids = () => coversProps()?.boards.map(({ cover }) => cover.board.uuid);
 const keys = (items: Item[]) => items.map(({ key }) => key);
 const inRangeContent = () => (drawn.inRange as InRangeProps | null)?.view.content;
 const show = () => render(createElement(BoardSelection));
@@ -297,6 +309,33 @@ it('goes back to Home after a pick, which counts as one from the row', async () 
     'Board Picker Selection Completed',
     expect.objectContaining({ pickSource: 'gym_walls', section: 'gym_row', position: 1 }),
   );
+});
+
+it('lets go of a climb’s board and tells the crew, as a move inside the gym does elsewhere', async () => {
+  show();
+  act(() => coversProps()?.onSelect(MOON, 1));
+  await waitFor(() => expect(taps.tellCrew).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'moon' })));
+  expect(taps.clearBoardOverride).toHaveBeenCalledOnce();
+});
+
+it('has the same menu on a cover as on a row, for the boards that are the climber’s', async () => {
+  show();
+  const { menu, menuKeys, boards } = coversProps() ?? {};
+  expect(menu?.capabilities).toMatchObject({ canPin: true, canOpenDetails: true, canManage: true });
+  expect(boards?.map(({ item }) => menuKeys?.has(item.key))).toEqual([true, true, false]);
+
+  act(() => menu?.onAction(boards![1].item, 'edit', 'menu_button'));
+  expect(taps.push).not.toHaveBeenCalled(); // Not theirs to edit.
+  const mine = { ...boards![1].item, canEdit: true };
+  act(() => menu?.onAction(mine, 'edit', 'menu_button'));
+  expect(taps.push).toHaveBeenCalledWith({ pathname: '/boards/edit', params: { boardUuid: 'moon' } });
+  expect(taps.track).toHaveBeenCalledWith('Board Card Action', {
+    action: 'edit',
+    via: 'menu_button',
+    section: 'gym_row',
+  });
+  act(() => menu?.onAction(mine, 'climb_here', 'long_press'));
+  await waitFor(() => expect(taps.setActiveBoard).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'moon' })));
 });
 
 it('has no row when something else opened it: the boards are where they always were', () => {

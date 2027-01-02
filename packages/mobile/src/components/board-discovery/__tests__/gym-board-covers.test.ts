@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { gymBoardCovers, type GymRowInput } from '../gym-board-covers';
+import { gymBoardCovers, inShownOrder, type GymRowInput } from '../gym-board-covers';
 
 const AT_GYM = { gymUuid: 'gym-1', gymName: 'Blochaus' };
 const board = (uuid: string, name: string, more: Partial<UserBoard> = {}): UserBoard =>
@@ -28,6 +28,7 @@ const row = (input: Partial<GymRowInput> = {}) =>
     activeBoard: KILTER,
     ownBoards: [],
     gymBoards: [TENSION, MOON, KILTER],
+    rememberedAngles: {},
     ...input,
   });
 const uuids = (covers: { board: UserBoard }[]) => covers.map((cover) => cover.board.uuid);
@@ -61,6 +62,17 @@ describe('the boards in the row', () => {
     expect(uuids(row({ activeBoard: bare, gymBoards: [MOON] }))).toEqual(['kilter', 'moon']);
   });
 
+  it('leave out a type this app doesn’t know, on any list', () => {
+    const unknown = board('new-make', 'The new one', { ...AT_GYM, boardType: 'no-such-board' });
+    const covers = row({ leadUuids: ['new-make', 'kilter'], ownBoards: [unknown], gymBoards: [unknown, MOON] });
+    expect(uuids(covers)).toEqual(['kilter', 'moon']);
+  });
+
+  it('lose a saved board that was taken off the gym, also when it leads', () => {
+    const removed = board('kilter', 'Kilter Board Original');
+    expect(uuids(row({ activeBoard: removed, ownBoards: [removed], gymBoards: [MOON] }))).toEqual(['moon']);
+  });
+
   it('mark nothing for a climber who never picked one', () => {
     expect(row({ activeBoard: null }).some(({ isCurrent }) => isCurrent)).toBe(false);
   });
@@ -71,9 +83,27 @@ describe('what the row says about a board', () => {
     expect(row({ activeBoard: { ...KILTER, angle: 25 }, ownBoards: [KILTER] })[0].angle).toBe('25°');
   });
 
+  it('shows the angle a pick would set: the last one on this phone, and the listed one without it', () => {
+    const fixed = board('fixed', 'Fixed', { ...AT_GYM, isAngleAdjustable: false });
+    const covers = row({ gymBoards: [MOON, TENSION, fixed], rememberedAngles: { kilter: 10, moon: 25, fixed: 25 } });
+    expect(covers.map(({ angle }) => angle)).toEqual(['40°', '25°', '40°', '40°']);
+  });
+
+  it('shows no angle it may have to take back while the last ones are still being read', () => {
+    expect(row({ rememberedAngles: null }).map(({ angle }) => angle)).toEqual(['40°', null, null]);
+  });
+
   it('tells two boards of one name apart by size', () => {
     const small = board('small', 'Homewall', { ...AT_GYM, layoutId: 8, sizeId: 17 });
     const large = board('large', 'Homewall', { ...AT_GYM, layoutId: 8, sizeId: 21 });
     expect(row({ gymBoards: [small, large] }).map(({ size }) => size)).toEqual([null, '7x10', '10x10']);
   });
+});
+
+it('keeps the boards on screen where they are, with new ones after them', () => {
+  const shown = uuids(row());
+  const afterPick = row({ leadUuids: [], activeBoard: MOON, ownBoards: [MOON], gymBoards: [FAR, TENSION, KILTER] });
+  expect(uuids(afterPick)).not.toEqual([...shown, 'far']);
+  expect(uuids(inShownOrder(afterPick, shown))).toEqual([...shown, 'far']);
+  expect(uuids(inShownOrder(row({ gymBoards: [MOON] }), shown))).toEqual(['kilter', 'moon']);
 });

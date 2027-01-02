@@ -54,6 +54,23 @@ export const STORY_COVERS_THREE: UserBoard[] = [
   storyUserBoard('moonboard-2024', { uuid: 'story-sharma-moon', name: 'MoonBoard 2024', angle: 40, ...SHARMA }),
   storyUserBoard('tension-2-mirror', { uuid: 'story-sharma-tension', name: 'Tension Board 2', angle: 35, ...SHARMA }),
 ];
+/** One of the gym's boards is a Spraywall whose holds are not checked yet. */
+export const STORY_COVERS_UNFINISHED: UserBoard[] = [
+  STORY_COVERS_THREE[0],
+  storyUserBoard('kilter-homewall-7x10', {
+    uuid: 'story-sharma-spray',
+    name: 'Training room',
+    angle: 40,
+    ...SHARMA,
+    boardType: 'spray',
+    sprayImport: {
+      wallUuid: 'story-sharma-spray',
+      versionId: 'story-sharma-spray-v1',
+      stage: 'ready',
+    } as UserBoard['sprayImport'],
+  }),
+  STORY_COVERS_THREE[1],
+];
 /** A gym with more boards than fit side by side: two with one name, and one with a name of three lines. */
 export const STORY_COVERS_BIG_GYM: UserBoard[] = [
   ...STORY_COVERS_THREE,

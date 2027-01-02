@@ -16,78 +16,88 @@ import { currentCreateClimbPresentation } from '../../components/create-climb/cr
  */
 export const REQUEST_MS = 1000;
 
-type HalfPickerRequest = {
+export type HalfPickerSheet = {
   /** The sheet's ground. Transparent lets UIKit's Liquid Glass through; where there is none it has to be opaque. */
   background: ColorValue;
 };
 
-let request: HalfPickerRequest | null = null;
-let requestTimer: ReturnType<typeof setTimeout> | undefined;
+/** The push on its way. `sheet` is null where the picker is the modal: that push too must not happen twice. */
+let opening: { sheet: HalfPickerSheet | null } | null = null;
+let openingTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** The top edge at 57% of the screen shows a gym's row of boards and the start of what is under it. */
 const DETENTS = [0.57, 1];
 
-/** An iPhone-size window. On an iPad and an open iPhone Duo a form sheet is a small card, where half of it is little. */
+/**
+ * An iPhone-size window, which an iPad in a narrow split has too. On a wide iPad and an open iPhone Duo a form sheet
+ * is a small card, where half of it is little.
+ */
 function fitsHalfPicker(): boolean {
   return Platform.OS === 'ios' && currentCreateClimbPresentation() === 'fullScreen';
 }
 
-/** False while the last request still waits for its picker: a second tap, which would put a second one on top. */
-export function requestHalfPicker(next: HalfPickerRequest): boolean {
-  if (request) {
+/**
+ * Asks for the next picker to be the half-height sheet, where the window fits one. False while the last push still
+ * waits for its picker, on every platform: a second push would put a second picker on top.
+ */
+export function requestHalfPicker(sheet: HalfPickerSheet): boolean {
+  if (opening) {
     return false;
   }
-  if (fitsHalfPicker()) {
-    request = next;
-    requestTimer = setTimeout(cancelHalfPicker, REQUEST_MS);
-  }
+  opening = { sheet: fitsHalfPicker() ? sheet : null };
+  openingTimer = setTimeout(cancelHalfPicker, REQUEST_MS);
   return true;
 }
 
 export function cancelHalfPicker(): void {
-  request = null;
-  clearTimeout(requestTimer);
+  opening = null;
+  clearTimeout(openingTimer);
 }
 
-type RootState = { routes: readonly { key: string }[] };
-type PickerScreen = {
-  route: { key?: string };
-  /** While rendering this is the state from before, so a picker on its way in is not in it yet. */
-  navigation: { getState: () => RootState };
-};
+/** What each open picker came up as, by the key of its route in the root stack. */
+const openPickers = new Map<string, HalfPickerSheet | null>();
 
-/** What each open picker came up as. `cameAfter` is the state it was pushed on. */
-const openPickers = new Map<string, { sheet: HalfPickerRequest | null; cameAfter: RootState }>();
+/** The half-height sheet this picker came up as, or null for the modal. */
+export function pickerSheetOf(routeKey: string): HalfPickerSheet | null {
+  return openPickers.get(routeKey) ?? null;
+}
 
-function forgetClosedPickers(state: RootState): void {
-  for (const [key, { cameAfter }] of openPickers) {
-    if (cameAfter !== state && !state.routes.some((route) => route.key === key)) {
-      openPickers.delete(key);
-    }
-  }
+/**
+ * Keeps the answer for as long as the picker is mounted (`use-picker-sheet.ts`), and no longer, as the router can give
+ * its key to a later one. Returns what forgets it.
+ */
+export function rememberPickerSheet(routeKey: string, sheet: HalfPickerSheet | null): () => void {
+  openPickers.set(routeKey, sheet);
+  return () => void openPickers.delete(routeKey);
+}
+
+/** The sheet as it comes up, and as it is again once nothing holds it at full height. */
+export function halfPickerOptions({ background }: HalfPickerSheet): NativeStackNavigationOptions {
+  return { sheetAllowedDetents: DETENTS, sheetGrabberVisible: true, contentStyle: { backgroundColor: background } };
+}
+
+/** The sheet at full height: a drag in a form or an editor can't move it, and no text is on glass. */
+export function heldPickerOptions(background: ColorValue): NativeStackNavigationOptions {
+  return { sheetAllowedDetents: [1], sheetGrabberVisible: false, contentStyle: { backgroundColor: background } };
 }
 
 /**
  * The root stack's options for `/boards`. Decided once for each opening: a screen can't change its presentation while
- * it is up.
+ * it is up. Runs while rendering, so it reads the route it is given and not the navigation state, which would be the
+ * one from before.
  */
-export function boardPickerRouteOptions({ route, navigation }: PickerScreen): NativeStackNavigationOptions {
-  const { key } = route;
-  const state = navigation.getState();
-  forgetClosedPickers(state);
+export function boardPickerRouteOptions({ route: { key } }: { route: { key?: string } }): NativeStackNavigationOptions {
   if (key !== undefined && !openPickers.has(key)) {
-    openPickers.set(key, { sheet: request, cameAfter: state });
+    openPickers.set(key, opening?.sheet ?? null);
   }
-  const sheet = key === undefined ? null : openPickers.get(key)?.sheet;
+  const sheet = key === undefined ? null : pickerSheetOf(key);
   if (!sheet) {
     return { presentation: 'modal', headerShown: false };
   }
   return {
     presentation: 'formSheet',
     headerShown: false,
-    sheetAllowedDetents: DETENTS,
     sheetInitialDetentIndex: 0,
-    sheetGrabberVisible: true,
-    contentStyle: { backgroundColor: sheet.background },
+    ...halfPickerOptions(sheet),
   };
 }

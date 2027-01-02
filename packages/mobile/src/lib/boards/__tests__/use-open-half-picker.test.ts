@@ -17,11 +17,7 @@ import { useOpenHalfPicker } from '../use-open-half-picker';
 
 const ROW = { gymUuid: 'crux', leadUuids: ['kilter', 'moon'] };
 let pickers = 0;
-const nextPicker = () =>
-  boardPickerRouteOptions({
-    route: { key: `boards-${(pickers += 1)}` },
-    navigation: { getState: () => ({ routes: [] }) },
-  });
+const nextPicker = () => boardPickerRouteOptions({ route: { key: `boards-${(pickers += 1)}` } });
 const mount = () => renderHook(() => useOpenHalfPicker('/(tabs)/home'));
 
 beforeEach(() => {
@@ -53,6 +49,19 @@ it('pushes once for two quick taps', () => {
   result.current(ROW);
   result.current(ROW);
   expect(push).toHaveBeenCalledOnce();
+});
+
+it('pushes nothing for a tap that lands while the picker comes up over it', () => {
+  const { result, rerender } = mount();
+  result.current(ROW);
+  phone.isFocused = false;
+  rerender();
+  result.current(ROW);
+  expect(push).toHaveBeenCalledOnce();
+  phone.isFocused = true;
+  rerender();
+  result.current(ROW);
+  expect(push).toHaveBeenCalledTimes(2);
 });
 
 it('takes the request back when another screen covers the opener', () => {

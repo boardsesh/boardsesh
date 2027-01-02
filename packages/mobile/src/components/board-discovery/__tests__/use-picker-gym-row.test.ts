@@ -9,6 +9,7 @@ const phone = vi.hoisted(() => ({
   gymBoards: undefined as unknown[] | undefined,
   isGymError: false,
   askedFor: [] as (string | null)[],
+  angles: {} as Record<string, number>,
 }));
 vi.mock('react-native', () => ({ useWindowDimensions: () => ({ fontScale: phone.fontScale }) }));
 vi.mock('expo-router', () => ({ useLocalSearchParams: () => phone.params }));
@@ -22,6 +23,18 @@ vi.mock('../../../lib/graphql/hooks', () => ({
       isFetching: false,
     };
   },
+}));
+
+vi.mock('../../../hooks/use-board-visibility', () => ({
+  useIsBoardConfigVisible: () => isVisible,
+}));
+const isVisible = vi.hoisted(
+  () =>
+    ({ uuid }: { uuid?: string }) =>
+      uuid !== 'hidden',
+);
+vi.mock('../../../lib/boards/use-remembered-board-angles', () => ({
+  useRememberedBoardAngles: () => phone.angles,
 }));
 
 import { usePickerGymRow } from '../use-picker-gym-row';
@@ -127,4 +140,45 @@ describe('while the gym’s list is out', () => {
     expect(result.current).toMatchObject({ isLoading: false });
     expect(uuids(result.current)).toEqual(['kilter', 'tension']);
   });
+});
+
+type RowInput = Parameters<typeof usePickerGymRow>[0];
+const showWith = (initialProps: Partial<RowInput>) =>
+  renderHook(
+    (props: Partial<RowInput>) =>
+      usePickerGymRow({
+        isAvailable: true,
+        activeBoard: KILTER,
+        ownBoards: [],
+        touched: { current: false },
+        ...props,
+      }),
+    { initialProps },
+  );
+
+it('keeps every board in its place when a pick makes one of them the climber’s', () => {
+  const touched = { current: true };
+  const { result, rerender } = showWith({ touched: { current: false } });
+  expect(uuids(result.current)).toEqual(['kilter', 'moon', 'tension']);
+  rerender({ touched, activeBoard: TENSION, ownBoards: [TENSION] });
+  expect(uuids(result.current)).toEqual(['kilter', 'moon', 'tension']);
+  expect(result.current?.covers.map(({ isCurrent }) => isCurrent)).toEqual([false, false, true]);
+});
+
+it.each([
+  ['adds the row when the gym turns up before a touch', false, ['kilter', 'moon', 'tension']],
+  ['adds no row in this visit when it turns up after one', true, null],
+])('%s', (_what, current, covers) => {
+  phone.params = { rowBoards: 'kilter' };
+  const touched = { current };
+  const bare = board('kilter', {});
+  const { result, rerender } = showWith({ touched, activeBoard: bare });
+  expect(result.current).toBeNull();
+  rerender({ touched, activeBoard: bare, ownBoards: [KILTER] });
+  expect(uuids(result.current) ?? null).toEqual(covers);
+});
+
+it('leaves out a board the climber has hidden, or may not see yet', () => {
+  phone.gymBoards = [board('hidden'), MOON, KILTER];
+  expect(uuids(show().result.current)).toEqual(['kilter', 'moon']);
 });

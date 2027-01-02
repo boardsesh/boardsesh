@@ -1313,7 +1313,8 @@ export const SHARED_EVENTS = {
   // | delete, via: menu_button (the ⋯ beside the title) | long_press (a hold
   // on the card or row) | accessibility (a VoiceOver or TalkBack action),
   // section: your_boards | nearby | at_gym (from 2026-11: the climber's own and
-  // followed walls in the At {gym} list) }. Fires when the row is picked, before any confirm,
+  // followed walls in the At {gym} list) | gym_row (from 2027-01: the same in the
+  // row of a gym's boards that Home's picker leads with) }. Fires when the row is picked, before any confirm,
   // so a delete counts even when the climber backs out of the dialog. A
   // climb_here pick still sends its own Board Picker Selection Completed.
   // Expected under 200 a week.

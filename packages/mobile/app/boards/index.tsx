@@ -9,9 +9,8 @@ import { addBoardRoute } from '../../src/components/board-discovery/add-board-ro
 import { useOpenGymMap } from '../../src/components/board-discovery/use-open-gym-map';
 import { AddBoardMenu } from '../../src/components/board-discovery/AddBoardMenu';
 import { AddBoardButton } from '../../src/components/board-discovery/AddBoardButton';
-import { withoutBoardsShown } from '../../src/components/board-discovery/board-card-actions';
+import { itemAllows, withoutBoardsShown } from '../../src/components/board-discovery/board-card-actions';
 import {
-  boardCardMenuAllows,
   type BoardCardManageAction,
   type BoardCardMenuAction,
   type BoardCardMenuCapabilities,
@@ -96,7 +95,8 @@ import {
 } from '../../src/lib/boards/first-board-mode';
 import { deriveLocalOnly, pickerNoticeKey } from '../../src/lib/boards/local-only';
 import { clearPendingBoardRecognition } from '../../src/lib/boards/pending-board-recognition';
-import { useActivateBoard, type BoardPickSection, type BoardPickSource } from '../../src/lib/boards/use-activate-board';
+import type { BoardPickSection, BoardPickSource } from '../../src/lib/boards/use-activate-board';
+import { usePickerActivation } from '../../src/lib/boards/use-picker-activation';
 import { pickerNearbyResultCount, useBoardPickerAnalytics } from '../../src/lib/boards/use-board-picker-analytics';
 import { useConnectivity } from '../../src/lib/connectivity/use-connectivity';
 import { isSystemBoardDeleteInsteadError } from '../../src/lib/graphql/extract-error-message';
@@ -161,28 +161,6 @@ const NEARBY_MENU_CAPABILITIES_WITH_REPORT: BoardCardMenuCapabilities = {
   ...NEARBY_MENU_CAPABILITIES,
   canReport: true,
 };
-
-/**
- * Whether a card's managing row may run: the same rule the menu drew it with
- * (`boardCardMenuAllows`), read from the item again when the row runs. Edit,
- * remove from gym and delete follow the server's flags, so gym staff can run
- * them on a board they follow; unfollow is for a board the viewer does not own.
- */
-function itemAllows(item: DiscoveryBoardItem, action: BoardCardManageAction): boolean {
-  return boardCardMenuAllows(
-    {
-      isPinned: item.isPinned === true,
-      offlineState: item.offlineState,
-      isViewerOwner: item.isViewerOwner,
-      isImport: item.sprayImport != null,
-      canEdit: item.canEdit,
-      canDelete: item.canDelete,
-      canRemoveFromGym: item.canRemoveFromGym,
-      gymName: item.gymName,
-    },
-    action,
-  );
-}
 
 /** The board type the Near you list is narrowed to, and the layout it was set in. */
 type NearbyTypeFilter = { boardType: BoardName; inFirstBoardChoice: boolean };
@@ -606,37 +584,30 @@ export default function BoardSelection() {
     }),
     [t],
   );
+  // How the top's rows and the row of a gym's boards read a board: the same state, and so the same menu.
+  const topItemOptions = useMemo(
+    () => ({
+      climbersBoardKeys: myBoardKeys,
+      offlineStateFor: boardOfflineState,
+      currentUserId,
+      pinnedOverrides,
+      importStatusStale,
+    }),
+    [myBoardKeys, boardOfflineState, currentUserId, pinnedOverrides, importStatusStale],
+  );
   const topDisplay = useMemo<PickerTopView<DiscoveryBoardItem>>(
     () =>
       mapPickerTopBoards(topView, (boards, kind) => {
         const boardsByKey = new Map(boards.map((row) => [row.key, row.board]));
         return pickerTopBoardsToItems(
           boards.map((row) => ({ ...row, board: myBoardsByUuid.get(row.board.uuid) ?? row.board })),
-          {
-            labelOptions: kind === 'at_gym' ? gymLabelOptions : labelOptions,
-            climbersBoardKeys: myBoardKeys,
-            offlineStateFor: boardOfflineState,
-            currentUserId,
-            pinnedOverrides,
-            importStatusStale,
-          },
+          { ...topItemOptions, labelOptions: kind === 'at_gym' ? gymLabelOptions : labelOptions },
         ).map((item) => {
           const board = kind === 'hero' ? boardsByKey.get(item.key) : undefined;
           return board ? withInRangeRequestCard(item, board, inRangeRequestCopy) : item;
         });
       }),
-    [
-      inRangeRequestCopy,
-      topView,
-      myBoardsByUuid,
-      myBoardKeys,
-      labelOptions,
-      gymLabelOptions,
-      boardOfflineState,
-      currentUserId,
-      pinnedOverrides,
-      importStatusStale,
-    ],
+    [inRangeRequestCopy, topView, myBoardsByUuid, topItemOptions, labelOptions, gymLabelOptions],
   );
 
   const myBoardItems = useMemo(
@@ -750,7 +721,9 @@ export default function BoardSelection() {
   });
   const chooseFirstBoardPath = useFirstBoardPickerTracking(firstBoardChoiceEntry, nearbyResultCount);
 
-  const activateBoard = useActivateBoard({
+  const activateBoard = usePickerActivation({
+    activeBoard,
+    knownBoards: myBoards,
     source: fromOnboarding ? 'onboarding' : undefined,
     returnTo: boardReturnTo,
     isLocalOnly,
@@ -1876,7 +1849,17 @@ export default function BoardSelection() {
       scrollBottomPadding={scrollBottomPadding}
       touched={touched}
       gymRowSection={
-        gymRow ? <PickerGymRowSection row={gymRow} onPick={pickBoard} onSeeGym={onSeeTopGym} /> : undefined
+        gymRow ? (
+          <PickerGymRowSection
+            row={gymRow}
+            itemOptions={topItemOptions}
+            menuCapabilities={showCardMenus ? myBoardMenuCapabilities : undefined}
+            onPick={pickBoard}
+            onDetails={openBoardDetails}
+            onMenuAction={runBoardMenuAction}
+            onSeeGym={onSeeTopGym}
+          />
+        ) : undefined
       }
       activeSprayName={activeBoard?.boardType === 'spray' ? activeBoard.name : undefined}
       onActiveBoardDetails={onActiveBoardDetails}

@@ -12,9 +12,11 @@ vi.mock('../../../src/components/PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-vi.mock('../../../src/providers/queue-provider', () => ({
-  useQueueActions: () => ({ clearSession: vi.fn(async () => {}) }),
+vi.mock('../../../src/providers/queue-provider', () => ({ useQueueActions: () => ({ clearSession: vi.fn() }) }));
+vi.mock('../../../src/providers/drawer-host-provider', () => ({
+  useDrawerHost: () => ({ clearBoardOverride: vi.fn() }),
 }));
+vi.mock('../../../src/providers/use-session-board-broadcast', () => ({ useSessionBoardBroadcast: () => vi.fn() }));
 //
 // Regression cover for #3897: with no signal the board picker used to render its
 // "No boards yet — create one" empty state. `myBoards` is a plain network query and

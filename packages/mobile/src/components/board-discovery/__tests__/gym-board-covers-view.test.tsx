@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { createElement, Fragment, type ReactNode } from 'react';
+import { createElement, Fragment, type ComponentProps, type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import type { AppMenuProps } from '../../AppMenu.types';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, { gym = '' } = {}) => [key, gym].filter(Boolean).join(' ') }),
@@ -60,6 +61,8 @@ vi.mock('../../PressableSurface', () => ({
   PressableSurface: (props: {
     children?: ReactNode;
     onPress: () => void;
+    accessibilityActions?: { name: string }[];
+    onAccessibilityAction: (event: { nativeEvent: { actionName: string } }) => void;
     accessibilityLabel: string;
     accessibilityState: { selected: boolean };
     testID: string;
@@ -71,8 +74,21 @@ vi.mock('../../PressableSurface', () => ({
         'aria-label': props.accessibilityLabel,
         'aria-pressed': props.accessibilityState.selected,
         'data-testid': props.testID,
+        'data-actions': props.accessibilityActions?.map(({ name }) => name).join(' '),
+        onDoubleClick: () => props.onAccessibilityAction({ nativeEvent: { actionName: 'details' } }),
       },
       props.children,
+    ),
+}));
+vi.mock('../../AppMenu', () => ({
+  AppMenu: ({ trigger, actions, onSelectIndex, accessibilityLabel, children }: AppMenuProps) =>
+    createElement(
+      'div',
+      { 'data-testid': trigger === 'longPress' ? 'hold-menu' : 'more-menu', 'aria-label': accessibilityLabel },
+      children,
+      actions.map(({ label }, index) =>
+        createElement('i', { key: label, 'data-row': label, onClick: () => onSelectIndex(index) }),
+      ),
     ),
 }));
 vi.mock('../../boards/BoardThumbnail', () => ({
@@ -83,8 +99,10 @@ import { coverWidthFor } from '../GymBoardCovers';
 import { PickerGymRowSection } from '../PickerGymRowSection';
 import type { PickerGymRow } from '../use-picker-gym-row';
 
-const SLAB = { uuid: 'slab' } as UserBoard;
-const CAVE = { uuid: 'cave' } as UserBoard;
+const wall = (uuid: string, more: Partial<UserBoard> = {}) =>
+  ({ uuid, name: uuid, boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40, ...more }) as UserBoard;
+const SLAB = wall('slab');
+const CAVE = wall('cave');
 const ROW: PickerGymRow = {
   gymUuid: 'crux',
   gymName: 'Crux',
@@ -98,8 +116,30 @@ const ROW: PickerGymRow = {
 };
 const onPick = vi.fn();
 const onSeeGym = vi.fn();
-const show = (more: Partial<PickerGymRow> = {}) =>
-  render(createElement(PickerGymRowSection, { row: { ...ROW, ...more }, onPick, onSeeGym }));
+const onDetails = vi.fn();
+const onMenuAction = vi.fn<ComponentProps<typeof PickerGymRowSection>['onMenuAction']>();
+const CAN_ALL = { canPin: true, canDownload: true, canOpenDetails: true, canManage: true, canReport: false };
+const NO_MENU = { itemOptions: {}, menuCapabilities: undefined };
+const show = (
+  more: Partial<PickerGymRow> = {},
+  menu: Pick<ComponentProps<typeof PickerGymRowSection>, 'itemOptions' | 'menuCapabilities'> = NO_MENU,
+) =>
+  render(
+    createElement(PickerGymRowSection, {
+      row: { ...ROW, ...more },
+      onPick,
+      onDetails,
+      onMenuAction,
+      onSeeGym,
+      ...menu,
+    }),
+  );
+/** The slab is the climber's, the cave somebody else's. */
+const MINE = { itemOptions: { climbersBoardKeys: new Set(['slab']), currentUserId: 'me' }, menuCapabilities: CAN_ALL };
+const menuRows = (testId: string) =>
+  [...screen.getByTestId(testId).querySelectorAll<HTMLElement>(':scope > [data-row]')].map(
+    ({ dataset }) => dataset.row,
+  );
 const covers = () => screen.getAllByTestId('gym-board-cover');
 
 afterEach(() => {
@@ -115,9 +155,53 @@ it('marks the board they’re on with a check and in words, not by colour alone'
 
 it('says each board in full, and a tap picks it with its place in the row', () => {
   show();
-  expect(covers().map((cover) => cover.getAttribute('aria-label'))).toEqual(['The slab, 40°', 'The cave, 10x12 · 55°']);
+  expect(covers().map((cover) => cover.getAttribute('aria-label'))).toEqual([
+    'The slab, mobile.discovery.onIt, 40°',
+    'The cave, 10x12 · 55°',
+  ]);
   fireEvent.click(covers()[1]);
   expect(onPick.mock.calls).toEqual([[CAVE, { pickSource: 'gym_walls', section: 'gym_row', position: 1 }]]);
+});
+
+it('has the picker’s board menu on the climber’s own boards, on a ⋯, a hold and for a screen reader', () => {
+  show({}, MINE);
+  expect(screen.getAllByTestId('more-menu')).toHaveLength(1);
+  expect(screen.getByTestId('more-menu').getAttribute('aria-label')).toBe('mobile.discovery.cardActionsAria');
+  expect(menuRows('more-menu')).toEqual([
+    'mobile.discovery.menu.climbHere',
+    'mobile.discovery.menu.pin',
+    'mobile.boardDetail.details',
+    'mobile.manage.unfollowRow',
+  ]);
+  expect(menuRows('hold-menu')).toEqual(menuRows('more-menu'));
+  expect(covers().map(({ dataset }) => dataset.actions)).toEqual(['pin details unfollow', undefined]);
+  // The ⋯ is beside the cover's own target, or the cover would take its tap.
+  expect(covers()[0].contains(screen.getByTestId('more-menu'))).toBe(false);
+});
+
+it('runs a menu row with the board’s place, through the row’s own pick and details', () => {
+  show({}, MINE);
+  const row = (label: string) => screen.getByTestId('more-menu').querySelector(`[data-row="${label}"]`)!;
+  fireEvent.click(row('mobile.manage.unfollowRow'));
+  expect(onPick).not.toHaveBeenCalled();
+  const [item, action, via, section] = onMenuAction.mock.calls[0];
+  expect([item.key, action, via, section.section]).toEqual(['slab', 'unfollow', 'menu_button', 'gym_row']);
+  const pick = { pickSource: 'gym_walls', section: 'gym_row', position: 0 };
+  section.select();
+  expect(onPick.mock.calls).toEqual([[SLAB, pick]]);
+  section.openDetails(item);
+  expect(onDetails.mock.calls).toEqual([[item, pick]]);
+  fireEvent.doubleClick(covers()[0]);
+  expect(onMenuAction.mock.calls[1].slice(1, 3)).toEqual(['details', 'accessibility']);
+});
+
+it('says where an unfinished Spraywall’s import is, not a size and an angle nobody can climb at', () => {
+  const sprayImport = { wallUuid: 'slab', versionId: 'v1', stage: 'ready' } as UserBoard['sprayImport'];
+  const garage = wall('slab', { boardType: 'spray', sprayImport });
+  show({ covers: [{ ...ROW.covers[0], board: garage, name: 'Garage', isCurrent: false }, ROW.covers[1]] }, MINE);
+  expect(covers()[0].textContent).toBe('GaragesprayImport.ready');
+  expect(covers()[0].getAttribute('aria-label')).toContain('sprayImport.ready');
+  expect(menuRows('more-menu')).not.toContain('mobile.discovery.menu.climbHere');
 });
 
 it('shows every board whole', () => {

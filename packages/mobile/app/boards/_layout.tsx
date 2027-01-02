@@ -10,6 +10,7 @@ import { noteFirstBoardCloseTapped } from '../../src/lib/onboarding/first-board-
 import { holdUntilLaunchReady } from '../../src/components/launch-update/hold-until-launch-ready';
 import { GymRouteStackContext } from '../../src/components/gym-page/use-gym-route-stack';
 import { sprayFlowScreenOptions } from '../../src/lib/spray/spray-flow-presentation';
+import { usePickerSheet } from '../../src/lib/boards/use-picker-sheet';
 
 /**
  * How the picker was opened, from its params, read defensively: `route.params`
@@ -53,13 +54,14 @@ function BoardsLayout() {
   const { t: tBoards } = useTranslation('boards');
   const { t: tSettings } = useTranslation('settings');
   const screenOptions = useStackScreenOptions();
+  const screenListeners = usePickerSheet();
 
   // Screens registered in this stack and the root one (the gym screens, Manage
   // access) read which they are in from here (useGymRouteStack), not from the
   // focused route.
   return (
     <GymRouteStackContext.Provider value="boards">
-      <Stack screenOptions={screenOptions}>
+      <Stack screenOptions={screenOptions} screenListeners={screenListeners}>
         <Stack.Screen
           name="index"
           options={({ route }) => {

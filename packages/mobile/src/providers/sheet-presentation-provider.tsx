@@ -41,7 +41,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { Platform } from 'react-native';
 import { getOpeningInput } from '../lib/opening-input';
 import { beginDiagnosticOperation } from '../lib/mobile-diagnostics';
-import { isOnScreen, takeLateDismiss, type GroupState } from './sheet-group-state';
+import { endLateDismiss, isOnScreen, type GroupState } from './sheet-group-state';
 import { LATE_DISMISS_HOLD_MS, SHEET_SETTLE_MS } from './sheet-settle';
 import type {
   DismissAndWaitResult,
@@ -296,7 +296,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         state.presentedId = null;
         if (viaCeiling && inFlight.expectNative) {
           const timer = setTimeout(() => releaseLateDismiss(group), LATE_DISMISS_HOLD_MS);
-          state.lateDismiss = { id: inFlight.id, timer, whenGone: [] };
+          state.lateDismiss = { id: inFlight.id, timer };
         }
         // Resolve before the consumer's onFullyDismissed callback: that callback
         // may unmount/unregister the Host, which is an abort only while a native
@@ -317,13 +317,9 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     }
 
     function releaseLateDismiss(group: PresenterGroup): void {
-      const whenGone = takeLateDismiss(groupState(group));
-      try {
-        whenGone.forEach((run) => run());
-      } finally {
-        pumpAll();
-        publishVisibility();
-      }
+      endLateDismiss(groupState(group));
+      pumpAll();
+      publishVisibility();
     }
 
     function startTransition(group: PresenterGroup, op: 'present' | 'dismiss', id: string): void {
@@ -616,15 +612,6 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           publishVisibility();
         }
         pumpAll();
-      },
-
-      whenGone(run, group = 'root') {
-        const late = groups.current.get(group)?.lateDismiss;
-        if (late) {
-          late.whenGone.push(run);
-        } else {
-          run();
-        }
       },
 
       isPresented(id) {

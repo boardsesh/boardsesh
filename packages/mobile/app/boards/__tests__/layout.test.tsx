@@ -27,16 +27,21 @@ type ScreenProps = {
 const routerMock = vi.hoisted(() => ({ back: vi.fn(), dismissTo: vi.fn(), canGoBack: vi.fn(() => true) }));
 const platformMock = vi.hoisted(() => ({ OS: 'ios', isPad: false }));
 const noteCloseTappedMock = vi.hoisted(() => vi.fn());
-const screens = vi.hoisted(() => ({ byName: new Map<string, ScreenProps>() }));
+const screens = vi.hoisted(() => ({ byName: new Map<string, ScreenProps>(), listeners: undefined as unknown }));
+const holdSheet = vi.hoisted(() => vi.fn());
 
 vi.mock('expo-router', () => {
-  const Stack = ({ children }: Children) => createElement('div', null, children);
+  const Stack = ({ children, screenListeners }: Children & { screenListeners?: unknown }) => {
+    screens.listeners = screenListeners;
+    return createElement('div', null, children);
+  };
   Stack.Screen = (props: ScreenProps) => {
     screens.byName.set(props.name, props);
     return null;
   };
   return { Stack, router: routerMock, useRouter: () => routerMock };
 });
+vi.mock('../../../src/lib/boards/use-picker-sheet', () => ({ usePickerSheet: () => holdSheet }));
 // The launch hold is covered by its own suite; here the screen renders as is.
 vi.mock('../../../src/components/launch-update/hold-until-launch-ready', () => ({
   holdUntilLaunchReady: <Screen,>(Screen: Screen) => Screen,
@@ -112,6 +117,11 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+it('lets a form or an editor on top hold the half-height sheet still', () => {
+  render(createElement(BoardsLayout));
+  expect(screens.listeners).toBe(holdSheet);
 });
 
 describe('the board picker header X', () => {

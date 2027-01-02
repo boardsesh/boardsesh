@@ -187,6 +187,10 @@ vi.mock('../../../src/components/board-discovery/GymBoardCovers', () => ({ GymBo
 vi.mock('../../../src/providers/queue-provider', () => ({
   useQueueActions: () => ({ clearSession: clearSessionMock }),
 }));
+vi.mock('../../../src/providers/drawer-host-provider', () => ({
+  useDrawerHost: () => ({ clearBoardOverride: vi.fn() }),
+}));
+vi.mock('../../../src/providers/use-session-board-broadcast', () => ({ useSessionBoardBroadcast: () => vi.fn() }));
 
 vi.mock('../../../src/lib/spray/use-spray-import-progress', () => ({
   useSprayImportProgress: (boards: Array<{ uuid: string; sprayImport?: unknown }>) => ({
