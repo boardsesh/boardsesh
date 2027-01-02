@@ -24,7 +24,8 @@ before the radio starts:
 - the app is on screen. iOS `inactive` (Control Center) holds a start but doesn't
   end a scan;
 - 30 seconds since the last scan nobody asked for, the board picker's included. A
-  quick hop out of the app and back reads the last scan again instead.
+  quick hop out of the app and back reads the last scan again instead, unless the
+  climber signed out or in since;
 
 **It never prompts.** iOS is read with `readBluetoothAuthorization()`, which
 creates no Bluetooth manager, and Android with `PermissionsAndroid.check`. Never
