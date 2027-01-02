@@ -6,42 +6,15 @@ import {
   settingsDifferences,
   WLED_APP_SLOT_BYTES,
   type JsonObject,
-  type SettingsChange,
-  type SourceProfile,
 } from '../engine';
 // Measured on a GL-C-015WL-D: Gledopto's factory settings, then the same file after an over-the-air
 // update to WLED 16.0.1 with the BLE JSON add-on (2026-11-26).
 import factoryConfig from './fixtures/gledopto-0.15.4-cfg.json';
 import updatedConfig from './fixtures/gledopto-0.15.4-to-16.0.1-ble-cfg.json';
+import { factoryProfile, measured } from './fixtures/gledopto-factory-profile';
 
 const presets = { '0': {} };
 const backup = { uri: 'file:///backup.json', config: factoryConfig as JsonObject, presets };
-const measured: SettingsChange[] = [
-  { path: 'vid', kind: 'changed' },
-  { path: 'id.inv', kind: 'removed' },
-  { path: 'nw.linked_remote', kind: 'removed' },
-  { path: 'hw.led.ledma', kind: 'removed' },
-  { path: 'hw.led.ld', kind: 'removed' },
-  { path: 'hw.led.prl', kind: 'removed' },
-  { path: 'light.tr.mode', kind: 'removed' },
-  { path: 'light.tr.fx', kind: 'removed' },
-  { path: 'light.tr.pal', kind: 'removed' },
-  { path: 'if.mqtt', kind: 'removed', feature: 'mqtt' },
-  { path: 'if.hue', kind: 'removed', feature: 'hue' },
-  { path: 'if.va', kind: 'removed', feature: 'alexa' },
-  // The IR section stays ({"sel":true}); only its pin and type go.
-  { path: 'hw.ir.pin', kind: 'removed', feature: 'ir' },
-  { path: 'hw.ir.type', kind: 'removed', feature: 'ir' },
-  { path: 'nw.espnow', kind: 'removed', feature: 'espnow' },
-  { path: 'if.sync.espnow', kind: 'removed', feature: 'espnow' },
-];
-const factoryProfile: SourceProfile = {
-  version: '0.15.4',
-  brand: 'GLEDOPTO',
-  product: 'GLEDOPTO',
-  appSlotBytes: WLED_APP_SLOT_BYTES,
-  settingsChanges: measured,
-};
 function manifestWith(settingsChanges: unknown) {
   return {
     manifestVersion: 1,

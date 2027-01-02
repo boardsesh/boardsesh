@@ -117,8 +117,18 @@ password; both are prefilled with WLED's defaults.
      wall's name). The installer writes it as WLED's device name (`id.name`) before
      the upload, trimmed as the add-on trims it: whole characters within 22 UTF-8
      bytes, without `#` and `@`. The add-on advertises `<name>#<serial>`.
+   - **Partial writes.** WLED rereads every settings section on any `/json/cfg`
+     post, not only the keys posted. WLED 0.15.4 reads a missing `hw.led.fps` as 0
+     (no frame limit) and a missing `light.gc.bri` / `light.gc.col` as 0, saved as
+     gamma off. WLED 16 falls back to its defaults instead (42 FPS, colour gamma
+     on, brightness gamma off). Each installer write therefore also carries the
+     backup's `hw.led.fps` and `light.gc`, so it changes only what it names.
+     Measured on a factory GL-C-015WL-D on 2027-01-01: writing only the name left
+     `fps` 0 and `gc.col` 1, and the settings check failed.
    - **Settings check.** Every setting in the backup must keep its value. Allowed:
-     keys WLED adds when it rewrites the file, `rev`, Wi-Fi sleep (the add-on keeps
+     keys WLED adds when it rewrites the file, `rev`, the mDNS name when it was the
+     unset `x` and WLED 16 filled in `wled-` plus the MAC's last six hex digits
+     (it saves that the next time it writes the file), Wi-Fi sleep (the add-on keeps
      modem sleep on while Bluetooth runs), unused button slots (`type` 0, every pin
      -1), a button count that only grows, the installer's two writes above, and the
      matched source profile's measured `settingsChanges` (see below). A failed check
