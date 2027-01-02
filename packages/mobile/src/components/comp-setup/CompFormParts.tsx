@@ -1,11 +1,8 @@
-import { memo, type ComponentProps, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
-import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
+import { memo, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
-import { AccessibleTextInput as TextInput } from '../AccessibleTextInput';
+import { spacing } from '../../theme/tokens';
+import { FormFootnote } from '../forms/FormParts';
 import { AppMenu } from '../AppMenu';
 import { NavigationChevron } from '../NavigationChevron';
 import { PressableSurface } from '../PressableSurface';
@@ -13,96 +10,7 @@ import type { AppMenuAction } from '../AppMenu.types';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { Text } from '../Text';
 
-// The pieces every comp setup form is built from: a keyboard-aware scroll, a
-// labelled text field with an optional counter, and a row whose value opens a
-// native menu. Saves sit in the header (useHeaderActions), never in the body.
-
-/** The scrolling body of a setup form, lifted over the keyboard on iOS. */
-export function CompFormScroll({ children, testID }: { children: ReactNode; testID?: string }) {
-  const headerHeight = useHeaderHeight();
-  const bottomChrome = useBottomChromeMetrics();
-  return (
-    <KeyboardAvoidingView
-      keyboardVerticalOffset={headerHeight}
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.content, { paddingBottom: bottomChrome.scrollBottomPadding + spacing[4] }]}
-        keyboardShouldPersistTaps="handled"
-        testID={testID}
-      >
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
-}
-
-/** A footnote under a field or group, in secondary label. */
-export function CompFootnote({ children, tone = 'secondary' }: { children: string; tone?: 'secondary' | 'error' }) {
-  const { systemColors } = useTheme();
-  return (
-    <Text
-      variant="footnote"
-      color={tone === 'error' ? systemColors.error : systemColors.secondaryLabel}
-      style={styles.footnote}
-      accessibilityRole={tone === 'error' ? 'alert' : undefined}
-    >
-      {children}
-    </Text>
-  );
-}
-
-type CompTextFieldProps = Omit<ComponentProps<typeof TextInput>, 'style'> & {
-  label: string;
-  /** "12/16" at the trailing edge of the label, red once over. */
-  counter?: { used: number; max: number; over: boolean };
-  hint?: string;
-  error?: string | null;
-  multiline?: boolean;
-};
-
-/** A labelled text field on the raised input surface. */
-export function CompTextField({ label, counter, hint, error, multiline, ...inputProps }: CompTextFieldProps) {
-  const fieldStyles = useTypographyStyles(createFieldStyles);
-  const { systemColors } = useTheme();
-  return (
-    <View style={styles.field}>
-      <View style={styles.labelRow}>
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.label}>
-          {label}
-        </Text>
-        {counter ? (
-          <Text
-            variant="footnote"
-            color={counter.over ? systemColors.error : systemColors.secondaryLabel}
-            accessibilityLiveRegion="polite"
-          >
-            {`${counter.used}/${counter.max}`}
-          </Text>
-        ) : null}
-      </View>
-      <TextInput
-        placeholderTextColor={systemColors.tertiaryLabel}
-        accessibilityLabel={label}
-        multiline={multiline}
-        {...inputProps}
-        style={[
-          fieldStyles.input,
-          multiline ? fieldStyles.multiline : null,
-          {
-            color: systemColors.label,
-            borderColor: error ? systemColors.error : systemColors.separator,
-            backgroundColor: systemColors.secondaryBackground,
-          },
-        ]}
-      />
-      {error ? <CompFootnote tone="error">{error}</CompFootnote> : null}
-      {!error && hint ? <CompFootnote>{hint}</CompFootnote> : null}
-    </View>
-  );
-}
+export { FormFootnote as CompFootnote };
 
 type CompMenuRowProps = {
   label: string;
@@ -191,7 +99,7 @@ export function CompGroup({ children, footnote }: { children: ReactNode; footnot
   return (
     <View style={styles.group}>
       <InsetGroupedList separatorInset="gutter">{children}</InsetGroupedList>
-      {footnote ? <CompFootnote>{footnote}</CompFootnote> : null}
+      {footnote ? <FormFootnote>{footnote}</FormFootnote> : null}
     </View>
   );
 }
@@ -207,12 +115,6 @@ export function CompGroupLabel({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  content: { padding: spacing[4], gap: spacing[4] },
-  field: { gap: spacing[1] },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  label: { textTransform: 'uppercase', flexShrink: 1 },
-  footnote: { marginTop: spacing[1] },
   menuRow: { flexWrap: 'wrap', justifyContent: 'space-between' },
   menuLabel: { flexShrink: 1 },
   valueRow: { justifyContent: 'space-between' },
@@ -220,15 +122,3 @@ const styles = StyleSheet.create({
   group: { gap: spacing[1] },
   groupLabel: { textTransform: 'uppercase', marginBottom: -spacing[2] },
 });
-
-const createFieldStyles = (textStyles: TypographyScale) =>
-  StyleSheet.create({
-    input: {
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[3],
-      borderRadius: borderRadius.lg,
-      borderWidth: StyleSheet.hairlineWidth,
-      fontSize: textStyles.body.fontSize,
-    },
-    multiline: { minHeight: 120, textAlignVertical: 'top' },
-  });

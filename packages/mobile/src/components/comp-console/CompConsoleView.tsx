@@ -7,7 +7,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { ArtRow } from '../ArtRow';
 import { Icon } from '../Icon';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
-import { CompFootnote, CompFormScroll, CompGroup, CompGroupLabel } from '../comp-setup/CompFormParts';
+import { FormScroll } from '../forms/FormParts';
+import { CompFootnote, CompGroup, CompGroupLabel } from '../comp-setup/CompFormParts';
 import { CompCategoryStatusPill } from '../comp-setup/CompStatusPill';
 import { CompNotices, type CompNotice } from './CompNotices';
 import { climbLabel, padName } from './judge-pad-copy';
@@ -78,7 +79,7 @@ export function CompConsoleView({
   const notices = useMemo(() => (notice ? [notice] : []), [notice]);
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
-      <CompFormScroll testID="comp-console">
+      <FormScroll testID="comp-console">
         <CompNotices notices={notices} onDismiss={onDismissNotice} testID="comp-console-notice" />
         <CompGroup footnote={isHost ? undefined : t('console.judgeNote')}>
           <InsetGroupedActionRow
@@ -101,7 +102,7 @@ export function CompConsoleView({
             onMove={onMove}
           />
         ))}
-      </CompFormScroll>
+      </FormScroll>
     </View>
   );
 }

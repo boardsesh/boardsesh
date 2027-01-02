@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { toBoardName } from '@boardsesh/board-config';
 import type { CompSetup, CompSetupCategory } from '@boardsesh/graphql/operations/comps';
 import { useBoardAngleOptions } from '../../hooks/use-board-angle-options';
-import { CompGroup, CompMenuRow, CompTextField, CompValueRow } from './CompFormParts';
+import { FormTextField } from '../forms/FormParts';
+import { CompGroup, CompMenuRow, CompValueRow } from './CompFormParts';
 import { CompStartField } from './CompStartField';
 import { formatCompStart } from './comp-setup-format';
 
@@ -99,7 +100,7 @@ export function CompCategoryFields({ form, category, editable, defaultStart }: C
   }
   return (
     <>
-      <CompTextField
+      <FormTextField
         label={t('category.name')}
         value={values.name}
         onChangeText={(name) => setValues((current) => ({ ...current, name }))}

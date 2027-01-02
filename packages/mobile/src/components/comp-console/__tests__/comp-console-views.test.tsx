@@ -57,8 +57,10 @@ vi.mock('../../SwitchRow', () => ({
       onChange: () => onValueChange(!value),
     }),
 }));
+vi.mock('../../forms/FormParts', () => ({
+  FormScroll: ({ children }: Children) => createElement('main', null, children),
+}));
 vi.mock('../../comp-setup/CompFormParts', () => ({
-  CompFormScroll: ({ children }: Children) => createElement('main', null, children),
   CompGroup: ({ children, footnote }: Children & { footnote?: string }) =>
     createElement('section', null, children, footnote ? createElement('small', null, footnote) : null),
   CompGroupLabel: ({ children }: Children) => createElement('h2', null, children),

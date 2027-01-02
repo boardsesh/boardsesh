@@ -10,7 +10,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { InlineSheetError } from '../InlineSheetError';
 import { CompCategorySections } from './CompCategorySections';
 import { CompCategoryFields, useCategoryForm } from './CompCategoryFields';
-import { CompFormScroll } from './CompFormParts';
+import { FormScroll } from '../forms/FormParts';
 import { CompHeaderAction } from './CompHeaderAction';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { compSetupHref } from './comp-setup-route';
@@ -120,11 +120,11 @@ function CategoryForm({
           prominent
         />
       ) : null}
-      <CompFormScroll testID="comp-category-form">
+      <FormScroll testID="comp-category-form">
         <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-category" />
         <CompCategoryFields form={form} category={category} editable={editable} defaultStart={defaultStart} />
         {category ? <CompCategorySections screen={screen} category={category} /> : null}
-      </CompFormScroll>
+      </FormScroll>
     </>
   );
 }

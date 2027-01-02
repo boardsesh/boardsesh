@@ -9,7 +9,8 @@ import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
 import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { InlineSheetError } from '../InlineSheetError';
-import { CompFormScroll, CompGroup, CompMenuRow, CompTextField, CompValueRow } from './CompFormParts';
+import { FormScroll, FormTextField } from '../forms/FormParts';
+import { CompGroup, CompMenuRow, CompValueRow } from './CompFormParts';
 import { CompHeaderAction } from './CompHeaderAction';
 import { CompNameConsentSwitch } from './CompNameConsentSwitch';
 import { CompSetupScreenState } from './CompSetupScreenState';
@@ -135,9 +136,9 @@ function EntrantForm({
         loading={saving}
         prominent
       />
-      <CompFormScroll testID="comp-entrant-form">
+      <FormScroll testID="comp-entrant-form">
         <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-entrant" />
-        <CompTextField
+        <FormTextField
           label={t('entrant.name')}
           value={screenName}
           onChangeText={setScreenName}
@@ -169,7 +170,7 @@ function EntrantForm({
           value={nameConsent}
           onChange={setNameConsent}
         />
-      </CompFormScroll>
+      </FormScroll>
     </>
   );
 }
