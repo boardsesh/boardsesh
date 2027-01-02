@@ -167,8 +167,8 @@ export function getArrivalVisit(userId: string | null, nowMs: number = Date.now(
 }
 
 /**
- * Whether the climber is proven to be at this gym, which a running visit alone
- * doesn't say. Reads nothing new: false when nobody knows.
+ * Whether the climber was proven to be at this gym in the last 15 minutes, which a
+ * running visit alone doesn't say. Reads nothing new: false when nobody knows.
  */
 export function isShownToBeAt(userId: string, gymUuid: string, nowMs: number = Date.now()): boolean {
   return isProvenAt(getArrivalVisit(userId, nowMs), gymUuid, nowMs);
@@ -263,14 +263,19 @@ export function noteStillAtVisit(userId: string, nowMs: number = Date.now()): vo
   }
 }
 
-/** ArrivalRuntime only: what the evidence proves about the visit's gym. 'unknown' leaves an earlier proof. */
-export function notePresence(userId: string, presence: Presence, nowMs: number = Date.now()): void {
+/** ArrivalRuntime only: what the evidence proves about the visit's gym. 'unknown' leaves an earlier proof. `seenAt`: when the scan behind it listened. */
+export function notePresence(
+  userId: string,
+  presence: Presence,
+  nowMs: number = Date.now(),
+  seenAt: number = nowMs,
+): void {
   const kept = recordOf(userId);
   const visit = currentVisit(kept.visit, nowMs);
   if (openFor !== userId || visit === null || presence === 'unknown') {
     return;
   }
-  const provenAt = presence === 'here' ? nowMs : null;
+  const provenAt = presence === 'here' ? seenAt : null;
   if (provenAt !== visit.provenAt) {
     writeRecord({ ...kept, visit: { ...visit, provenAt } });
   }

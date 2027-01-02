@@ -85,6 +85,19 @@ describe('joinGymWifi', () => {
     await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a', isKnownAccessPoint: true });
   });
 
+  it('keeps it out too when the name alone carries on a visit proven over 15 minutes ago', async () => {
+    // At gym B first, then in gym A of the same chain: the name still reads as gym B.
+    vi.useFakeTimers({ now: 1_800_000_000_000 });
+    phone.joinGuest.mockResolvedValue({ result: { outcome: 'already-joined', confirmed: true }, accessPoint: AP });
+    arriveAt('gym-b');
+    notePresence('me', 'here');
+    vi.advanceTimersByTime(15 * 60_000 + 1);
+    arriveAt('gym-b');
+    await joinGymWifi(GYM_WIFI);
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: false });
+    vi.useRealTimers();
+  });
+
   it('remembers the name only in a visit that nothing proves, and without one', async () => {
     phone.joinGuest.mockResolvedValue({ result: { outcome: 'joined', confirmed: true }, accessPoint: AP });
     await joinGymWifi(GYM_WIFI);

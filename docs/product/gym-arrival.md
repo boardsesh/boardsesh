@@ -202,8 +202,8 @@ gym, so an address that isn't the same in full gets the card.
 
 **The join keeps the access point only when the climber is proven to be at that gym**
 (`isShownToBeAt`). Someone in one gym of a chain can join from the page of another: the
-network is the same, and the access point isn't. Proof is one of two, seen within the
-last 4 hours of a visit to that gym (`arrival-presence.ts`):
+network is the same, and the access point isn't. Proof is one of two, seen in the last
+15 minutes (`arrival-presence.ts`):
 
 - a board there said its serial, in a settled scan, and no board of anywhere else was
   named. The climber's own board counts at once, since it ends the scan;
@@ -215,11 +215,18 @@ by its Bluetooth id can start one or carry it on, and each can be wrong. A posit
 than 150 m away takes an earlier proof back. No position is read for a join. Without
 proof the join keeps the name only.
 
+What is left: someone proven to be in one gym who, within 15 minutes, is in the chain's
+other gym, where nothing tells the app so, and joins from the first one's page. A board
+heard there by its serial, later on, puts it right, unless it is the active one.
+
 **A serial teaches the rest.** When a settled scan proves by serial which gym it is, the
 access point the phone is on is kept for that gym, up to 12 a gym, if the climber has
 joined its network. It is dropped from any other gym it was kept under, unless that one
 is a duplicate listing or couldn't be read. At a gym with MoonBoards only, nothing is
 learned after the join, and an access point across the hall gives the card.
+
+At the climber's own gym it is learned at the join, not by serial: hearing the active
+board ends the scan before the Wi-Fi is read.
 
 A name or an access point that fits two gyms on the list names neither. If the gym
 changes its boxes, it is the card until they are learned.

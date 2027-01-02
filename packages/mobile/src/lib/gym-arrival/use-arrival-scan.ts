@@ -339,7 +339,8 @@ export function useArrivalScan(userId: string): void {
     publishArrival(decision, { userId, detectedAt: run.endedAtMs ?? run.startedAtMs, settled }, nowMs);
     const visit = getArrivalVisit(userId, nowMs);
     if (visit !== null) {
-      notePresence(userId, presenceAt(visit.place, { serialGymUuid, gps, position }), nowMs);
+      const presence = presenceAt(visit.place, { serialGymUuid, gps, position });
+      notePresence(userId, presence, nowMs, run.endedAtMs ?? nowMs);
     }
     if (isScanning && decision.outcome === 'none' && decision.reason === 'active_board_heard') {
       finish();
