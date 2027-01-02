@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2027-01-02T06:17:09.176Z",
+  "generatedAt": "2027-01-02T11:10:08.883Z",
   "entries": [
+    {
+      "prNumber": 9747,
+      "category": "new",
+      "title": "The app now opens on Home, with your board, your week and your projects up front. Prefer Climbs? Pick it in Settings › Home.",
+      "mergedAt": "2027-01-02T10:55:56Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9747"
+    },
+    {
+      "prNumber": 9757,
+      "category": "new",
+      "title": "Home has more colour: every shelf of climbs now has its own look",
+      "mergedAt": "2027-01-02T10:52:31Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9757",
+      "body": "Back to your projects is a shelf you can swipe, with your tries and the last day you were on it\nTrending, New, Climb later and New Verified climbs show up to ten climbs each"
+    },
     {
       "prNumber": 9750,
       "category": "new",
