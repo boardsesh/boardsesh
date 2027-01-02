@@ -403,7 +403,7 @@
   },
   "privacy": {
     "title": "Política de Privacidad",
-    "lastUpdated": "Última actualización: 1 de enero de 2027",
+    "lastUpdated": "Última actualización: 2 de enero de 2027",
     "intro1": "Boardsesh es una app de código abierto para controlar plafones de entrenamiento de escalada (Kilter, Tension, MoonBoard) por Bluetooth. Esta política explica qué datos recogemos, por qué y qué hacemos con ellos.",
     "intro2ProductAnalytics": "Resumen rápido: solo recogemos lo necesario para que la app funcione. No vendemos tus datos, no hay anuncios en Boardsesh y no compartimos datos con brokers de datos. Sí anunciamos Boardsesh en Reddit e Instagram, y en nuestra web la analítica incluye medir esos anuncios con Meta y Reddit, como explicamos más abajo.",
     "collect": {
@@ -415,7 +415,7 @@
       "watchedLabel": "Vídeos que ves.",
       "watchedBody": "Cuando tienes la sesión iniciada, recordamos qué vídeos de bloques viste y cuándo, por nuestro interés legítimo en mostrarte los que aún no has visto. Solo si permitiste la analítica y nuestra pregunta mencionaba esto, recordamos también cómo los viste: hasta dónde llegaste, cuánto tiempo, si repetiste el vídeo o lo pusiste a cámara lenta, y si abriste el bloque o lo pusiste en tu plafón. Lo usamos para elegir qué vídeos mostrarte y para ver si se usan la cámara lenta y las repeticiones. Si desactivas la analítica con la sesión iniciada, borramos esos detalles. Si la desactivas sin iniciar sesión, el cambio no llega a tu cuenta, así que hazlo de nuevo cuando la inicies. Puedes desactivar todo esto o borrarlo cuando quieras en los ajustes de la app, y al desactivarlo también se borra. Una exportación de datos que pediste antes conserva su copia hasta 14 días. Quien publicó un vídeo nunca ve quién lo ha visto. Borramos lo que recordamos de un vídeo 180 días después de la última vez que lo viste.",
       "locationLabel": "Ubicación.",
-      "locationBody": "Si concedes permiso de ubicación, usamos tu ubicación aproximada para ayudarte a descubrir sesiones cercanas. No rastreamos tu ubicación en segundo plano ni guardamos un historial.",
+      "locationBody": "Si concedes permiso de ubicación, usamos tu ubicación para mostrarte plafones y rocódromos cerca de ti, para saber en qué rocódromo estás y para situar en el mapa un plafón que añadas. No rastreamos tu ubicación en segundo plano ni guardamos un historial.",
       "productAnalyticsLabel": "Analítica de producto.",
       "productAnalyticsBody": "Usamos PostHog para el uso de funciones, las visitas a páginas, el rendimiento y la grabación opcional de sesiones de la app. En la UE, el EEE, el Reino Unido, Suiza, Gibraltar, Jersey, Guernsey, la Isla de Man, China, Corea del Sur, Andorra, Mónaco, San Marino, la Ciudad del Vaticano, las Islas Feroe y Quebec, y siempre que no podamos saber dónde estás, te preguntamos primero y PostHog solo funciona si permites la analítica. En el resto del mundo la analítica está activada por defecto, por nuestro interés legítimo en mejorar Boardsesh, y puedes desactivarla cuando quieras en Ajustes o en Opciones de privacidad; si tu navegador envía una señal Global Privacy Control, la tratamos como un no. Lo decidimos a partir del país y, en Canadá, de la provincia que Cloudflare indica para tu conexión, que no guardamos. La analítica con sesión iniciada puede vincularse a tu cuenta de Boardsesh. La atribución de instalaciones necesita en todas partes tu propio permiso; el valor por defecto no la activa. Con tu permiso, la atribución de instalaciones en Android puede incluir la referencia de instalación de Play Store y datos de campañas, y en iOS usamos Apple AdServices a través de nuestro propio servidor para medir qué campañas de Apple Ads generan registros y actividad de escalada. Compartimos con PostHog identificadores de campaña validados y el estado de descarga, nunca el token de atribución. No usamos estos datos para mostrarte anuncios.",
       "adMeasurementLabel": "Medición de anuncios en nuestra web.",
@@ -425,11 +425,11 @@
     },
     "bluetooth": {
       "title": "Bluetooth",
-      "body": "Boardsesh usa Bluetooth Low Energy (BLE) para conectar con el controlador de LEDs de tu plafón. La conexión Bluetooth se utiliza únicamente para enviar comandos de iluminación de presas al plafón. Ningún dato personal se transmite por Bluetooth. La app no lee datos del plafón más allá de la identificación básica del dispositivo durante el emparejamiento."
+      "body": "Boardsesh usa Bluetooth Low Energy (BLE) para conectar con el controlador de LEDs de tu plafón. La conexión Bluetooth se utiliza únicamente para enviar comandos de iluminación de presas al plafón. Ningún dato personal se transmite por Bluetooth. Para saber en qué plafón estás, la app también lee el nombre y el número de serie que emiten los plafones cercanos, y envía el número de serie a nuestro servidor para identificar el plafón. Lo hace cuando buscas un plafón y, si ya has permitido el Bluetooth, al abrir la app."
     },
     "location": {
       "title": "Datos de ubicación",
-      "body1": "El acceso a la ubicación es opcional. Si lo permites, se usa para que los escaladores cercanos puedan descubrir tu sesión. Tu ubicación se comparte con el servidor solo mientras hay una sesión activa. No guardamos un historial, no creamos un perfil de ubicación ni compartimos esos datos fuera de la función de descubrimiento de sesiones.",
+      "body1": "El acceso a la ubicación es opcional. Si lo permites, la app envía tu ubicación a nuestro servidor para mostrarte plafones y rocódromos cerca de ti y para saber en qué rocódromo estás. Eso puede pasar mientras buscas un plafón o un rocódromo y al abrir la app. Cuando añades un plafón o un rocódromo puedes guardar dónde está, y conservamos ese lugar junto a él. No usamos tu ubicación en segundo plano, no guardamos un historial ni creamos un perfil de ubicación. En la app, los mapas son de Apple o Google, que ven la zona que miras.",
       "body2": "Puedes revocar el permiso de ubicación en cualquier momento desde los ajustes del dispositivo. La app funciona perfectamente sin él."
     },
     "sprayPhotos": {
