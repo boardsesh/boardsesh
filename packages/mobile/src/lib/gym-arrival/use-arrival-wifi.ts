@@ -2,47 +2,110 @@
 // climber joined through the app (gym-wifi-memory.ts). Read once each time the app
 // opens, beside the scan. It asks the climber nothing.
 //
-// It names the gym and no more. The gym's boards come from its own list, and what
-// they amount to is the decision's (arrival-decision.ts).
+// It names a gym and no more. What is there comes from the server, in two requests:
+// the gym for its position, and its own list of boards. Either one failing is the
+// same as no Wi-Fi. Nothing settles while this is under way, so it has a limit.
 
 import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { boardUuidOrNull } from '../boards/board-identity';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
-import { useGym, useGymBoards } from '../graphql/hooks';
-import type { ArrivalGym } from './arrival-decision';
-import { gymOfCurrentWifi, hasKnownGymWifi } from './gym-wifi-memory';
+import { boardUuidOrNull } from '../boards/board-identity';
+import { gymQueryOptions } from '../graphql/hooks/use-gym';
+import { gymBoardsQueryOptions } from '../graphql/hooks/use-gym-boards';
+import { getCredentialGeneration } from '../privacy/privacy-cache';
+import type { ArrivalWifiGym } from './arrival-decision';
+import { isKnownToBeApart, placeOfBoard, type ArrivalPlace } from './arrival-place';
+import { hasKnownGymWifi, matchCurrentWifi, rememberGymWifi, type GymWifiMatch } from './gym-wifi-memory';
+
+/** From asking for the network until the gym's boards are here. */
+export const WIFI_ANSWER_TIMEOUT_MS = 8_000;
+/** A gym doesn't move. */
+const GYM_PLACE_STALE_TIME_MS = 5 * 60_000;
+
+type GymAnswer = Pick<ArrivalWifiGym, 'gymUuid' | 'gymName' | 'latitude' | 'longitude'> & {
+  /** As the server lists them now, hidden ones too. */
+  listed: readonly UserBoard[];
+};
+type Found = { match: GymWifiMatch; gym: GymAnswer; credentialGeneration: number };
+
+/** The gym without what only a position can say about it. */
+export type WifiGym = Omit<ArrivalWifiGym, 'isOutOfReach'>;
 
 export type ArrivalWifi = {
-  wifi: ArrivalGym | null;
-  /**
-   * There may be a gym to name that nobody has named yet: still reading, or its
-   * boards can't be loaded. Then silence doesn't say the climber moved on.
-   */
-  isUnknown: boolean;
+  gym: WifiGym | null;
+  /** There may be a gym to name that nobody has named yet. Never longer than WIFI_ANSWER_TIMEOUT_MS. */
+  isPending: boolean;
+  /** The climber is proven to be at this gym: keep the access point, if it is a new one. */
+  confirmGym: (() => void) | null;
 };
 
-const NO_WIFI: ArrivalWifi = { wifi: null, isUnknown: false };
+/**
+ * Rejects when either request fails. An old list in the cache is asked for again and
+ * never used meanwhile: a board may have gone, or come, since.
+ */
+async function requestGym(queryClient: QueryClient, gymUuid: string): Promise<GymAnswer | null> {
+  const [{ gym }, { gymBoards }] = await Promise.all([
+    queryClient.fetchQuery({ ...gymQueryOptions(gymUuid), staleTime: GYM_PLACE_STALE_TIME_MS }),
+    queryClient.fetchQuery(gymBoardsQueryOptions(gymUuid)),
+  ]);
+  return gym
+    ? {
+        gymUuid,
+        gymName: gym.name,
+        latitude: gym.latitude ?? null,
+        longitude: gym.longitude ?? null,
+        listed: gymBoards,
+      }
+    : null;
+}
+
+async function requestWifiGym(queryClient: QueryClient, userId: string): Promise<Found | null> {
+  const credentialGeneration = getCredentialGeneration();
+  const match = await matchCurrentWifi(userId);
+  const gym = match === null ? null : await requestGym(queryClient, match.gymUuid);
+  return match !== null && gym !== null ? { match, gym, credentialGeneration } : null;
+}
 
 /**
  * The gym's boards as this climber may see them, their own among them: the gym's
  * list leaves out a private one. The list gives no position, and a board made
  * active without one could never be told apart from the next gym's.
  */
-function boardsAtGym(
-  gym: Pick<ArrivalGym, 'gymUuid' | 'latitude' | 'longitude'>,
-  listed: readonly UserBoard[],
+export function wifiGymFrom(
+  { listed, ...gym }: GymAnswer,
+  isSurelyHere: boolean,
   knownBoards: readonly UserBoard[],
-): UserBoard[] {
+  isBoardVisible: (board: UserBoard) => boolean,
+): WifiGym {
+  const mine = knownBoards.filter((board) => boardUuidOrNull(board.uuid) !== null);
   const listedUuids = new Set(listed.map((board) => board.uuid));
-  const unlisted = knownBoards.filter(
-    (board) => board.gymUuid === gym.gymUuid && boardUuidOrNull(board.uuid) !== null && !listedUuids.has(board.uuid),
-  );
-  return [...listed, ...unlisted].map((board) =>
+  const boards = [
+    ...listed,
+    ...mine.filter((board) => board.gymUuid === gym.gymUuid && !listedUuids.has(board.uuid)),
+  ].map((board): UserBoard =>
     board.latitude == null || board.longitude == null
       ? { ...board, latitude: gym.latitude, longitude: gym.longitude }
       : board,
   );
+  const gymPlace: ArrivalPlace = { ...gym, boardUuid: null };
+  // By uuid, because the board the climber is on can be here twice: once from their
+  // list, and once as the copy a cold start reads, which has no position.
+  const ruledOut = new Set([
+    ...boards.map((board) => board.uuid),
+    ...mine.filter((board) => isKnownToBeApart(placeOfBoard(board), gymPlace)).map((board) => board.uuid),
+  ]);
+  return {
+    ...gym,
+    isSurelyHere,
+    isFullList: listed.length > 0,
+    boards: boards.filter(isBoardVisible),
+    possibleBoards: [
+      ...mine.filter((board) => !ruledOut.has(board.uuid)),
+      // Not offered, but still there, and as able to be the box as any other.
+      ...boards.filter((board) => !isBoardVisible(board)),
+    ],
+  };
 }
 
 export function useArrivalWifi({
@@ -58,47 +121,43 @@ export function useArrivalWifi({
   enabled: boolean;
   knownBoards: readonly UserBoard[];
 }): ArrivalWifi {
-  const [read, setRead] = useState<{ opening: number; gymUuid: string | null } | null>(null);
-  const isRead = read?.opening === opening;
+  const queryClient = useQueryClient();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const [answer, setAnswer] = useState<{ opening: number; found: Found | null } | null>(null);
+  const isAnswered = answer?.opening === opening;
   const mayKnow = enabled && hasKnownGymWifi(userId);
+
   useEffect(() => {
-    if (!mayKnow || isRead) {
+    if (!mayKnow || isAnswered) {
       return;
     }
     let isWanted = true;
-    void gymOfCurrentWifi(userId).then((gymUuid) => {
+    const answerWith = (found: Found | null) => {
       if (isWanted) {
-        setRead({ opening, gymUuid });
+        isWanted = false;
+        setAnswer({ opening, found });
       }
-    });
+    };
+    const timer = setTimeout(() => answerWith(null), WIFI_ANSWER_TIMEOUT_MS);
+    requestWifiGym(queryClient, userId).then(answerWith, () => answerWith(null));
     return () => {
       isWanted = false;
+      clearTimeout(timer);
     };
-  }, [mayKnow, isRead, userId, opening]);
+  }, [mayKnow, isAnswered, userId, opening, queryClient]);
 
-  const gymUuid = mayKnow && isRead ? read.gymUuid : null;
-  const gymQuery = useGym(gymUuid);
-  const boardsQuery = useGymBoards(gymUuid);
-  const { data: gym } = gymQuery;
-  // A placeholder is the climber's own boards there, never the gym's whole list.
-  const listed = boardsQuery.isPlaceholderData ? undefined : boardsQuery.data;
-  const isGymLoading = gymQuery.isLoading;
-  const isBoardConfigVisible = useIsBoardConfigVisible();
-  const wifi = useMemo<ArrivalGym | null>(() => {
-    if (gymUuid === null || listed === undefined || isGymLoading) {
-      return null;
-    }
-    const place = {
-      gymUuid,
-      gymName: gym?.name ?? null,
-      latitude: gym?.latitude ?? null,
-      longitude: gym?.longitude ?? null,
-    };
-    return { ...place, boards: boardsAtGym(place, listed, knownBoards.filter(isBoardConfigVisible)) };
-  }, [gymUuid, gym, isGymLoading, listed, knownBoards, isBoardConfigVisible]);
-
-  if (!mayKnow || (isRead && gymUuid === null)) {
-    return NO_WIFI;
-  }
-  return { wifi, isUnknown: wifi === null };
+  const found = mayKnow && isAnswered ? answer.found : null;
+  const gym = useMemo(
+    () =>
+      found === null ? null : wifiGymFrom(found.gym, found.match.isKnownAccessPoint, knownBoards, isBoardConfigVisible),
+    [found, knownBoards, isBoardConfigVisible],
+  );
+  const confirmGym = useMemo(
+    () =>
+      found === null || found.match.isKnownAccessPoint || found.match.accessPoint === null
+        ? null
+        : () => rememberGymWifi({ userId, ...found.match }, found.credentialGeneration),
+    [found, userId],
+  );
+  return { gym, isPending: mayKnow && !isAnswered, confirmGym };
 }

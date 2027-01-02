@@ -6,6 +6,7 @@ import {
   type ArrivalGpsEvidence,
   type ArrivalGym,
   type ArrivalInputs,
+  type ArrivalWifiGym,
 } from '../arrival-decision';
 import { placeOfActiveBoard, placeOfBoard } from '../arrival-place';
 import {
@@ -40,9 +41,18 @@ const gps = (
   ...overrides,
 });
 
+const onWifiOf = (gym: ArrivalGym): ArrivalWifiGym => ({
+  ...gym,
+  isSurelyHere: true,
+  isFullList: true,
+  possibleBoards: [],
+  isOutOfReach: false,
+});
+
 type Overrides = Partial<Omit<ArrivalInputs, 'evidence'>> & {
   heard?: QuickstartRow[];
   gps?: ArrivalGpsEvidence;
+  /** On an access point seen there. The rest of the Wi-Fi rows: arrival-decision-wifi.test.ts. */
   wifi?: ArrivalGym;
 };
 
@@ -53,7 +63,7 @@ function decide({ heard = [], gps: position, wifi, ...overrides }: Overrides): A
     link: 'none',
     activeBoard,
     activePlace: placeOfActiveBoard(activeBoard, []),
-    evidence: { heard, gps: position ?? null, wifi: wifi ?? null },
+    evidence: { heard, gps: position ?? null, wifi: wifi ? onWifiOf(wifi) : null },
     visit: null,
     undone: [],
     pickedThisOpening: false,
@@ -292,42 +302,6 @@ describe('a position alone: card only', () => {
 
   it('says nothing about a gym with no boards', () => {
     expect(decide({ gps: gps(gymB()) })).toMatchObject({ outcome: 'none', reason: 'nothing_found' });
-  });
-});
-
-describe('the gym’s Wi-Fi', () => {
-  it('switches to a gym’s only board, asks between several, and narrows by the box heard', () => {
-    expect(decide({ wifi: gymB(boardAtB) })).toMatchObject({ outcome: 'switch', evidence: 'wifi' });
-    expect(decide({ wifi: gymB(boardAtB, moonAtB) })).toMatchObject({ outcome: 'ask' });
-    expect(decide({ wifi: gymB(boardAtB, moonAtB), heard: [heardMoonBoard] })).toMatchObject({
-      outcome: 'switch',
-      board: moonAtB,
-    });
-  });
-
-  it('gives way to a board heard at another gym', () => {
-    const boardAtC = testBoard('c1', { gymUuid: 'gym-c', gymName: 'Charlie', latitude: 51.53, longitude: -0.1 });
-    expect(decide({ wifi: gymB(boardAtB), heard: [heardBoard(boardAtC)] })).toMatchObject({
-      outcome: 'switch',
-      board: boardAtC,
-      evidence: 'serial',
-    });
-  });
-
-  it.each([
-    ['a duplicate listing of the active board’s gym', { wifi: { ...GYM_A_DUPLICATE, boards: [boardAtB] } }],
-    ['a switch undone there', { wifi: gymB(boardAtB), undone: [{ gymUuid: 'gym-b', boardUuid: 'b1' }] }],
-    ['a list already in use', { wifi: gymB(boardAtB), climbsListTouched: true }],
-  ] satisfies [string, Overrides][])('gives a card at most for %s', (_name, overrides) => {
-    expect(decide(overrides)).toMatchObject({ outcome: 'card', boards: [boardAtB], evidence: 'wifi' });
-  });
-
-  it('says only where the climber is, at a gym with no boards they may see', () => {
-    expect(decide({ wifi: gymB() })).toMatchObject({
-      outcome: 'none',
-      reason: 'nothing_found',
-      place: { gymUuid: 'gym-b' },
-    });
   });
 });
 

@@ -6,12 +6,7 @@ import type { RecognizedBoardDevices } from '../../ble/recognized-board-devices-
 // (use-board-scan.ts) over a fake radio, and so are the slot, the cooldown and
 // the store: what matters here is how they work together.
 
-type GymAnswer = {
-  gym?: { name: string; latitude: number | null; longitude: number | null };
-  boards?: UserBoard[];
-  /** The list is the climber's own boards there, until the server answers. */
-  isPlaceholder?: boolean;
-};
+type GymAnswer = { name: string; latitude: number | null; longitude: number | null };
 type Lookup = { boards: UserBoard[] | undefined; failed: boolean };
 
 export const world = {
@@ -31,8 +26,6 @@ export const world = {
   myBoards: [] as UserBoard[],
   recognizedDevices: [] as RecognizedBoardDevices,
   lookup: { boards: [], failed: false } as Lookup,
-  /** The gyms the server knows, for the one named by its Wi-Fi. */
-  gyms: {} as Record<string, GymAnswer>,
   /** Every set of serials asked about, with the options it was asked with. */
   lookups: [] as { serials: string[]; options: unknown }[],
 };
@@ -48,14 +41,19 @@ export const location = {
   getLastKnownPositionAsync: vi.fn(),
 };
 
-/** The server, for the gyms around a position: the two requests it may get. */
+/** The server, for the gyms around a position and the one named by its Wi-Fi: every request it may get. */
 export const server = {
   searchBoards: vi.fn<(input: unknown) => Promise<{ boards: UserBoard[]; hasMore: boolean }>>(),
   gymBoards: vi.fn<(gymUuid: string) => Promise<UserBoard[]>>(),
+  gym: vi.fn<(gymUuid: string) => Promise<GymAnswer | null>>(),
 };
 
 /** What an iPhone says of its Wi-Fi. `name` null: none, or none it may name. */
-export const wifiNetwork = { name: null as string | null, read: vi.fn<(ssids: readonly string[]) => void>() };
+export const wifiNetwork = {
+  name: null as string | null,
+  accessPoint: null as string | null,
+  read: vi.fn<(ssids: readonly string[]) => void>(),
+};
 
 export const appState = {
   currentState: 'active',
@@ -89,11 +87,11 @@ export function resetWorld(overrides: Partial<typeof world>): void {
     recognizedDevices: [],
     lookup: { boards: [], failed: false },
     lookups: [],
-    gyms: {},
     ...overrides,
   });
   appState.currentState = 'active';
   wifiNetwork.name = null;
+  wifiNetwork.accessPoint = null;
   wifiNetwork.read.mockReset();
   radio.state.mockReset().mockResolvedValue('PoweredOn');
   radio.startDeviceScan.mockReset();
@@ -105,4 +103,5 @@ export function resetWorld(overrides: Partial<typeof world>): void {
   location.getLastKnownPositionAsync.mockReset();
   server.searchBoards.mockReset().mockResolvedValue({ boards: [], hasMore: false });
   server.gymBoards.mockReset().mockResolvedValue([]);
+  server.gym.mockReset().mockResolvedValue(null);
 }

@@ -6,7 +6,9 @@
 // Climbs any other way, does when the card is ignored: change to the board, or
 // ask which one. `card` never leads to either.
 //
-// Wi-Fi is evidence on an iPhone only (gym-wifi-memory.ts).
+// Wi-Fi is evidence on an iPhone only. An access point seen at the gym before says
+// that the climber is there. A network's name alone says no more than a position
+// alone does (gym-wifi-memory.ts).
 
 import type { GymArrivalEvidence } from '@boardsesh/analytics';
 import type { BoardName, UserBoard } from '@boardsesh/shared-schema';
@@ -65,11 +67,23 @@ export type ArrivalGpsEvidence = {
   possibleBoards: readonly UserBoard[];
 };
 
+/** The gym whose guest Wi-Fi the phone is on. */
+export type ArrivalWifiGym = ArrivalGym & {
+  /** The phone is on an access point seen at this gym before. False when only the name is the same. */
+  isSurelyHere: boolean;
+  /** False when the gym lists nothing to this climber: then no board is its only one. */
+  isFullList: boolean;
+  /** More boards a box may be, as for a position: the climber's own, unless known to be elsewhere, and hidden ones. */
+  possibleBoards: readonly UserBoard[];
+  /** A position that was read anyway says the climber is more than 150 m from this gym. */
+  isOutOfReach: boolean;
+};
+
 export type ArrivalEvidence = {
   /** Every box the scan heard, strongest first (`buildQuickstartRows`). */
   heard: readonly QuickstartRow[];
   gps: ArrivalGpsEvidence | null;
-  wifi: ArrivalGym | null;
+  wifi: ArrivalWifiGym | null;
 };
 
 /** What named the boards. Never the serial, the box or the position itself. */
@@ -159,6 +173,11 @@ function surroundings(gps: ArrivalGpsEvidence | null): Surroundings {
   };
 }
 
+/** Nothing when a position says that the climber is somewhere else: another gym has a network of that name. */
+function wifiGymInReach({ wifi }: ArrivalEvidence): ArrivalWifiGym | null {
+  return wifi !== null && !wifi.isOutOfReach ? wifi : null;
+}
+
 function withoutRepeats(boards: readonly UserBoard[]): UserBoard[] {
   return boards.filter(
     (board, index) =>
@@ -190,6 +209,16 @@ function placeOfNamed(named: readonly BoardRow[], strongest: BoardRow): ArrivalP
   return placeOfBoard(row.board);
 }
 
+/** The gym's boards: those the box heard may be, or all of them. */
+function foundByWifi(wifi: ArrivalWifiGym, gpsGyms: readonly NearbyGym[], types: ReadonlySet<BoardName>): Found {
+  const isBoxHere = boardsOfTypes([wifi], types).length > 0;
+  return {
+    boards: withoutRepeats(isBoxHere ? boardsOfTypes([wifi, ...gpsGyms], types) : wifi.boards),
+    evidence: 'wifi',
+    place: placeOfGym(wifi),
+  };
+}
+
 /** What the evidence finds, and where, before what the climber is on or has said. */
 function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null): Found | null {
   // A private board's stub has no uuid. It is nothing: not a board to offer,
@@ -198,6 +227,7 @@ function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null)
     (row): row is BoardRow => row.kind === 'board' && boardUuidOrNull(row.board.uuid) !== null,
   );
   const { gyms: gpsGyms } = surroundings(evidence.gps);
+  const wifi = wifiGymInReach(evidence);
   const types = unnamedTypes(evidence.heard);
 
   // One board heard at the active board's gym says the climber is there,
@@ -209,9 +239,7 @@ function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null)
   if (strongest) {
     const place = placeOfNamed(relevant, strongest);
     // A box with no serial beside them may be one more of this gym's boards.
-    const gymsHere = [...(evidence.wifi ? [evidence.wifi] : []), ...gpsGyms].filter((gym) =>
-      isSamePlace(placeOfGym(gym), place),
-    );
+    const gymsHere = [...(wifi ? [wifi] : []), ...gpsGyms].filter((gym) => isSamePlace(placeOfGym(gym), place));
     return {
       boards: withoutRepeats([...relevant.map((row) => row.board), ...boardsOfTypes(gymsHere, types)]),
       evidence: relevant.some((row) => row.recognizedBy === 'serial') ? 'serial' : 'known_box',
@@ -219,13 +247,8 @@ function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null)
     };
   }
 
-  if (evidence.wifi) {
-    const boxes = withoutRepeats(boardsOfTypes([evidence.wifi], types));
-    return {
-      boards: boxes.length > 0 ? boxes : withoutRepeats(evidence.wifi.boards),
-      evidence: 'wifi',
-      place: placeOfGym(evidence.wifi),
-    };
+  if (wifi?.isSurelyHere) {
+    return foundByWifi(wifi, gpsGyms, types);
   }
 
   const boxes = withoutRepeats(boardsOfTypes(gpsGyms, types));
@@ -236,6 +259,11 @@ function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null)
   const boxPlace = placeWithBox ?? placesWithBox[0];
   if (boxPlace) {
     return { boards: boxes, evidence: 'box_and_gps', place: boxPlace };
+  }
+  // A name that fits a gym in reach picks it out. With no gym in reach, and its own
+  // place not known, the name is all there is.
+  if (wifi && (gpsGyms.length === 0 || gpsGyms.some((gym) => isSamePlace(placeOfGym(gym), placeOfGym(wifi))))) {
+    return foundByWifi(wifi, [], types);
   }
   // A position alone can't tell one gym from the next.
   const [onlyGym, anotherGym] = gpsGyms;
@@ -269,6 +297,49 @@ function isEveryBoxAccountedFor({ gps, heard }: ArrivalEvidence): boolean {
   return (
     boardsOfTypes(others, types).length === 0 &&
     gyms.every((gym) => gym.isFullList && (gym.isSurelyHere || boardsOfTypes([gym], types).length === 0))
+  );
+}
+
+/**
+ * Whether the gym's Wi-Fi is enough to act on: on an access point seen there, with
+ * the gym's own list read, and no box that may be something else.
+ */
+function isWifiEnough(evidence: ArrivalEvidence): boolean {
+  const wifi = wifiGymInReach(evidence);
+  const types = unnamedTypes(evidence.heard);
+  return (
+    wifi !== null &&
+    wifi.isSurelyHere &&
+    wifi.isFullList &&
+    (types.size === 0 ||
+      ([...types].every((boardType) => boardsOfTypes([wifi], new Set([boardType])).length > 0) &&
+        boardsOfTypes([{ boards: wifi.possibleBoards }], types).length === 0 &&
+        isEveryBoxAccountedFor(evidence)))
+  );
+}
+
+/** Whether what was found is enough to change the board, or to ask, by itself. */
+function isEnoughToAct(found: Found, evidence: ArrivalEvidence): boolean {
+  switch (found.evidence) {
+    case 'serial':
+    case 'known_box':
+      return true;
+    case 'box_and_gps':
+      return isEveryBoxAccountedFor(evidence);
+    case 'wifi':
+      return isWifiEnough(evidence);
+    case 'gps':
+      return false;
+  }
+}
+
+/** The gym found by its Wi-Fi lists the active board: that is where it is, whatever else is known of its place. */
+function isActiveBoardListedAt(place: ArrivalPlace, evidence: ArrivalEvidence, activeBoard: UserBoard): boolean {
+  const wifi = wifiGymInReach(evidence);
+  return (
+    wifi !== null &&
+    wifi.boards.some((board) => isSameBoard(board, activeBoard)) &&
+    isSamePlace(placeOfGym(wifi), place)
   );
 }
 
@@ -306,7 +377,9 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
 
   const found = findBoards(evidence, activePlace);
   const isNearActive = isNearActiveBoard(evidence.gps, activeBoard, activePlace);
-  if (isNearActive && (found === null || found.evidence === 'gps')) {
+  const isPlaceOnlyLikely =
+    found?.evidence === 'gps' || (found?.evidence === 'wifi' && evidence.wifi?.isSurelyHere !== true);
+  if (isNearActive && (found === null || isPlaceOnlyLikely)) {
     return none('at_active_gym', activePlace);
   }
   if (found === null) {
@@ -319,7 +392,10 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
   if (visit !== null && visit.silencedBy !== null && isSamePlace(visit.place, place)) {
     return none('silenced', place);
   }
-  if (activeBoard !== null && activePlace !== null && isSamePlace(activePlace, place)) {
+  if (
+    activeBoard !== null &&
+    ((activePlace !== null && isSamePlace(activePlace, place)) || isActiveBoardListedAt(place, evidence, activeBoard))
+  ) {
     return decideAtActivePlace(found, activeBoard, evidence.heard);
   }
   const [onlyBoard] = found.boards;
@@ -329,7 +405,8 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
 
   // Changing the board by itself is for a climber who left one gym for another,
   // and both positions have to say so. The climber's own position alone never
-  // does it (someone may live next to a gym), and neither does a wall at no gym.
+  // does it (someone may live next to a gym), nor does a network's name, and
+  // neither does a wall at no gym.
   // A box with no serial has to be the only board it can be, and a position still
   // in reach of the active board leaves the climber on it.
   // A list already in use keeps its board, and a switch undone once at this gym
@@ -338,9 +415,8 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
     activeBoard !== null &&
     activePlace !== null &&
     isKnownToBeApart(activePlace, place) &&
-    found.evidence !== 'gps' &&
+    isEnoughToAct(found, evidence) &&
     !isNearActive &&
-    (found.evidence !== 'box_and_gps' || isEveryBoxAccountedFor(evidence)) &&
     place.gymUuid !== null &&
     !inputs.climbsListTouched &&
     !found.boards.some((board) => isUndone(inputs.undone, place, board));

@@ -116,7 +116,7 @@ public class WifiJoinModule: Module {
 
         Function("canJoinGuest") { () -> Bool in true }
 
-        // A gym's guest Wi-Fi, which stays on the phone. Resolves { outcome, confirmed } and never rejects.
+        // A gym's guest Wi-Fi, which stays on the phone. Resolves { outcome, confirmed, accessPoint } and never rejects.
         AsyncFunction("joinGuest") { (ssid: String, passphrase: String?, confirmWithinMs: Int, promise: Promise) in
             // Adding a network takes the phone off a hotspot in use, in the middle of an install.
             guard self.locked({ self.configuredSsid == nil }) else {
@@ -124,18 +124,27 @@ public class WifiJoinModule: Module {
                 return
             }
             let seconds = Double(confirmWithinMs) / 1000
-            self.guestJoin.join(ssid: ssid, passphrase: passphrase, confirmWithin: seconds) { outcome in
-                promise.resolve([
+            self.guestJoin.join(ssid: ssid, passphrase: passphrase, confirmWithin: seconds) { outcome, accessPoint in
+                var answer: [String: Any] = [
                     "outcome": outcome.rawValue,
                     "confirmed": outcome == .joined || outcome == .alreadyJoined,
-                ])
+                ]
+                answer["accessPoint"] = accessPoint
+                promise.resolve(answer)
             }
         }.runOnQueue(.main)
 
-        // Which of these networks the phone is on, or null. The name of any other network never reaches JS.
+        // Which of these networks the phone is on, as { ssid, accessPoint }, or null. Nothing of any other network
+        // reaches JS.
         AsyncFunction("currentNetworkAmong") { (ssids: [String], promise: Promise) in
-            HotspotGuestNetworkSystem().currentNetwork { name in
-                promise.resolve(name.flatMap { ssids.contains($0) ? $0 : nil })
+            HotspotGuestNetworkSystem().currentNetwork { network in
+                guard let network = network, ssids.contains(network.ssid) else {
+                    promise.resolve(nil)
+                    return
+                }
+                var answer = ["ssid": network.ssid]
+                answer["accessPoint"] = network.accessPoint
+                promise.resolve(answer)
             }
         }.runOnQueue(.main)
 

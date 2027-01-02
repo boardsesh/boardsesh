@@ -3,6 +3,7 @@ package com.boardsesh.wifijoin
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.wifi.WifiNetworkSuggestion
 import android.os.Build
 import android.provider.Settings
@@ -15,12 +16,16 @@ import androidx.annotation.RequiresApi
 enum class GuestJoinOutcome(val code: String) {
     SAVED("joined"),
     ALREADY_SAVED("already-joined"),
+    /** Android answers the same for a No as for some failed saves. */
     DECLINED("declined"),
     /** A name or password no network could have. */
     INVALID("invalid"),
     FAILED("failed"),
     UNSUPPORTED("unsupported"),
 }
+
+/** This phone came without the screen. */
+class NoSystemScreenException : Exception()
 
 /** What Android's add-network screen answered. `saveResults` has one code for each network it was given. */
 fun guestJoinOutcomeOf(resultCode: Int, saveResults: List<Int>?): GuestJoinOutcome {
@@ -50,6 +55,8 @@ class GuestNetworkScreens {
             open(requestCode)
         } catch (_: IllegalArgumentException) {
             settle(GuestJoinOutcome.INVALID)
+        } catch (_: NoSystemScreenException) {
+            settle(GuestJoinOutcome.UNSUPPORTED)
         } catch (_: ActivityNotFoundException) {
             settle(GuestJoinOutcome.UNSUPPORTED)
         } catch (_: Exception) {
@@ -79,14 +86,21 @@ class GuestNetworkScreens {
 
 /**
  * Android 11+ (API 30). Needs no permission, and the network ends up with the climber's saved ones as if they had typed
- * it in. Throws IllegalArgumentException for a name or password that Android won't take.
+ * it in. Throws IllegalArgumentException for a name or password that Android won't take, and
+ * NoSystemScreenException on a phone without the screen.
  */
 @RequiresApi(Build.VERSION_CODES.R)
-fun addGuestNetworkIntent(ssid: String, passphrase: String?): Intent {
+fun addGuestNetworkIntent(ssid: String, passphrase: String?, packageManager: PackageManager): Intent {
     val network = WifiNetworkSuggestion.Builder()
         .setSsid(ssid)
         .apply { if (!passphrase.isNullOrEmpty()) setWpa2Passphrase(passphrase) }
         .build()
-    return Intent(Settings.ACTION_WIFI_ADD_NETWORKS)
+    // The password is in there. Any installed app may offer to handle this action, so it goes to one that came with the
+    // phone, by package: which screen in it is the maker's business. With none, no screen at all.
+    val screen = Intent(Settings.ACTION_WIFI_ADD_NETWORKS)
+    val flags = PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DEFAULT_ONLY
+    val handler = packageManager.queryIntentActivities(screen, flags).firstOrNull() ?: throw NoSystemScreenException()
+    return screen
+        .setPackage(handler.activityInfo.packageName)
         .putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST, arrayListOf(network))
 }

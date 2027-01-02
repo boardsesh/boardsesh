@@ -16,9 +16,12 @@ import { getCredentialGeneration } from '../privacy/privacy-cache';
 
 export { canJoinGuest, type GuestJoinResult } from '../../../modules/wifi-join/src/guest';
 
+/** How long an iPhone keeps a copied password. */
+export const PASSWORD_COPY_MS = 10 * 60_000;
+
 /**
- * Joins a gym's guest Wi-Fi and, on an iPhone, remembers which gym it is at, so the
- * app knows the gym by it next time. On `unsupported`, and on `failed`, offer
+ * Joins a gym's guest Wi-Fi and, on an iPhone, remembers which gym it is at and the
+ * access point it was joined on, so the app knows the gym by them next time. On `unsupported`, and on `failed`, offer
  * `copyPasswordAndOpenWifiSettings`. Never rejects.
  */
 export async function joinGymWifi({
@@ -32,10 +35,10 @@ export async function joinGymWifi({
   gymUuid: string;
 }): Promise<GuestJoinResult> {
   const credentialGeneration = getCredentialGeneration();
-  const result = await joinGuest({ ssid, passphrase });
+  const { result, accessPoint } = await joinGuest({ ssid, passphrase });
   const isOnIt = (result.outcome === 'joined' || result.outcome === 'already-joined') && result.confirmed;
   if (isOnIt && canReadCurrentNetwork()) {
-    rememberGymWifi({ userId, ssid, gymUuid }, credentialGeneration);
+    rememberGymWifi({ userId, ssid, gymUuid, accessPoint }, credentialGeneration);
   }
   return result;
 }
@@ -53,8 +56,9 @@ export type WifiSettingsHandOff = {
 /**
  * For a phone that can't join through the app: copies the password, then opens the
  * settings. Android 13 and later keep a copy marked sensitive out of the clipboard
- * preview, and an iPhone keeps it off the climber's other devices. An app build whose
- * clipboard can do neither copies it all the same. Never rejects.
+ * preview. An iPhone drops it after 10 minutes, and keeps it off the climber's other
+ * devices. An app build whose clipboard can do neither copies it all the same. Never
+ * rejects.
  */
 export async function copyPasswordAndOpenWifiSettings(passphrase?: string): Promise<WifiSettingsHandOff> {
   let copied = false;
@@ -62,7 +66,7 @@ export async function copyPasswordAndOpenWifiSettings(passphrase?: string): Prom
     try {
       copied = await Clipboard.setStringAsync(passphrase, {
         android: { isSensitive: true },
-        ios: { localOnly: true },
+        ios: { localOnly: true, expiresAt: new Date(Date.now() + PASSWORD_COPY_MS) },
       });
     } catch {
       // The password is on screen too.

@@ -5,10 +5,10 @@ import NetworkExtension
 final class HotspotGuestNetworkSystem: GuestNetworkSystem {
     /// iOS says the name only for a network this app added, or with precise location already allowed, and asks nothing
     /// either way. Without the Access Wi-Fi Information entitlement it says nothing at all.
-    func currentNetwork(_ completion: @escaping (String?) -> Void) {
+    func currentNetwork(_ completion: @escaping (CurrentGuestNetwork?) -> Void) {
         NEHotspotNetwork.fetchCurrent { network in
-            let name = network?.ssid
-            DispatchQueue.main.async { completion(name) }
+            let current = network.map { CurrentGuestNetwork(ssid: $0.ssid, accessPoint: $0.bssid) }
+            DispatchQueue.main.async { completion(current) }
         }
     }
 

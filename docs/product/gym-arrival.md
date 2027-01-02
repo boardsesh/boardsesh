@@ -46,7 +46,8 @@ the strongest isn't simply the first.
 
 That first answer is a guess. A finding is **settled** once the scan has listened
 for 5 seconds or more, still running or ended, every box heard has been looked up,
-and no [position](#boards-with-no-serial) is being read for a box with no serial.
+no [position](#boards-with-no-serial) is being read for a box with no serial, and
+[the gym's Wi-Fi](#the-gyms-wi-fi) has had its answer, 8 seconds at most.
 Until then it may show the card, and nothing may act on its `switch` or `ask`. A box
 heard later unsettles it until the lookup answers, and so does the next opening. Two
 cases never settle: a scan cut short before 5 seconds (another scan took the radio),
@@ -69,6 +70,10 @@ When it is read, at most once a scan:
   answer is due (2 seconds). If the climber's own board has answered by then, nothing
   is read.
 - **No board was named** by a scan of 5 seconds or more. This gives a card at most.
+
+On an access point [seen at the gym before](#the-gyms-wi-fi), neither is a reason,
+unless a box is of a type that the gym doesn't list. A network's name alone changes
+nothing here, and no position is read only to check one.
 
 What is then asked of the server, only for a position good to 100 m and under a
 minute old:
@@ -139,7 +144,11 @@ a climb at 5 of them, and at 483 of all the pairs.
 | One board elsewhere, heard by its serial or a box this phone has used | `switch` |
 | A box with no serial, and a position within 150 m of a gym (100 m accuracy or better, under a minute old), with one board of that type in reach | `switch` |
 | The same, but a gym's list isn't known in full, or the box may be another board of that type (a wall at no gym, a board of the climber's own or followed that nothing places elsewhere, one a flag hides), or only a rounded pin puts a gym with that type in reach | `card` |
-| The gym's Wi-Fi (iPhone), and the gym has one board | `switch` |
+| An access point seen at the gym before (iPhone), and the gym lists one board, or one of the type of a box with no serial | `switch` |
+| The same, but a box is of a type the gym doesn't list, or may be another board by the same rules as above, or the gym lists nothing to this climber | `card` |
+| The name of the gym's Wi-Fi alone (iPhone) | `card` at most |
+| The gym's Wi-Fi, and a position more than 150 m from the gym | as if there were no Wi-Fi |
+| The gym's Wi-Fi, and the gym lists the active board | at the active board's gym, whatever is known of its place |
 | Several boards fit | `ask` |
 | A position alone, one gym within 150 m | `card` |
 | A position alone, several gyms | `none` |
@@ -166,18 +175,49 @@ A `switch` or `ask` becomes a `card` when:
 
 ## The gym's Wi-Fi
 
-On an iPhone, a climber who joined a gym's guest Wi-Fi through the app is at that
-gym when the phone is on it. Nothing else counts: the phone keeps a short list of
-networks joined this way, each with its gym (`gym-wifi-memory.ts`), and the native
-code is asked only which name on that list is the current one. The name of any other
+On an iPhone, a climber who joined a gym's guest Wi-Fi through the app can be known by
+it on the next visit. The phone keeps a short list of networks joined this way, each
+with its gym and the access points seen there (`gym-wifi-memory.ts`). The native code
+is asked only which name on that list is the current one. The name of any other
 network goes no further than that comparison.
 
-Wi-Fi names the gym, not the board. The gym's own list of boards, with the
-climber's own private ones there added, goes through the table above: one board may
-be a `switch`, several an `ask`, and every rule that makes it a `card` holds. It is
-read once an opening, while the scan runs or right after (`use-arrival-wifi.ts`),
-and a board heard by its serial wins over it. Without a scan (Bluetooth off or not
-allowed, a session, a board connected) it isn't read at all.
+**A name is no gym.** Chains use one name everywhere, and many gyms call theirs
+"Guest". So two things are told apart:
+
+| The phone is on | What it says |
+| --- | --- |
+| The name, and an access point (BSSID) seen at that gym before | The climber is there |
+| The name only | They may be. A `card` at most, by itself |
+
+A box with no serial doesn't make a name more than that: another gym of the chain
+often has a MoonBoard too. Only the box and a position together do, by the rules for
+[boards with no serial](#boards-with-no-serial), with or without the Wi-Fi.
+
+**Access points are compared whole.** One box has a radio for each band, and their
+addresses often differ in the last digits only. Taking those for the same would save a
+few cards. But boxes bought together differ in the last digits too, and a chain buys
+its boxes together, under one name. That mistake changes somebody's board at the wrong
+gym, so an address that isn't the same in full gets the card.
+
+A gym has several access points, and the join sees one. The app learns another, up to
+12 a gym, when a settled scan proves that the climber is there: a board at that gym
+says its serial, and no board of anywhere else is named. At a gym with MoonBoards only
+nothing is learned after the join, and an access point across the hall gives the card.
+
+A name or an access point that fits two gyms on the list names neither. If the gym
+changes its boxes, it is the card until they are learned.
+
+**A position beats it.** When one was read anyway and is more than 150 m from the gym,
+the Wi-Fi counts for nothing. None is read only for that.
+
+Wi-Fi names the gym, not the board. It is read once an opening, beside the scan
+(`use-arrival-wifi.ts`), and then the server is asked twice: for the gym, which says
+where it is, and for its own list of boards. The climber's own private ones there are
+added. If either request fails, or both aren't back within 8 seconds of starting, it is
+as if there were no Wi-Fi. A list older than 5 minutes is never used while the new one
+is on its way. A board heard by its serial wins over all of it. Without a scan
+(Bluetooth off or not allowed, a session, a board connected) the network isn't read at
+all.
 
 **When iOS says the name.** `NEHotspotNetwork.fetchCurrent` needs the Access Wi-Fi
 Information entitlement
@@ -192,11 +232,9 @@ list still decides.
 
 So a network the climber joined by hand in Settings usually doesn't count, even when they
 tap Join in the app later: iOS says it is already joined, and the app didn't
-configure it. Two gyms with one network name (a chain) name no gym once both are on
-the list. With only one of them joined, the other is taken for it until a board
-there is heard. Undo covers that.
+configure it.
 
-**Android is never asked.** Reading the network's name there needs location.
+**Android is never asked.** Reading the network there needs location.
 
 ### Joining it
 
@@ -216,9 +254,26 @@ answer is `failed` with `not-confirmed`: a wrong password and a network out of r
 look the same. The network stays on the phone, and the next try replaces its
 password.
 
+iOS can also say nothing at all. Each look at the network waits 3 seconds, and silence
+counts as no name.
+
+On Android the answers say less than they seem to:
+
+- `already-joined` with `confirmed: false` means the network was saved before. The phone
+  may not be on it.
+- `declined` can also be a save that failed. Some phones answer a No and a failure the
+  same way.
+- Saving a network that the climber had already typed in themselves can overwrite their
+  password for it with ours. The screen doesn't warn them.
+
+The password goes only to the save-network screen that came with the phone. Any app can
+offer to handle that action, so it is looked up first (`MATCH_SYSTEM_ONLY`), and a phone
+without one is `unsupported`.
+
 `copyPasswordAndOpenWifiSettings(passphrase)` is the way out of `unsupported` and
 `failed`. Android opens its Wi-Fi settings. iOS has no link to them that an app may
-use, so the app's own page in Settings opens instead.
+use, so the app's own page in Settings opens instead. An iPhone drops the copied
+password after 10 minutes. On Android it stays until something else is copied.
 
 Updates over the air also reach older app builds. `canJoinGuest()` is false there,
 and every call answers `unsupported` or nothing.
@@ -302,12 +357,16 @@ request that failed, not what it carried.
 - Whether a MoonBoard box keeps advertising while somebody uses it. If not, a busy
   MoonBoard is missed.
 - Launch time, and battery over a day of opening the app often.
-- iPhone: that iOS names the network after a join through the app, and still does on
-  the next launch, **with location denied**. Everything about the gym's Wi-Fi rests
-  on it.
+- iPhone: that iOS names the network **and its access point** after a join through the
+  app, and still does on the next launch, **with location denied**. Everything about the
+  gym's Wi-Fi rests on it.
+- iPhone: how often a gym with several access points gives the card instead of the
+  switch, and whether the addresses stay the same from week to week.
 - iPhone: a join with a password, without one, with a wrong one, out of range, with a
   login page, and on a WPA3-only network. Whether 15 seconds is enough.
 - Android 11 and later: save, cancel, already saved, a wrong password and a WPA3-only
-  network on the save-network screen, and no location question anywhere.
+  network on the save-network screen, and no location question anywhere. That the
+  screen is found on Samsung, Xiaomi and Pixel phones, and what it does with a password
+  the climber saved before.
 - Installing LED firmware over a controller's hotspot still works
   ([WLED](../boards/wled-bluetooth.md)): it shares the native module.

@@ -61,8 +61,9 @@ class WifiJoinModule : Module() {
                     answer(GuestJoinOutcome.FAILED)
                 } else {
                     guestScreens.ask(answer) { requestCode ->
-                        val intent = addGuestNetworkIntent(ssid, passphrase)
-                        appContext.throwingActivity.startActivityForResult(intent, requestCode)
+                        val activity = appContext.throwingActivity
+                        val intent = addGuestNetworkIntent(ssid, passphrase, activity.packageManager)
+                        activity.startActivityForResult(intent, requestCode)
                     }
                 }
             }

@@ -139,7 +139,7 @@ export async function requestSurroundings(
  * Whether a listing's own position says it is out of reach. Without one, or when
  * the real place may be closer than the pin shown, it says nothing.
  */
-function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
+export function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
   const spot = spotOf(listing);
   const meters = metersToListing(from, listing);
   if (spot === null || meters === null) {

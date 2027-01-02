@@ -1,19 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const phone = vi.hoisted(() => ({ current: null as string | null, asked: [] as string[][] }));
+const phone = vi.hoisted(() => ({
+  current: null as string | null,
+  accessPoint: null as string | null,
+  asked: [] as string[][],
+}));
 vi.mock('react-native-mmkv', () => ({ createMMKV: vi.fn() }));
 vi.mock('../../../../modules/wifi-join/src/guest', () => ({
   currentNetworkAmong: async (ssids: string[]) => {
     phone.asked.push(ssids);
-    return ssids.find((ssid) => ssid === phone.current) ?? null;
+    return phone.current !== null && ssids.includes(phone.current)
+      ? { ssid: phone.current, accessPoint: phone.accessPoint }
+      : null;
   },
 }));
 
 import { getCredentialGeneration, invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import {
   forgetGymWifi,
-  gymOfCurrentWifi,
   hasKnownGymWifi,
+  matchCurrentWifi,
+  MAX_ACCESS_POINTS,
   MAX_KNOWN_NETWORKS,
   rememberGymWifi,
   resetGymWifiMemoryForTests,
@@ -26,12 +33,17 @@ const storage = {
   remove: (key: string) => stored.delete(key),
 };
 const restart = () => resetGymWifiMemoryForTests(storage);
-const remember = (ssid: string, gymUuid: string, userId = 'me') =>
-  rememberGymWifi({ userId, ssid, gymUuid }, getCredentialGeneration());
+const remember = (ssid: string, gymUuid: string, userId = 'me', accessPoint: string | null = null) =>
+  rememberGymWifi({ userId, ssid, gymUuid, accessPoint }, getCredentialGeneration());
+const rememberAt = (ssid: string, gymUuid: string, accessPoint: string) => remember(ssid, gymUuid, 'me', accessPoint);
+/** Two radios a chain may have bought together: all but the last digits are the same. */
+const AP_1 = '0a:1b:2c:3d:4e:10';
+const AP_2 = '0a:1b:2c:3d:4e:20';
 
 beforeEach(() => {
   stored.clear();
   phone.current = null;
+  phone.accessPoint = null;
   phone.asked = [];
   restart();
 });
@@ -43,9 +55,9 @@ describe('gym Wi-Fi memory', () => {
     restart();
     phone.current = 'Bravo';
     expect(hasKnownGymWifi('me')).toBe(true);
-    await expect(gymOfCurrentWifi('me')).resolves.toBe('gym-b');
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b' });
     phone.current = 'Home';
-    await expect(gymOfCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
     expect(phone.asked).toEqual([
       ['Alpha', 'Bravo'],
       ['Alpha', 'Bravo'],
@@ -56,16 +68,56 @@ describe('gym Wi-Fi memory', () => {
     remember('Chain Guest', 'gym-a');
     remember('Chain Guest', 'gym-a');
     phone.current = 'Chain Guest';
-    await expect(gymOfCurrentWifi('me')).resolves.toBe('gym-a');
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a' });
     remember('Chain Guest', 'gym-b');
-    await expect(gymOfCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
+  });
+
+  it('tells an access point seen at the gym from a name that fits, after a restart too', async () => {
+    rememberAt('Gym Guest', 'gym-a', AP_1);
+    restart();
+    phone.current = 'Gym Guest';
+    phone.accessPoint = AP_1;
+    await expect(matchCurrentWifi('me')).resolves.toEqual({
+      ssid: 'Gym Guest',
+      gymUuid: 'gym-a',
+      accessPoint: AP_1,
+      isKnownAccessPoint: true,
+    });
+    for (const unknown of [AP_2, null]) {
+      phone.accessPoint = unknown;
+      await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a', isKnownAccessPoint: false });
+    }
+  });
+
+  it('tells a chain’s gyms apart by the access point, and never by one seen at both', async () => {
+    rememberAt('Chain Guest', 'gym-a', AP_1);
+    rememberAt('Chain Guest', 'gym-b', AP_2);
+    phone.current = 'Chain Guest';
+    phone.accessPoint = AP_2;
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: true });
+    rememberAt('Chain Guest', 'gym-a', AP_2);
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
+  });
+
+  it('collects a gym’s access points, the latest ones only, and keeps them when one wasn’t told', async () => {
+    const accessPoints = Array.from({ length: MAX_ACCESS_POINTS + 1 }, (_, index) => `00:00:00:00:01:${index + 10}`);
+    accessPoints.forEach((accessPoint) => rememberAt('Gym Guest', 'gym-a', accessPoint));
+    remember('Gym Guest', 'gym-a');
+    phone.current = 'Gym Guest';
+    const known = [];
+    for (const accessPoint of accessPoints) {
+      phone.accessPoint = accessPoint;
+      known.push((await matchCurrentWifi('me'))?.isKnownAccessPoint);
+    }
+    expect(known).toEqual([false, ...accessPoints.slice(1).map(() => true)]);
   });
 
   it('is one climber’s: another account reads nothing, and takes over when it joins', async () => {
     remember('Alpha', 'gym-a');
     phone.current = 'Alpha';
     expect(hasKnownGymWifi('other')).toBe(false);
-    await expect(gymOfCurrentWifi('other')).resolves.toBeNull();
+    await expect(matchCurrentWifi('other')).resolves.toBeNull();
     remember('Bravo', 'gym-b', 'other');
     expect(hasKnownGymWifi('me')).toBe(false);
   });
@@ -76,7 +128,7 @@ describe('gym Wi-Fi memory', () => {
     invalidateCredentialSnapshots();
     forgetGymWifi();
     expect(stored.size).toBe(0);
-    rememberGymWifi({ userId: 'me', ssid: 'Alpha', gymUuid: 'gym-a' }, beforeSignOut);
+    rememberGymWifi({ userId: 'me', ssid: 'Alpha', gymUuid: 'gym-a', accessPoint: AP_1 }, beforeSignOut);
     expect(stored.size).toBe(0);
     expect(hasKnownGymWifi('me')).toBe(false);
   });
@@ -84,7 +136,7 @@ describe('gym Wi-Fi memory', () => {
   it('keeps the latest ones only, and never more', async () => {
     Array.from({ length: MAX_KNOWN_NETWORKS + 1 }, (_, index) => remember(`gym ${index}`, `gym-${index}`));
     phone.current = 'gym 0';
-    await expect(gymOfCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
     expect(phone.asked[0]).toHaveLength(MAX_KNOWN_NETWORKS);
   });
 
@@ -101,6 +153,6 @@ describe('gym Wi-Fi memory', () => {
     resetGymWifiMemoryForTests(null);
     remember('Alpha', 'gym-a');
     phone.current = 'Alpha';
-    await expect(gymOfCurrentWifi('me')).resolves.toBe('gym-a');
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a' });
   });
 });

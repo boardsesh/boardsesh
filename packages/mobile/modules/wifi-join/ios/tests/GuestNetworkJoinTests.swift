@@ -4,12 +4,24 @@ import Foundation
 // runs until a test says so.
 private final class FakePhone: GuestNetworkSystem {
     var network: String?
+    /// iOS never answers, until a test lets it.
+    var isSilent = false
+    private(set) var unanswered: [(CurrentGuestNetwork?) -> Void] = []
     private(set) var kept: [(ssid: String, passphrase: String?)] = []
     private var answers: [(GuestConfigurationAnswer) -> Void] = []
     private var waiting: [(at: Date, work: () -> Void)] = []
     private var clock = Date(timeIntervalSince1970: 0)
 
-    func currentNetwork(_ completion: @escaping (String?) -> Void) { completion(network) }
+    private var current: CurrentGuestNetwork? { network.map { CurrentGuestNetwork(ssid: $0, accessPoint: "ap of \($0)") } }
+
+    func currentNetwork(_ completion: @escaping (CurrentGuestNetwork?) -> Void) {
+        if isSilent { unanswered.append(completion) } else { completion(current) }
+    }
+    func answerReads() {
+        let late = unanswered
+        unanswered = []
+        late.forEach { $0(current) }
+    }
     func keep(ssid: String, passphrase: String?, completion: @escaping (GuestConfigurationAnswer) -> Void) {
         kept.append((ssid, passphrase))
         answers.append(completion)
@@ -37,6 +49,7 @@ private enum GuestNetworkJoinTests {
     /// Holds on to the join too: nothing else does, and one let go answers nobody.
     private final class Results {
         var outcomes: [GuestJoinOutcome] = []
+        var accessPoint: String?
         var join: GuestNetworkJoin?
     }
 
@@ -44,7 +57,10 @@ private enum GuestNetworkJoinTests {
         let results = Results()
         let join = GuestNetworkJoin(system: phone)
         results.join = join
-        join.join(ssid: "Gym Guest", passphrase: passphrase, confirmWithin: 15) { results.outcomes.append($0) }
+        join.join(ssid: "Gym Guest", passphrase: passphrase, confirmWithin: 15) {
+            results.outcomes.append($0)
+            results.accessPoint = $1
+        }
         return (join, results)
     }
 
@@ -56,7 +72,7 @@ private enum GuestNetworkJoinTests {
         precondition(results.outcomes.isEmpty, "iOS saying yes is not being on the network")
         phone.network = "Gym Guest"
         phone.pass(1)
-        precondition(results.outcomes == [.joined])
+        precondition(results.outcomes == [.joined] && results.accessPoint == "ap of Gym Guest")
         precondition(phone.isIdle)
         precondition(phone.kept.count == 1 && phone.kept[0].ssid == "Gym Guest" && phone.kept[0].passphrase == "climbhard")
     }
@@ -80,6 +96,7 @@ private enum GuestNetworkJoinTests {
         phone.network = "Gym Guest"
         let (_, results) = start(phone, passphrase: nil)
         precondition(results.outcomes == [.alreadyJoined] && phone.kept.isEmpty)
+        precondition(results.accessPoint == "ap of Gym Guest")
     }
 
     static func passesOnWhatIosSays() {
@@ -90,7 +107,7 @@ private enum GuestNetworkJoinTests {
             let phone = FakePhone()
             let (_, results) = start(phone)
             phone.answer(answer)
-            precondition(results.outcomes == [outcome] && phone.isIdle)
+            precondition(results.outcomes == [outcome] && results.accessPoint == nil && phone.isIdle)
         }
     }
 
@@ -99,7 +116,7 @@ private enum GuestNetworkJoinTests {
         let (join, results) = start(phone)
         phone.answer(.kept)
         var second: [GuestJoinOutcome] = []
-        join.join(ssid: "Other Gym", passphrase: nil, confirmWithin: 15) { second.append($0) }
+        join.join(ssid: "Other Gym", passphrase: nil, confirmWithin: 15) { outcome, _ in second.append(outcome) }
         precondition(results.outcomes == [.failed])
         phone.answer(.kept)
         phone.network = "Gym Guest"
@@ -121,6 +138,38 @@ private enum GuestNetworkJoinTests {
         precondition(results.outcomes == [.failed])
     }
 
+    static func silenceBeforeTheQuestionIsNoName() {
+        let phone = FakePhone()
+        phone.isSilent = true
+        let (_, results) = start(phone)
+        phone.pass(2.9)
+        precondition(phone.kept.isEmpty)
+        phone.pass(0.2)
+        precondition(phone.kept.count == 1, "asks all the same")
+        // The answer that came too late is for nobody.
+        phone.network = "Gym Guest"
+        phone.answerReads()
+        precondition(results.outcomes.isEmpty && phone.kept.count == 1)
+        phone.isSilent = false
+        phone.answer(.kept)
+        precondition(results.outcomes == [.joined])
+    }
+
+    static func silenceAfterTheJoinStillEnds() {
+        let phone = FakePhone()
+        let (_, results) = start(phone)
+        phone.isSilent = true
+        phone.answer(.kept)
+        phone.pass(14)
+        precondition(results.outcomes.isEmpty)
+        phone.pass(5)
+        precondition(results.outcomes == [.notConfirmed])
+        phone.network = "Gym Guest"
+        phone.answerReads()
+        phone.pass(60)
+        precondition(results.outcomes == [.notConfirmed] && phone.isIdle)
+    }
+
     static func main() {
         joinsOnlyOncePhoneIsOnTheNetwork()
         givesUpAfterTheWait()
@@ -128,6 +177,8 @@ private enum GuestNetworkJoinTests {
         passesOnWhatIosSays()
         aNewerJoinEndsTheOlder()
         aLateAnswerAfterCancelDoesNothing()
+        silenceBeforeTheQuestionIsNoName()
+        silenceAfterTheJoinStillEnds()
         print("PASS guest Wi-Fi join: confirmation, wait, outcomes and replaced joins")
     }
 }

@@ -42,7 +42,8 @@ vi.mock('../../../../modules/wifi-join/src/guest', async () => {
   return {
     currentNetworkAmong: async (ssids: readonly string[]) => {
       wifiNetwork.read(ssids);
-      return ssids.find((ssid) => ssid === wifiNetwork.name) ?? null;
+      const { name, accessPoint } = wifiNetwork;
+      return name !== null && ssids.includes(name) ? { ssid: name, accessPoint } : null;
     },
   };
 });
@@ -79,14 +80,6 @@ vi.mock('../../graphql/hooks', async () => {
         fetchStatus: 'idle',
         isLoading: boards === undefined && !failed,
       };
-    },
-    useGym: (gymUuid: string | null) => {
-      const answer = gymUuid === null ? undefined : world.gyms[gymUuid];
-      return { data: answer?.gym, isLoading: answer !== undefined && answer.gym === undefined };
-    },
-    useGymBoards: (gymUuid: string | null) => {
-      const answer = gymUuid === null ? undefined : world.gyms[gymUuid];
-      return { data: answer?.boards, isPlaceholderData: answer?.isPlaceholder === true };
     },
   };
 });
@@ -151,6 +144,9 @@ vi.mock('../../graphql/client', async () => {
     if (document.includes('gymBoards(')) {
       return { gymBoards: await server.gymBoards(variables.gymUuid ?? '') };
     }
+    if (document.includes('gym(')) {
+      return { gym: await server.gym(variables.gymUuid ?? '') };
+    }
     throw new Error('not a request the runtime may make');
   };
   return { getHttpClient: () => ({ request }) };
@@ -181,7 +177,7 @@ export const boardAtB = testBoard('b1', GYM_B, { serialNumber: '222' });
 export const secondAtB = testBoard('b2', GYM_B, { serialNumber: '333' });
 
 let view: ReturnType<typeof render>;
-let queryClient: QueryClient;
+export let queryClient: QueryClient;
 
 const runtime = () => (
   <QueryClientProvider client={queryClient}>

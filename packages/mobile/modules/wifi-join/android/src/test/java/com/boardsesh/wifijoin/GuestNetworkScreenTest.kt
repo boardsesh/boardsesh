@@ -49,7 +49,11 @@ class GuestNetworkScreenTest {
     fun `tells a name or password Android won't take from a screen that won't open`() {
         screens.ask({ outcomes += it }) { throw IllegalArgumentException("passphrase") }
         screens.ask({ outcomes += it }) { throw IllegalStateException("no activity") }
-        assertEquals(listOf(GuestJoinOutcome.INVALID, GuestJoinOutcome.FAILED), outcomes)
+        screens.ask({ outcomes += it }) { throw NoSystemScreenException() }
+        assertEquals(
+            listOf(GuestJoinOutcome.INVALID, GuestJoinOutcome.FAILED, GuestJoinOutcome.UNSUPPORTED),
+            outcomes,
+        )
     }
 
     @Test

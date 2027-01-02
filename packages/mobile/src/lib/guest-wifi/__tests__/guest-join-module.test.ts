@@ -7,7 +7,7 @@ type NativeStub = Partial<{
   join: unknown;
   canJoinGuest: () => boolean;
   joinGuest: (...args: unknown[]) => Promise<unknown>;
-  currentNetworkAmong: (ssids: string[]) => Promise<string | null>;
+  currentNetworkAmong: (ssids: string[]) => Promise<{ ssid: string; accessPoint?: string } | null>;
 }>;
 
 const native = vi.hoisted(() => ({ module: null as unknown }));
@@ -64,7 +64,7 @@ describe('joinGuest', () => {
   ])('reads %j as %j', async (answer, result) => {
     const module = joining(answer);
     const { joinGuest } = await load(module);
-    await expect(joinGuest(NETWORK)).resolves.toEqual(result);
+    await expect(joinGuest(NETWORK)).resolves.toEqual({ result, accessPoint: null });
     expect(module.joinGuest).toHaveBeenCalledExactlyOnceWith('Gym Guest', 'climbhard', 15_000);
   });
 
@@ -87,7 +87,7 @@ describe('joinGuest', () => {
   ])('asks nothing for %s', async (_name, network) => {
     const module = joining({ outcome: 'joined', confirmed: true });
     const { joinGuest } = await load(module);
-    await expect(joinGuest(network)).resolves.toEqual({ outcome: 'failed', reason: 'invalid' });
+    await expect(joinGuest(network)).resolves.toMatchObject({ result: { outcome: 'failed', reason: 'invalid' } });
     expect(module.joinGuest).not.toHaveBeenCalled();
   });
 
@@ -98,7 +98,27 @@ describe('joinGuest', () => {
         throw new Error('Gym Guest climbhard');
       },
     });
-    await expect(joinGuest(NETWORK)).resolves.toEqual({ outcome: 'failed', reason: 'unknown' });
+    await expect(joinGuest(NETWORK)).resolves.toEqual({
+      result: { outcome: 'failed', reason: 'unknown' },
+      accessPoint: null,
+    });
+  });
+});
+
+describe('the access point', () => {
+  it.each([
+    ['0:1A:2:3:4:f', '00:1a:02:03:04:0f'],
+    ['00:1a:02:03:04:0f', '00:1a:02:03:04:0f'],
+    // Not told, in a few spellings.
+    ['02:00:00:00:00:00', null],
+    ['0:0:0:0:0:0', null],
+    ['Gym Guest', null],
+    ['', null],
+    [null, null],
+    [undefined, null],
+  ])('reads %s as %s', async (said, accessPoint) => {
+    const { joinGuest } = await load(joining({ outcome: 'joined', confirmed: true, accessPoint: said }));
+    await expect(joinGuest(NETWORK)).resolves.toEqual({ result: { outcome: 'joined', confirmed: true }, accessPoint });
   });
 });
 
@@ -119,7 +139,7 @@ describe('a phone or an app build that can’t', () => {
   ])('%s: unsupported, and no network is read', async (_name, module) => {
     const { canJoinGuest, canReadCurrentNetwork, currentNetworkAmong, joinGuest } = await load(module);
     expect(canJoinGuest()).toBe(false);
-    await expect(joinGuest(NETWORK)).resolves.toEqual({ outcome: 'unsupported' });
+    await expect(joinGuest(NETWORK)).resolves.toEqual({ result: { outcome: 'unsupported' }, accessPoint: null });
     expect(canReadCurrentNetwork()).toBe(false);
     await expect(currentNetworkAmong(['Gym Guest'])).resolves.toBeNull();
   });
@@ -127,11 +147,14 @@ describe('a phone or an app build that can’t', () => {
 
 describe('currentNetworkAmong', () => {
   it('asks only about the names it was given, and nothing without any', async () => {
-    const currentNetworkAmongNative = vi.fn(async () => 'Gym Guest');
+    const currentNetworkAmongNative = vi.fn(async () => ({ ssid: 'Gym Guest', accessPoint: '0:1A:2:3:4:f' }));
     const { currentNetworkAmong } = await load({ currentNetworkAmong: currentNetworkAmongNative });
     await expect(currentNetworkAmong([])).resolves.toBeNull();
     expect(currentNetworkAmongNative).not.toHaveBeenCalled();
-    await expect(currentNetworkAmong(['Gym Guest', 'Other'])).resolves.toBe('Gym Guest');
+    await expect(currentNetworkAmong(['Gym Guest', 'Other'])).resolves.toEqual({
+      ssid: 'Gym Guest',
+      accessPoint: '00:1a:02:03:04:0f',
+    });
     expect(currentNetworkAmongNative).toHaveBeenCalledExactlyOnceWith(['Gym Guest', 'Other']);
     await expect(currentNetworkAmong(['Other'])).resolves.toBeNull();
   });

@@ -22,11 +22,17 @@ enum GuestConfigurationAnswer {
     case failed
 }
 
+/// The network the phone is on. `accessPoint` is its BSSID, as iOS spells it.
+struct CurrentGuestNetwork: Equatable {
+    let ssid: String
+    let accessPoint: String?
+}
+
 /// The system calls a guest join needs, so its steps run on a Mac in tests. Every completion is called on the
 /// caller's queue.
 protocol GuestNetworkSystem: AnyObject {
     /// The network the phone is on, or nil when there is none or iOS won't say.
-    func currentNetwork(_ completion: @escaping (String?) -> Void)
+    func currentNetwork(_ completion: @escaping (CurrentGuestNetwork?) -> Void)
     func keep(ssid: String, passphrase: String?, completion: @escaping (GuestConfigurationAnswer) -> Void)
     func after(_ seconds: TimeInterval, _ work: @escaping () -> Void)
     func now() -> Date
@@ -39,10 +45,15 @@ protocol GuestNetworkSystem: AnyObject {
 /// replaces the password.
 final class GuestNetworkJoin {
     static let pollSeconds: TimeInterval = 0.5
+    /// iOS may not answer at all. Silence for this long is the same as no name.
+    static let readSeconds: TimeInterval = 3
+
+    /// The access point comes with the two outcomes that saw the phone on the network.
+    typealias Completion = (GuestJoinOutcome, _ accessPoint: String?) -> Void
 
     private let system: GuestNetworkSystem
     private var generation = 0
-    private var pending: ((GuestJoinOutcome) -> Void)?
+    private var pending: Completion?
 
     init(system: GuestNetworkSystem) {
         self.system = system
@@ -50,16 +61,16 @@ final class GuestNetworkJoin {
 
     func join(
         ssid: String, passphrase: String?, confirmWithin seconds: TimeInterval,
-        completion: @escaping (GuestJoinOutcome) -> Void
+        completion: @escaping Completion
     ) {
         cancel()
         let current = generation
         pending = completion
-        system.currentNetwork { [weak self] name in
-            guard let self = self, self.generation == current else { return }
+        read(generation: current) { [weak self] network in
+            guard let self = self else { return }
             // No question for a network the phone is already on.
-            if name == ssid {
-                self.settle(.alreadyJoined)
+            if let network = network, network.ssid == ssid {
+                self.settle(.alreadyJoined, accessPoint: network.accessPoint)
                 return
             }
             self.system.keep(ssid: ssid, passphrase: passphrase) { [weak self] answer in
@@ -82,11 +93,25 @@ final class GuestNetworkJoin {
         settle(.failed)
     }
 
+    /// The current network, or nil when iOS says nothing in time. Calls back once, and never for a join that has ended.
+    private func read(generation current: Int, _ completion: @escaping (CurrentGuestNetwork?) -> Void) {
+        var isAnswered = false
+        let answer = { [weak self] (network: CurrentGuestNetwork?) in
+            guard let self = self, self.generation == current, !isAnswered else { return }
+            isAnswered = true
+            completion(network)
+        }
+        system.currentNetwork(answer)
+        if !isAnswered {
+            system.after(Self.readSeconds) { answer(nil) }
+        }
+    }
+
     private func confirm(ssid: String, generation current: Int, deadline: Date) {
-        system.currentNetwork { [weak self] name in
-            guard let self = self, self.generation == current else { return }
-            if name == ssid {
-                self.settle(.joined)
+        read(generation: current) { [weak self] network in
+            guard let self = self else { return }
+            if let network = network, network.ssid == ssid {
+                self.settle(.joined, accessPoint: network.accessPoint)
             } else if self.system.now() >= deadline {
                 self.settle(.notConfirmed)
             } else {
@@ -98,9 +123,9 @@ final class GuestNetworkJoin {
         }
     }
 
-    private func settle(_ outcome: GuestJoinOutcome) {
+    private func settle(_ outcome: GuestJoinOutcome, accessPoint: String? = nil) {
         let completion = pending
         pending = nil
-        completion?(outcome)
+        completion?(outcome, accessPoint)
     }
 }

@@ -40,9 +40,10 @@ import { useRecognizedBoardDevices, type RecognizedBoardDevices } from '../ble/r
 import { useBoardScan } from '../ble/use-board-scan';
 import { useActiveBoard } from '../graphql/use-active-board';
 import { scheduleIdleTask } from '../schedule-idle-task';
-import { decideArrival } from './arrival-decision';
+import { decideArrival, type ArrivalWifiGym } from './arrival-decision';
 import { placeOfActiveBoard } from './arrival-place';
-import { hasUnknownSerial, isBoardHeard, positionNeed } from './arrival-rows';
+import { isOutOfReach } from './arrival-gyms';
+import { hasUnknownSerial, isBoardHeard, isGymConfirmed, positionNeed } from './arrival-rows';
 import {
   ARRIVAL_MAX_AGE_MS,
   beginArrivalOpening,
@@ -187,7 +188,11 @@ export function useArrivalScan(userId: string): void {
     [isActiveBoardHeard, activeBoard, rows],
   );
 
-  const { wifi, isUnknown: isWifiUnknown } = useArrivalWifi({
+  const {
+    gym: wifiGym,
+    isPending: isWifiPending,
+    confirmGym,
+  } = useArrivalWifi({
     userId,
     opening,
     enabled: isCurrentRun && mayListen && !isActiveBoardHeard,
@@ -195,7 +200,7 @@ export function useArrivalScan(userId: string): void {
   });
 
   // A gym known by its Wi-Fi counts as a first box: its boards may say no serial.
-  const hasFirstSign = isCurrentRun && isScanning && (devices.length > 0 || wifi !== null);
+  const hasFirstSign = isCurrentRun && isScanning && (devices.length > 0 || wifiGym !== null);
   const [holdIsOver, setHoldIsOver] = useState(false);
   useEffect(() => {
     if (!hasFirstSign) {
@@ -214,14 +219,23 @@ export function useArrivalScan(userId: string): void {
   const isFirstAnswerDue = isCurrentRun && (!isScanning || holdIsOver);
   const need =
     isFirstAnswerDue && mayListen && !isActiveBoardHeard
-      ? positionNeed(rows, lookup, listenedMs >= MIN_TRUSTED_LISTEN_MS)
+      ? positionNeed(rows, lookup, listenedMs >= MIN_TRUSTED_LISTEN_MS, { isPending: isWifiPending, gym: wifiGym })
       : null;
-  const { gps, isPending: isPositionPending } = useArrivalGps({
+  const {
+    gps,
+    position,
+    isPending: isPositionPending,
+  } = useArrivalGps({
     userId,
     scanKey: run === null ? null : `${run.opening}:${run.startedAtMs}`,
     need,
     knownBoards,
   });
+  const wifi = useMemo<ArrivalWifiGym | null>(
+    () =>
+      wifiGym === null ? null : { ...wifiGym, isOutOfReach: position !== null && isOutOfReach(position, wifiGym) },
+    [wifiGym, position],
+  );
 
   // A session or a board link answers the question by itself. The evidence goes
   // with it: a board let go an hour later must not bring back an old finding.
@@ -261,12 +275,20 @@ export function useArrivalScan(userId: string): void {
     isCurrentRun &&
     (hasListenedEnough || listenedMs >= MIN_TRUSTED_LISTEN_MS) &&
     !isBoxPlaceOpen &&
+    // The gym's Wi-Fi can add a board to choose from, or say it is the active board's gym.
+    !isWifiPending &&
     isEveryBoxNamed(lookup, devices, recognizedDevices);
   useEffect(() => {
     if (isCurrentRun && !settled) {
       unsettleArrival();
     }
   }, [isCurrentRun, settled]);
+
+  useEffect(() => {
+    if (settled && confirmGym !== null && wifi !== null && !wifi.isOutOfReach && isGymConfirmed(rows, wifi.gymUuid)) {
+      confirmGym();
+    }
+  }, [settled, confirmGym, wifi, rows]);
 
   const hasAnswer = isActiveBoardHeard || (lookup !== 'pending' && (!isScanning || holdIsOver));
   useEffect(() => {
@@ -292,7 +314,7 @@ export function useArrivalScan(userId: string): void {
       // Silence says the climber has moved on only after a proper listen, and a
       // lookup with no signal says nothing at all. A position or the gym's Wi-Fi may
       // still say more.
-      if (isPositionPending || isWifiUnknown || lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
+      if (isPositionPending || isWifiPending || lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
         return;
       }
     }
@@ -317,7 +339,7 @@ export function useArrivalScan(userId: string): void {
     gps,
     isPositionPending,
     wifi,
-    isWifiUnknown,
+    isWifiPending,
     isScanning,
     finish,
   ]);

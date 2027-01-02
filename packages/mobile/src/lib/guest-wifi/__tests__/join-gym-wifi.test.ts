@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const AP = vi.hoisted(() => '0a:1b:2c:3d:4e:10');
 const phone = vi.hoisted(() => ({
   platform: { OS: 'ios' },
   joinGuest: vi.fn(),
@@ -21,10 +22,11 @@ vi.mock('../../../../modules/wifi-join/src/guest', () => ({
   joinGuest: phone.joinGuest,
   canJoinGuest: () => true,
   canReadCurrentNetwork: () => phone.canRead,
-  currentNetworkAmong: async (ssids: string[]) => ssids.find((ssid) => ssid === phone.current) ?? null,
+  currentNetworkAmong: async (ssids: string[]) =>
+    phone.current !== null && ssids.includes(phone.current) ? { ssid: phone.current, accessPoint: AP } : null,
 }));
 
-import { forgetGymWifi, gymOfCurrentWifi, resetGymWifiMemoryForTests } from '../../gym-arrival/gym-wifi-memory';
+import { forgetGymWifi, matchCurrentWifi, resetGymWifiMemoryForTests } from '../../gym-arrival/gym-wifi-memory';
 import { invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import { copyPasswordAndOpenWifiSettings, joinGymWifi } from '../join-gym-wifi';
 
@@ -42,12 +44,15 @@ beforeEach(() => {
 });
 
 describe('joinGymWifi', () => {
-  it.each(['joined', 'already-joined'])('remembers the gym once %s', async (outcome) => {
-    phone.joinGuest.mockResolvedValue({ outcome, confirmed: true });
-    await expect(joinGymWifi(GYM_WIFI)).resolves.toEqual({ outcome, confirmed: true });
-    expect(phone.joinGuest).toHaveBeenCalledExactlyOnceWith({ ssid: 'Gym Guest', passphrase: 'climbhard' });
-    await expect(gymOfCurrentWifi('me')).resolves.toBe('gym-b');
-  });
+  it.each(['joined', 'already-joined'])(
+    'remembers the gym and its access point once %s, and keeps that to itself',
+    async (outcome) => {
+      phone.joinGuest.mockResolvedValue({ result: { outcome, confirmed: true }, accessPoint: AP });
+      await expect(joinGymWifi(GYM_WIFI)).resolves.toEqual({ outcome, confirmed: true });
+      expect(phone.joinGuest).toHaveBeenCalledExactlyOnceWith({ ssid: 'Gym Guest', passphrase: 'climbhard' });
+      await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: true });
+    },
+  );
 
   it.each([
     { outcome: 'declined' },
@@ -56,31 +61,32 @@ describe('joinGymWifi', () => {
     // Android saved it, and can't say more.
     { outcome: 'joined', confirmed: false },
   ])('remembers nothing after %j', async (result) => {
-    phone.joinGuest.mockResolvedValue(result);
+    phone.joinGuest.mockResolvedValue({ result, accessPoint: null });
     await expect(joinGymWifi(GYM_WIFI)).resolves.toEqual(result);
-    await expect(gymOfCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
   });
 
   it('remembers nothing on a phone that never reads the name', async () => {
     phone.canRead = false;
-    phone.joinGuest.mockResolvedValue({ outcome: 'joined', confirmed: true });
+    phone.joinGuest.mockResolvedValue({ result: { outcome: 'joined', confirmed: true }, accessPoint: AP });
     await joinGymWifi(GYM_WIFI);
-    await expect(gymOfCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
   });
 
   it('remembers nothing when the climber signed out before the phone answered', async () => {
     phone.joinGuest.mockImplementation(async () => {
       invalidateCredentialSnapshots();
       forgetGymWifi();
-      return { outcome: 'joined', confirmed: true };
+      return { result: { outcome: 'joined', confirmed: true }, accessPoint: AP };
     });
     await joinGymWifi(GYM_WIFI);
-    await expect(gymOfCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toBeNull();
   });
 });
 
 describe('copyPasswordAndOpenWifiSettings', () => {
-  it('opens Android’s Wi-Fi settings with the password copied, marked sensitive', async () => {
+  it('opens Android’s Wi-Fi settings with the password copied, marked sensitive and short-lived', async () => {
+    vi.useFakeTimers({ now: 1_000 });
     phone.platform.OS = 'android';
     await expect(copyPasswordAndOpenWifiSettings('climbhard')).resolves.toEqual({
       copied: true,
@@ -88,10 +94,11 @@ describe('copyPasswordAndOpenWifiSettings', () => {
     });
     expect(phone.setStringAsync).toHaveBeenCalledExactlyOnceWith('climbhard', {
       android: { isSensitive: true },
-      ios: { localOnly: true },
+      ios: { localOnly: true, expiresAt: new Date(1_000 + 10 * 60_000) },
     });
     expect(phone.sendIntent).toHaveBeenCalledExactlyOnceWith('android.settings.WIFI_SETTINGS');
     expect(phone.openAppSettings).not.toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('falls back to the app’s own settings page, and says so', async () => {
