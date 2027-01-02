@@ -125,6 +125,7 @@ export const iconMap = {
   changelog: { ios: 'sparkles', android: 'star-four-points' },
   'open.external': { ios: 'arrow.up.right.square', android: 'open-in-new' },
   tv: { ios: 'tv', android: 'television' },
+  wifi: { ios: 'wifi', android: 'wifi' },
 
   // Climb/Board
   // Mirror a climb: Apple's flip-horizontal glyph (two triangles facing across an

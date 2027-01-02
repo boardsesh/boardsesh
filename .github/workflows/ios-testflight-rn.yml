@@ -457,6 +457,13 @@ jobs:
               exit 1
             fi
 
+            # The same for plugins/with-wifi-info.js.
+            if [ "$expected_bundle_id" = com.boardsesh.app ] &&
+              [ "$(/usr/libexec/PlistBuddy -c 'Print Entitlements:com.apple.developer.networking.wifi-info' "$plist_file" 2>/dev/null)" != true ]; then
+              echo "::error::$profile_name doesn't have Access Wi-Fi Information. See 'Access Wi-Fi Information' in docs/operations/mobile-store-release.md."
+              exit 1
+            fi
+
             cp "$profile_file" "$profiles_dir/$profile_uuid.mobileprovision"
             {
               echo "$profile_name_env=$profile_name"

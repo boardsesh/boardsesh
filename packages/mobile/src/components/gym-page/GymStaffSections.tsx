@@ -70,6 +70,7 @@ const TOOL_ICONS: Record<GymStaffTool, IconName> = {
   poster: 'print',
   picks: 'playlist',
   notice: 'comment',
+  guestWifi: 'wifi',
   editDetails: 'edit',
   nearbyBoards: 'location',
   kiosks: 'tv',
@@ -81,6 +82,7 @@ const TOOL_ACCESSORIES: Record<GymStaffTool, GymLinkRowAccessory> = {
   poster: 'external',
   picks: 'chevron',
   notice: 'chevron',
+  guestWifi: 'chevron',
   editDetails: 'chevron',
   nearbyBoards: 'external',
   kiosks: 'external',
@@ -111,6 +113,8 @@ function useToolLabel(tool: GymStaffTool): string {
       return t('mobile.gymPage.newHereLists');
     case 'notice':
       return t('mobile.gymNotice.post.title');
+    case 'guestWifi':
+      return t('mobile.gymWifi.form.title');
     case 'editDetails':
       return t('mobile.gymPage.editDetails');
     case 'nearbyBoards':
@@ -207,7 +211,7 @@ function ToolGroup({
 /**
  * The staff's two groups, in one list cell: "Get climbers here" (share the
  * page, its QR poster, the "New here?" lists, the docs guide), then "Run your
- * gym" (the notice, details and analytics in the app, boards and TVs on the website).
+ * gym" (the notice, guest Wi-Fi, details and analytics in the app, boards and TVs on the website).
  */
 export const GymStaffToolsSection = memo(function GymStaffToolsSection({
   shareTools,

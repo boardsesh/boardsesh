@@ -3,8 +3,8 @@
 A gym's staff can save the name and password of the gym's guest Wi-Fi. Any signed-in climber reads the name, and a climber
 at the gym can have the password, so that the app can join. Gyms with many boards are often basements without signal.
 
-This is the backend and the API. No app shows it yet. The password is the only secret of a gym we hold, so most of this page
-is about who never gets it.
+The password is the only secret of a gym we hold, so most of this page is about who never gets it. What climbers and staff see
+is under [In the app](#in-the-app).
 
 ## The rules
 
@@ -95,7 +95,8 @@ a serial they saw at another visit. A climber who can link their own board to a 
 - The allowance below keeps one account from collecting every gym's password. Somebody with many accounts isn't stopped.
 - Tell staff what they share: a guest password, as on the sign at the desk. Never the password of the gym's own network.
 
-The app has to say that last one next to the field.
+The form says so: "Guest network only. Never your staff Wi-Fi" above the name, and "Shown to climbers at your gym. Treat it like
+a password on the wall." under the password. Never tell staff that only climbers at the gym can see it.
 
 ### The allowance
 
@@ -120,6 +121,75 @@ These are on top of the limits per minute: 60 reads of the name, 10 asks for the
 Redis holds the uuids of the gyms a climber asked at, for 30 days after the last ask. That is the only trace of it: no log, table
 or event says who read a password, because that would be a list of where climbers were. Sentry traces every Redis command, and
 keeps only its name (`packages/backend/src/lib/redact-redis-spans.ts`).
+
+## In the app
+
+`src/components/gym-wifi/` draws it and `src/lib/guest-wifi/` does the asking and the joining. What a join can answer is in
+[gym arrival](gym-arrival.md#joining-it). With the flag off, or on a server without it, nothing shows, for staff either.
+
+| | Where | When |
+| --- | --- | --- |
+| A row, "Gym Wi-Fi · Sharma_Guest", with **Join** and ✕ | Home, under Climb and Session | The app found the climber at that gym, 4 hours ago at most, and the network can be joined |
+| "Gym Wi-Fi", with the name, Join and the password | The gym's page, above Boards | The gym has saved a network |
+| The form | Gym page, **Run your gym**, "Guest Wi-Fi", or ⋯ in the section | `viewerCanShareGuestWifi` |
+
+**The row on Home** (`HomeWifiRow`) waits until the "You're at" card has been answered, so the board goes first. Closing "Which board?" is an answer too, a pick or not. It comes and goes
+with no finger on the screen, and its buttons do nothing for its first 500 ms, as the card's. It stays away once the climber
+joined or tapped ✕, until staff save the network again. The phone keeps the last 50 of those
+(`answered-wifi-rows.ts`): which gym, and when staff had saved its network. With the password at the desk there is no row,
+because there is nothing to join. "At that gym" is a running [visit](gym-arrival.md#visits), which can outlast the climber's
+stay, so nothing happens without a tap.
+
+**On the gym's page** Join is there at the gym, anywhere for staff who can share it, and once the password is shown. The password is dots, or "Shown at the
+gym" elsewhere, until a tap on **Show**. What came of a tap is said under the card and not in a toast: the page also opens in
+the board picker, where iOS draws toasts behind it. Whoever can edit the gym has **Remove Wi-Fi** behind ⋯, and staff
+**Change Wi-Fi** too.
+
+**Joining** says "You're on the gym's Wi-Fi" only when the phone was seen on it. Otherwise it says saved, which is all Android
+tells. After `unsupported` and `failed`, and on Android `declined`, a dialog offers to copy the password and open the phone's
+settings. An iPhone's `declined` is the climber's own No and says nothing. Once the climber has left the screen, a join that
+waits for the password isn't started and no dialog comes. One that the phone already had is still counted and remembered.
+
+**The form** (`app/gyms/wifi.tsx`, and a copy in the board picker's and the gym map's stack) has Cancel and Save in the bar. It
+checks the name and the password by the server's rules while staff type (`guest-wifi-network.ts`). A saved password isn't
+filled in by itself: with one saved, a change needs it typed again or **Show the saved password**. The preview is the row as
+climbers get it, or the gym page's card when the password stays at the desk. Switching sharing off says that saving deletes the
+saved password.
+
+**What other staff saved meanwhile** always gets into the form (`wifi-form-state.ts`). It opens from the last read and reads the
+network again every time, and Save waits for that answer. What they haven't touched follows the newer network, the switches
+too. What they have is kept, and the form says the network was changed. The saved password comes with its name, so the two
+are never mixed: here the newer name goes in unless they typed one, and the gym's page shows the pair and reads again.
+
+**A known limit:** two staff with the form open at the same moment. Whoever saves last wins, and nobody is told. The same goes
+when the form can't read the network again although there is a connection. The server would have to refuse a save over a
+network that the phone hasn't seen.
+
+**What the app says about where it is** (`ask-wifi-password.ts`), only on a tap:
+
+1. The board it is connected to and those it heard in the last scan on opening, under this sign-in and up to 4 hours old, nearest first, 10 at most.
+2. Its position, when the boards weren't enough and location is allowed already. It never asks for location.
+3. With neither, it asks without anything, which costs the climber nothing and still answers staff.
+
+On the gym's page and in the form, staff who can share the network send the gym and nothing else. The row on Home doesn't know
+who is staff, so there they send what every climber sends.
+
+**What never leaves the screen.** The password is in the component's state and goes with it. The reveal and the save are plain
+requests, no query or mutation of TanStack's, whose caches would keep them. The name and the password are drawn in a
+`PostHogMaskView`, and never in a toast, a dialog, a screen reader announcement, a route's params, an event or an error report.
+
+| Event | When |
+| --- | --- |
+| `Gym Wi-Fi Row Shown` | The row stood on Home for half a second. Once an app opening |
+| `Gym Wi-Fi Row Dismissed` | ✕ |
+| `Gym Wi-Fi Join Finished { surface, outcome }` | `outcome` is `joined`, `saved`, `declined`, `failed`, `unsupported`, or `no_password` when the server gave none |
+| `Gym Wi-Fi Password Copied { surface, from }` | `from` is `button` on the gym's page, or `offer` in the dialog after a join that didn't work |
+| `Gym Wi-Fi Saved { access }` | Staff saved it: `open`, `shared` or `ask_staff` |
+| `Gym Wi-Fi Removed` | |
+
+`surface` is `home` or `gym_page`. No event says which gym.
+
+The stories are `dev/stories/gym-wifi-row--*`, `gym-wifi-section--*` and `guest-wifi-form--*`.
 
 ## When it is deleted
 
@@ -209,5 +279,7 @@ keeps fresh.
 | Resolvers | `packages/backend/src/graphql/resolvers/social/gym-guest-wifi/` |
 | Errors without secrets | `packages/backend/src/graphql/guest-wifi-privacy.ts` |
 | Operations | `packages/shared/graphql/src/operations/gym-guest-wifi.ts` |
+| App | `packages/mobile/src/components/gym-wifi/`, `packages/mobile/src/lib/guest-wifi/`, `packages/mobile/src/components/gym-page/GymPageWifi.tsx` |
+| Events | `packages/shared/analytics/src/gym-wifi-events.ts` |
 | Key | `getGymWifiSecret` in `packages/crypto/src/env.ts` |
 | Tests | `packages/backend/src/__tests__/gym-guest-wifi*.test.ts`, `packages/crypto/src/__tests__/gym-wifi-password.test.ts` |

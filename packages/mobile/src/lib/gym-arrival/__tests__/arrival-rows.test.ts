@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { QuickstartRow } from '../../../components/board-discovery/quickstart-scan-rows';
 import type { QuickstartScanDevice } from '../../ble/quickstart-scan-device';
 import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
 import {
@@ -86,18 +87,42 @@ describe('buildArrivalRows with no signal', () => {
 });
 
 describe('positionNeed', () => {
+  const noWifi = { isPending: false, gym: null };
   it('asks for a box with no serial at once, beside a named board and without signal too', () => {
-    expect(positionNeed([heardMoonBoard], 'none', false)).toBe('box');
-    expect(positionNeed([heardBoard(mine), heardMoonBoard], 'pending', false)).toBe('box');
-    expect(positionNeed([heardMoonBoard], 'failed', false)).toBe('box');
+    expect(positionNeed([heardMoonBoard], 'none', false, noWifi)).toBe('box');
+    expect(positionNeed([heardBoard(mine), heardMoonBoard], 'pending', false, noWifi)).toBe('box');
+    expect(positionNeed([heardMoonBoard], 'failed', false, noWifi)).toBe('box');
   });
 
   it('asks for the climber alone only after a whole scan that named nothing', () => {
-    expect(positionNeed([], 'none', true)).toBe('position');
-    expect(positionNeed([heardBoard(testBoard('', GYM_B))], 'resolved', true)).toBe('position');
-    expect(positionNeed([], 'none', false)).toBeNull();
-    expect(positionNeed([], 'pending', true)).toBeNull();
-    expect(positionNeed([], 'failed', true)).toBeNull();
-    expect(positionNeed([heardBoard(mine)], 'resolved', true)).toBeNull();
+    expect(positionNeed([], 'none', true, noWifi)).toBe('position');
+    expect(positionNeed([heardBoard(testBoard('', GYM_B))], 'resolved', true, noWifi)).toBe('position');
+    expect(positionNeed([], 'none', false, noWifi)).toBeNull();
+    expect(positionNeed([], 'pending', true, noWifi)).toBeNull();
+    expect(positionNeed([], 'failed', true, noWifi)).toBeNull();
+    expect(positionNeed([heardBoard(mine)], 'resolved', true, noWifi)).toBeNull();
+  });
+
+  it('waits for the gym’s Wi-Fi, and asks nothing that one has answered', () => {
+    const boards = [testBoard('b1', GYM_B), testBoard('moon-b', GYM_B, { boardType: 'moonboard' })];
+    const known = { isPending: false, gym: { boards, isSurelyHere: true } };
+    const pending = { isPending: true, gym: null };
+    expect(positionNeed([heardMoonBoard], 'none', true, pending)).toBeNull();
+    expect(positionNeed([heardMoonBoard], 'none', true, known)).toBeNull();
+    expect(positionNeed([], 'none', true, known)).toBeNull();
+    const otherBox: QuickstartRow = {
+      kind: 'bare_name',
+      key: 'bare_name:tension',
+      boardType: 'tension',
+      rssi: -60,
+      deviceId: 'tension-box',
+    };
+    expect(positionNeed([heardMoonBoard, otherBox], 'none', true, known)).toBe('box');
+  });
+
+  it('asks the same with only the network’s name', () => {
+    const gym = { boards: [testBoard('moon-b', GYM_B, { boardType: 'moonboard' })], isSurelyHere: false };
+    expect(positionNeed([heardMoonBoard], 'none', false, { isPending: false, gym })).toBe('box');
+    expect(positionNeed([], 'none', true, { isPending: false, gym })).toBe('position');
   });
 });

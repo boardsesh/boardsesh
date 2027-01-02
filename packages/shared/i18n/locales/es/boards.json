@@ -1104,6 +1104,96 @@
           "offline": "No tienes conexión. Publícalo cuando tengas cobertura."
         }
       }
+    },
+    "gymWifi": {
+      "title": "Wifi del rocódromo",
+      "join": "Conectar",
+      "joinLabel": "Conectarte al wifi del rocódromo",
+      "hide": "Ocultar el wifi del rocódromo",
+      "joined": "Ya estás en el wifi del rocódromo.",
+      "saved": "Wifi guardado. Tu móvil se conecta solo.",
+      "password": "Contraseña",
+      "show": "Ver",
+      "showLabel": "Ver la contraseña del wifi",
+      "copy": "Copiar la contraseña del wifi",
+      "copied": "Contraseña copiada.",
+      "copyFailed": "No se pudo copiar la contraseña.",
+      "atGym": "Se ve en el rocódromo",
+      "none": "No necesita contraseña",
+      "askStaff": "Pídela en recepción",
+      "options": "Opciones del wifi",
+      "edit": "Cambiar el wifi",
+      "trouble": {
+        "notHere": "No hemos podido saber si estás en este rocódromo. Conéctate a uno de sus plafones e inténtalo de nuevo, o pídela en recepción.",
+        "unavailable": "Las contraseñas del wifi no están disponibles ahora mismo. Inténtalo más tarde o pídela en recepción.",
+        "unreadable": "La contraseña guardada ya no se puede leer. Guárdala otra vez.",
+        "failed": "No se pudo conseguir la contraseña. Inténtalo de nuevo.",
+        "offline": "Necesitas cobertura para ver la contraseña. Pídela en recepción.",
+        "limit": "Has pedido muchas contraseñas de wifi. Inténtalo más tarde.",
+        "limitMinutes": "Has pedido muchas contraseñas de wifi. Inténtalo dentro de {{minutes}} min.",
+        "limitHours": "Has pedido muchas contraseñas de wifi. Inténtalo dentro de {{hours}} h.",
+        "limitDate": "Has pedido muchas contraseñas de wifi. Inténtalo el {{date}}."
+      },
+      "offer": {
+        "failedTitle": "Aún no estás en el wifi del rocódromo",
+        "unsupportedTitle": "Este móvil no puede conectarse desde aquí",
+        "stepsIos": "Copia la contraseña y se abrirán los Ajustes. Vuelve a la lista principal, toca Wi-Fi y elige la red del rocódromo.",
+        "stepsAndroid": "Copia la contraseña y elige la red del rocódromo en los ajustes de wifi.",
+        "openStepsIos": "En Ajustes, vuelve a la lista principal, toca Wi-Fi y elige la red del rocódromo. No tiene contraseña.",
+        "openStepsAndroid": "Elige la red del rocódromo en los ajustes de wifi. No tiene contraseña.",
+        "copy": "Copiar contraseña",
+        "settings": "Abrir Ajustes"
+      },
+      "remove": {
+        "action": "Quitar el wifi",
+        "title": "¿Quitar el wifi del rocódromo?",
+        "body": "Dejará de verse al momento. Los móviles que ya se conectaron siguen en la red.",
+        "confirm": "Quitar",
+        "failed": "No se pudo quitar el wifi. Inténtalo de nuevo."
+      },
+      "form": {
+        "title": "Wifi de invitados",
+        "save": "Guardar",
+        "guestOnly": {
+          "title": "Solo la red de invitados",
+          "body": "Nunca el wifi del personal"
+        },
+        "name": "Nombre del wifi de invitados",
+        "share": "Compartir la contraseña de invitados",
+        "shareBody": "La gente se conecta sin preguntar",
+        "shareOffErases": "Al guardar se borra la contraseña guardada",
+        "open": "La red no tiene contraseña",
+        "openBody": "Cualquiera que esté cerca puede conectarse",
+        "askBody": "La gente ve el nombre y pide la contraseña en recepción.",
+        "password": "Contraseña de invitados",
+        "hideTyped": "Ocultar la contraseña",
+        "showTyped": "Mostrar la contraseña",
+        "typeAgain": "Escribe la contraseña otra vez para cambiar cualquier otra cosa.",
+        "showSaved": "Ver la contraseña guardada",
+        "whoSees": "La ve quien escala en tu rocódromo. Trátala como una contraseña escrita en la pared.",
+        "preview": "Lo que ve la gente",
+        "saved": "Wifi de invitados guardado.",
+        "closed": {
+          "title": "No puedes compartir el wifi aquí",
+          "body": "Solo puede el personal del rocódromo, si lo gestiona en Boardsesh. Tras reclamar un rocódromo puede tardar 14 días."
+        },
+        "problem": {
+          "nameLong": "Ese nombre es demasiado largo para una red wifi. Las tildes y los emojis ocupan más.",
+          "nameUnusable": "Ese nombre no se puede usar. Escríbelo como sale en tu móvil.",
+          "password": "Una contraseña de wifi tiene de 8 a 63 caracteres: letras sin tilde, números, símbolos y espacios."
+        },
+        "trouble": {
+          "changed": "La red ha cambiado mientras tanto. Revisa los datos antes de guardar.",
+          "noStaff": "Solo puede compartir su wifi un rocódromo que gestiona su propio personal en Boardsesh.",
+          "probation": "Podrás compartir el wifi 14 días después de reclamar el rocódromo.",
+          "notStaff": "Solo el personal del rocódromo puede compartir su wifi.",
+          "off": "Compartir el wifi está desactivado ahora mismo. Inténtalo más tarde.",
+          "busy": "Lo has guardado varias veces seguidas. Espera un minuto e inténtalo de nuevo.",
+          "unavailable": "Ahora mismo no podemos guardar contraseñas de forma segura, así que no se ha guardado nada. Inténtalo más tarde.",
+          "failed": "No sabemos si se ha guardado. Mira la página de tu rocódromo e inténtalo de nuevo.",
+          "offline": "No tienes conexión. Guárdalo cuando tengas cobertura."
+        }
+      }
     }
   },
   "boardEntity": {

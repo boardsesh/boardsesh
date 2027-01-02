@@ -62,6 +62,14 @@ export const gymNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
 export const gymPageNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
   [...gymNoticeQueryKey(gymUuid, viewerId), 'page'] as const;
 
+/** A gym's guest Wi-Fi (docs/product/gym-guest-wifi.md), per viewer. The name only: nothing that holds the password is a query. */
+export const GYM_GUEST_WIFI_QUERY_KEY = ['gymGuestWifi'] as const;
+export const gymGuestWifiQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...GYM_GUEST_WIFI_QUERY_KEY, gymUuid, viewerId] as const;
+/** The same with whether they can share it, which costs the server more. The gym page and the staff form. */
+export const gymPageGuestWifiQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymGuestWifiQueryKey(gymUuid, viewerId), 'page'] as const;
+
 /** Who climbed at a gym in the last 24 hours, per viewer: the names depend on who asks. */
 export const GYM_TODAY_QUERY_KEY = ['gymToday'] as const;
 export const gymTodayQueryKey = (gymUuid: string, viewerId: string | null) =>

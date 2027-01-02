@@ -123,6 +123,32 @@ describe('GymPageScreen', () => {
     expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms/notice', params: { gymUuid: 'gym-uuid-1' } });
   });
 
+  it('opens the guest Wi-Fi form from "Run your gym" and from the section, above the boards', () => {
+    state.wifi = { ssid: 'Crux_Guest', canShare: true };
+    state.gymQuery = {
+      ...state.gymQuery,
+      data: makeGym({ myRole: 'editor', canEdit: true, listingState: 'RUN_BY_GYM' }),
+    };
+    render(<GymPageScreen />);
+    expect(kinds()[kinds().indexOf('block-boards-header') - 1]).toBe('block-wifi');
+    const form = { pathname: '/gyms/wifi', params: { gymUuid: 'gym-uuid-1' } };
+    for (const way of ['tool-guestWifi', 'Crux_Guest']) {
+      routerMock.push.mockClear();
+      fireEvent.click(screen.getByText(way));
+      expect(routerMock.push).toHaveBeenCalledExactlyOnceWith(form);
+    }
+  });
+
+  it('asks for the Wi-Fi once it knows who is looking', () => {
+    state.profileId = undefined;
+    const { rerender } = render(<GymPageScreen />);
+    expect(state.wifiRead).toHaveBeenLastCalledWith(undefined);
+    state.profileId = 'climber-1';
+    rerender(<GymPageScreen />);
+    expect(state.wifiRead).toHaveBeenLastCalledWith('climber-1');
+    expect(kinds()).not.toContain('block-wifi');
+  });
+
   it('reads the notice once it knows who is looking', () => {
     state.profileId = undefined;
     const { rerender } = render(<GymPageScreen />);

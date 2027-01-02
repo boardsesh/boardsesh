@@ -160,6 +160,7 @@ function BoardsStack() {
         <Stack.Screen name="gyms/edit" />
         <Stack.Screen name="gyms/analytics" />
         <Stack.Screen name="gyms/notice" />
+        <Stack.Screen name="gyms/wifi" />
         {/* Comp setup, pushed from the gym page's Comps shelf (comp-setup-route.ts). */}
         <Stack.Screen name="gyms/comps/details" />
         <Stack.Screen name="gyms/comps/overview" />

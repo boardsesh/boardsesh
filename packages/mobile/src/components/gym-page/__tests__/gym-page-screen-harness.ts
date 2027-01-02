@@ -63,6 +63,8 @@ export const state = {
   wizard: false,
   notice: { up: null as { body: string } | null, canPost: false },
   noticeRead: vi.fn(),
+  wifi: { ssid: null as string | null, canShare: false },
+  wifiRead: vi.fn(),
 };
 
 vi.mock('react-native', () => ({
@@ -148,6 +150,15 @@ vi.mock('../GymPageNotice', () => ({
   useGymPageNoticeSection: (_gym: unknown, viewer: unknown) => {
     state.noticeRead(viewer);
     return { notice: state.notice.up, canPost: state.notice.canPost, actions: {}, sheets: null, refetch: vi.fn() };
+  },
+}));
+vi.mock('../GymPageWifi', () => ({
+  GymPageWifiSection: ({ wifi, onEdit }: { wifi: { ssid: string }; onEdit: () => void }) =>
+    createElement('button', { 'data-testid': 'block-wifi', onClick: onEdit, type: 'button' }, wifi.ssid),
+  useGymPageWifi: (_gymUuid: string, viewerId: unknown) => {
+    state.wifiRead(viewerId);
+    const { ssid, canShare } = state.wifi;
+    return { wifi: ssid === null ? null : { ssid }, canShare, refetch: vi.fn() };
   },
 }));
 vi.mock('../GymPagePicks', () => ({ GymPagePicksSection: () => null, useGymPagePicks: () => ({ section: null }) }));
@@ -249,5 +260,6 @@ beforeEach(() => {
   state.boardSheets = null;
   state.wizard = false;
   state.notice = { up: null, canPost: false };
+  state.wifi = { ssid: null, canShare: false };
   headerCapture.accessory = null;
 });

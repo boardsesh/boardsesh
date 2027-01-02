@@ -74,15 +74,20 @@ export function lastBoardScanEndedAt(): number | null {
  * board heard, a tap on the bulb), and those the picker scans again for.
  */
 export function reusableAppOpenScan(nowMs: number): HeardBoardScan | null {
-  if (appOpenScan === null || appOpenScan.credential !== getCredentialGeneration()) {
+  const heard = lastAppOpenScan();
+  if (heard === null) {
     return null;
   }
-  const { heard } = appOpenScan;
   const isReusable =
     isWithinBoardScanCooldown(heard.endedAtMs, nowMs) &&
     heard.devices.length > 0 &&
     heard.endedAtMs - heard.startedAtMs >= MIN_TRUSTED_LISTEN_MS;
   return isReusable ? heard : null;
+}
+
+/** This sign-in's last app-open scan whatever its age, for a caller that says how old it may be. */
+export function lastAppOpenScan(): HeardBoardScan | null {
+  return appOpenScan?.credential === getCredentialGeneration() ? appOpenScan.heard : null;
 }
 
 /** For tests. */

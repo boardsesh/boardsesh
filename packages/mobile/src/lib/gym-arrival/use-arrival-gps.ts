@@ -34,7 +34,8 @@ export const POSITION_TIMEOUT_MS = 8_000;
 export const SURROUNDINGS_TIMEOUT_MS = 8_000;
 
 type Kept = { fix: LocationFix; answer: SurroundingsAnswer };
-type Outcome = { key: string; found: Kept | null };
+/** `position`: what was read, also when nothing was found there. */
+type Outcome = { key: string; found: Kept | null; position: LocationFix | null };
 
 export function useArrivalGps({
   userId,
@@ -47,7 +48,12 @@ export function useArrivalGps({
   scanKey: string | null;
   need: PositionNeed | null;
   knownBoards: readonly UserBoard[];
-}): { gps: ArrivalGpsEvidence | null; isPending: boolean } {
+}): {
+  gps: ArrivalGpsEvidence | null;
+  /** The position behind it, also when the server didn't answer. Null for one too vague or too old to use. */
+  position: LocationFix | null;
+  isPending: boolean;
+} {
   const queryClient = useQueryClient();
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const { fix, requestIfAllowed } = useDeviceLocation({
@@ -94,7 +100,7 @@ export function useArrivalGps({
     if (key === null || !isRead || isAnswered) {
       return;
     }
-    const answerWith = (found: Kept | null) => setOutcome({ key, found });
+    const answerWith = (found: Kept | null) => setOutcome({ key, found, position });
     if (position === null) {
       answerWith(null);
       return;
@@ -147,5 +153,5 @@ export function useArrivalGps({
     () => (found === null ? null : gpsEvidenceFrom(found.answer, found.fix, knownBoards, isBoardConfigVisible)),
     [found, knownBoards, isBoardConfigVisible],
   );
-  return { gps, isPending: key !== null && !isAnswered };
+  return { gps, position: isAnswered ? (outcome?.position ?? null) : null, isPending: key !== null && !isAnswered };
 }

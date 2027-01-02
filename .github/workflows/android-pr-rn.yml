@@ -165,7 +165,7 @@ jobs:
         # memory-trim (Glide trim-level policy), board-renderer (overlay
         # cache-dir recovery) and spray-editor-input (the spray editor's
         # keyboard-shortcut matcher), climb-overlay-gpu (rendering lifecycle and
-        # motion policy), wifi-join (hotspot join/bind/release state machine),
+        # motion policy), wifi-join (hotspot join/bind/release state machine, guest join),
         # mobile-diagnostics (atomic abort ordering), video-cut (range, size and source-folder
         # rules, reading clips, drawing layers), background-work (the job's state machine and the native uploader),
         # plus patched ble-plx disconnect diagnostics.

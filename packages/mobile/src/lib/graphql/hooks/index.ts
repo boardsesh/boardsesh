@@ -47,7 +47,6 @@ import { invalidateBoardListReads, invalidateGymFinderQueries } from './director
 import { invalidateGymListingQueries } from './gym-listing-invalidation';
 import {
   SEARCH_GYMS,
-  GET_GYM,
   GET_GYM_DELETE_STATE,
   DELETE_GYM,
   type GetGymDeleteStateQueryResponse,
@@ -61,7 +60,6 @@ import {
   LINK_BOARD_TO_GYM,
   DETACH_BOARD_FROM_GYM,
   type SearchGymsQueryResponse,
-  type GetGymQueryResponse,
   type GetMyGymsQueryResponse,
   type UpdateGymMutationResponse,
   type LinkBoardToGymMutationResponse,
@@ -234,26 +232,13 @@ export { fetchAllMyBoards } from './fetch-all-my-boards';
 
 // `useGymBoards` is split out for that same reason — it has its own suite —
 // and re-exported here so gym callers keep one import path.
+export { useGym } from './use-gym';
 export { useGymBoards } from './use-gym-boards';
 export {
   useExistingWallCandidates,
   fetchExistingWallCandidates,
   EXISTING_WALL_CANDIDATES_QUERY_KEY,
 } from './use-existing-wall-candidates';
-
-/**
- * A single gym by uuid, including the viewer's `canEdit` flag. Backs the
- * gym-edit screen (moderators reach it from the wall finder's edit affordance).
- * Disabled until a uuid resolves so the edit screen can pass `null` while routing.
- */
-export function useGym(gymUuid: string | null) {
-  return useQuery({
-    queryKey: ['gym', gymUuid],
-    queryFn: () => getHttpClient().request<GetGymQueryResponse>(GET_GYM, { gymUuid }),
-    select: (data) => data.gym,
-    enabled: !!gymUuid,
-  });
-}
 
 /**
  * The gyms the signed-in user owns (and, once the backend broadens it, gyms they

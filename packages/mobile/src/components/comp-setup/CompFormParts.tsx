@@ -61,10 +61,23 @@ type CompTextFieldProps = Omit<ComponentProps<typeof TextInput>, 'style'> & {
   hint?: string;
   error?: string | null;
   multiline?: boolean;
+  /** For what is copied letter by letter, such as a password. */
+  monospaced?: boolean;
+  /** A 44pt button at the trailing edge, inside the field. */
+  accessory?: ReactNode;
 };
 
 /** A labelled text field on the raised input surface. */
-export function CompTextField({ label, counter, hint, error, multiline, ...inputProps }: CompTextFieldProps) {
+export function CompTextField({
+  label,
+  counter,
+  hint,
+  error,
+  multiline,
+  monospaced = false,
+  accessory,
+  ...inputProps
+}: CompTextFieldProps) {
   const fieldStyles = useTypographyStyles(createFieldStyles);
   const { systemColors } = useTheme();
   return (
@@ -83,21 +96,26 @@ export function CompTextField({ label, counter, hint, error, multiline, ...input
           </Text>
         ) : null}
       </View>
-      <TextInput
-        placeholderTextColor={systemColors.tertiaryLabel}
-        accessibilityLabel={label}
-        multiline={multiline}
-        {...inputProps}
-        style={[
-          fieldStyles.input,
-          multiline ? fieldStyles.multiline : null,
-          {
-            color: systemColors.label,
-            borderColor: error ? systemColors.error : systemColors.separator,
-            backgroundColor: systemColors.secondaryBackground,
-          },
-        ]}
-      />
+      <View>
+        <TextInput
+          placeholderTextColor={systemColors.tertiaryLabel}
+          accessibilityLabel={label}
+          multiline={multiline}
+          {...inputProps}
+          style={[
+            fieldStyles.input,
+            multiline ? fieldStyles.multiline : null,
+            monospaced ? styles.monospaced : null,
+            accessory ? styles.besideAccessory : null,
+            {
+              color: systemColors.label,
+              borderColor: error ? systemColors.error : systemColors.separator,
+              backgroundColor: systemColors.secondaryBackground,
+            },
+          ]}
+        />
+        {accessory ? <View style={styles.accessory}>{accessory}</View> : null}
+      </View>
       {error ? <CompFootnote tone="error">{error}</CompFootnote> : null}
       {!error && hint ? <CompFootnote>{hint}</CompFootnote> : null}
     </View>
@@ -212,6 +230,9 @@ const styles = StyleSheet.create({
   field: { gap: spacing[1] },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   label: { textTransform: 'uppercase', flexShrink: 1 },
+  monospaced: { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) },
+  besideAccessory: { paddingEnd: spacing[12] },
+  accessory: { position: 'absolute', end: 0, top: 0, bottom: 0, justifyContent: 'center' },
   footnote: { marginTop: spacing[1] },
   menuRow: { flexWrap: 'wrap', justifyContent: 'space-between' },
   menuLabel: { flexShrink: 1 },
