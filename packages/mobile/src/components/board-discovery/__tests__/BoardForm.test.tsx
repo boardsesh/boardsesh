@@ -52,10 +52,8 @@ const setupRows = vi.hoisted(() => ({
 
 vi.mock('../../../lib/graphql/hooks', () => ({ useAngles: () => quantumAngles }));
 vi.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 56 }));
-vi.mock('expo-router', () => ({
-  useRouter: () => ({ back: vi.fn(), push: pushMock }),
-  useNavigation: () => ({ getState: () => ({ index: 1 }) }),
-}));
+vi.mock('expo-router', () => ({ useRouter: () => ({ back: vi.fn(), push: pushMock }) }));
+vi.mock('../../../hooks/use-is-stack-root', () => ({ useIsStackRoot: () => false }));
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: vi.fn() },
   Platform: platform,

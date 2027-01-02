@@ -22,8 +22,7 @@ const state = vi.hoisted(() => ({
   params: {} as Record<string, string | undefined>,
   signedIn: true,
   focusEffects: [] as Array<() => void>,
-  /** The screen's index in its stack: 0 is the stack's first screen. */
-  stackIndex: 1,
+  isStackRoot: false,
   /** What `useSteppedBackInWizard` would find: the climber went Back to a wizard step. */
   steppedBack: false,
 }));
@@ -60,10 +59,10 @@ vi.mock('react-native', () => ({
   View: ({ children }: Children) => createElement('div', null, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
+vi.mock('../../../src/hooks/use-is-stack-root', () => ({ useIsStackRoot: () => state.isStackRoot }));
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: pushMock, back: backMock, dismissTo: dismissToMock, replace: replaceMock }),
   useNavigation: () => ({
-    getState: () => ({ index: state.stackIndex }),
     setOptions: (options: Record<string, unknown>) => navigationState.options.push(options),
   }),
   useIsFocused: () => navigationState.focused,
@@ -161,7 +160,7 @@ beforeEach(() => {
   typeStep.last = null;
   wallList.last = null;
   headerActions.leading = undefined;
-  state.stackIndex = 1;
+  state.isStackRoot = false;
   state.steppedBack = false;
 });
 
@@ -370,7 +369,7 @@ describe('leaving and stepping back', () => {
 
 describe('a step that is the first screen of its stack', () => {
   it("gets an X that closes the modal (a gym page's Boards at {gym})", () => {
-    state.stackIndex = 0;
+    state.isStackRoot = true;
     state.params = { entry: 'gym_page', gymUuid: 'gym-1' };
     render(createElement(AddBoardGymBoards));
     expect(headerActions.leading?.kind).toBe('close');
@@ -385,7 +384,7 @@ describe('a step that is the first screen of its stack', () => {
   });
 
   it("leaves step 1's own X to the layout", () => {
-    state.stackIndex = 0;
+    state.isStackRoot = true;
     render(createElement(AddBoardWhere));
     expect(headerActions.leading).toBeNull();
   });
