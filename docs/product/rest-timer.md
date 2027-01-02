@@ -433,9 +433,10 @@ It is the same roster rule as `useIsSharedSession()` without the `shared-session
 That flag decides how gestures behave in a crew. It never decides who may move the wall: with the
 flag off, every armed phone in a crew used to be able to advance it.
 
-`canDriveGymTimer` is the Rogue gym timer's gate and keeps its old answer: this phone holds the
-board's Bluetooth link. A virtual hold on a wall with no lights never widens it, so a phone
-without the LED link never scans for the timer.
+A local board Bluetooth link lets this phone drive the paired Rogue timer. On a board set to
+**Lit by a wall device**, any signed-in climber with access can use the timer while the server
+confirms they hold that wall. A failed Bluetooth scan or a virtual take on an ordinary board
+gives no timer access. Personal rests in a crew never drive the gym timer.
 
 ## Countdown
 
@@ -603,9 +604,22 @@ Screen" switch, and no payload without a session).
 
 ## Rogue gym timer
 
-- `RogueTimerProvider` connects only while `canDriveGymTimer` (this phone holds the board's
-  Bluetooth link) and the active board has a `timerName`. A crew passenger never holds the link, so
-  a passenger's phone never touches the timer, and nothing scans at launch.
+- The owner keeps the saved pairing in `UserBoard.timerName`. When another climber takes the wall,
+  the previous phone disconnects. The signed-in holder can use the same timer through
+  `boardWallTimerName(boardId, boardUuid)`. The server checks board access, both identifiers,
+  the wall-device flag and the current writer. Spray walls are excluded.
+- This grants temporary control only. Pairing, unpairing, board editing and serial number access
+  keep their existing rules. The temporary name stays in memory for the current take and is
+  discarded on handoff or socket loss. An older server that lacks the query still supports the
+  owner's saved pairing. Two phones signed into the same account can still compete if both take
+  the wall.
+- For a virtual take, this phone must hold the selected wall locally and have an accepted climb
+  report for this take. The active board, live presence feed and signed-in holder must agree.
+  `useBoardConnectionHolder` checks the current holder independently of the cached display name.
+  Losing the socket, going offline or backgrounding the app suspends virtual control until a
+  fresh holder event or read confirms the same account. Direct board Bluetooth still works offline.
+- Releasing the wall or losing confirmation cancels pending timer scans, connection attempts
+  and queued key presses. A late connection for a cancelled attempt cannot claim the timer.
 - `RogueSessionTimerSink` is a null-render leaf, mounted only while connected. It rebuilds the
   snapshot on rest-timer store writes and pacing changes, plus one wake per fixed window (no
   per-second work), and pushes commands into a latest-wins queue around `pressButton`.
@@ -618,10 +632,9 @@ Screen" switch, and no payload without a session).
   the timer only ever counts up.
 - Key presses are at least 180 ms apart across commands too: a reset queued behind a restart waits
   out the gap after the restart's OK.
-- The radio has one scan slot. `schedulePairingScan` starts a pairing scan only after any reconnect
-  in flight has settled (a reconnect stops every scan on its way out), and no reconnect starts while
-  a pairing scan holds the slot. A reconnect held back runs when the pairing scan stops, by itself
-  or with the sheet. `TimerPairingSheet` asks for the slot whenever it renders inside the provider.
+- The radio has one scan slot. `schedulePairingScan` waits for any reconnect in flight. A reconnect
+  held back during pairing runs when the scan stops or the sheet closes. `TimerPairingSheet` asks
+  for the slot whenever it renders inside the provider.
 - One connect at a time on the provider's controller. A connect asked for while another is still
   scanning or connecting (the paired timer changed, say) waits for it to settle: the first one's
   scan stop and its cancelled-path disconnect would otherwise end the second's scan or link.
@@ -632,13 +645,13 @@ Screen" switch, and no payload without a session).
   after its 30 s window, so the sheet never spins with the slot held.
 - Pairing lives in Settings › Timers under "Gym timer", one row per board the climber owns, never
   a spray wall. Owned is `ownerId` equal to the climber's id, the rule the server uses before it
-  sends `timerName`. There is no `isOwned` fallback: the server sends a followed board with a
+  sends `UserBoard.timerName`. There is no `isOwned` fallback: the server sends a followed board with a
   private owner as `ownerId: null, isOwned: true`. The section walks every page of `myBoards`
   (`fetchAllMyBoards`), since one page mixes followed boards in. It stays in the board form too. A
   pair or a remove saves `timerName` through `updateBoard`, then re-saves the stored active board
   when it is that board: `updateBoard` never refreshes the stored copy the provider connects from.
-- `lib/ble/**` and `packages/shared/ble-protocol` are untouched: the release train rewrote
-  `rogue-timer-ble.ts`.
+- The BLE controller releases its own scan and connection when the driver changes. The Rogue
+  commands and their wire format stay the same.
 
 Checks only a phone and a Rogue Echo can do: a tick restarts it, an auto-advance restarts it, a
 fixed-window beat restarts it, switching the rest timer off shows 0:00, pause leaves it running, a

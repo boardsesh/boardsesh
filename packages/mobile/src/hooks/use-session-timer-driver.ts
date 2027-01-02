@@ -8,7 +8,9 @@ import { useIsCrewSession } from '../providers/queue-provider';
 import { useBoardConnectionState } from '../components/ble/use-board-connection-state';
 import { deriveSessionTimerDriver, type SessionTimerDriver } from '../lib/session-timer/driver-rule';
 
-export function useSessionTimerDriver(): SessionTimerDriver {
+// Only the Rogue provider needs to resolve the virtual holder's identity.
+// Keep the queue scheduler and rest-timer UI independent of that lookup.
+export function useSessionTimerDriver(confirmedWallDeviceHold = false): SessionTimerDriver {
   const isCrewSession = useIsCrewSession();
   const [personal] = useSetting('restTimerPersonal');
   const boardConnection = useBoardConnectionState();
@@ -22,8 +24,9 @@ export function useSessionTimerDriver(): SessionTimerDriver {
         personal,
         inAppBoardConnection,
         localBleConnected: localConnected,
+        confirmedWallDeviceHold,
         holderDisplayName,
       }),
-    [isCrewSession, personal, inAppBoardConnection, localConnected, holderDisplayName],
+    [isCrewSession, personal, inAppBoardConnection, localConnected, confirmedWallDeviceHold, holderDisplayName],
   );
 }
