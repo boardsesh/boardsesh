@@ -8,7 +8,9 @@ vi.mock('../../graphql/client', () => ({ getHttpClient: () => ({ request: server
 vi.mock('../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => true }));
 
 import { gpsEvidenceFrom, MAX_GYM_LISTS, requestSurroundings } from '../arrival-gyms';
-import { GYM_B, NO_GYM, testBoard } from './arrival-test-boards';
+import { decideArrival } from '../arrival-decision';
+import { placeOfActiveBoard } from '../arrival-place';
+import { GYM_A, GYM_B, heardMoonBoard, NO_GYM, testBoard, trimmed } from './arrival-test-boards';
 
 const here = { latitude: 51.5136, longitude: -0.1 };
 const fix = { ...here, accuracyMeters: 20, ageMs: 0, receivedAtMs: 0 };
@@ -100,16 +102,91 @@ describe('gpsEvidenceFrom', () => {
     expect(evidence.otherBoards).toEqual([]);
   });
 
-  it('knows a home wall in reach, and leaves out one further off or with no position', () => {
+  it('knows a home wall in reach, and one it can’t place as one the box may be', () => {
     const atHome = testBoard('home', { ...NO_GYM, ...here });
-    const faraway = testBoard('far', { ...NO_GYM, latitude: 51.6, longitude: -0.1 });
+    const faraway = testBoard('far', { ...NO_GYM, latitude: 51.6012, longitude: -0.1 });
     const unplaced = testBoard('unplaced', NO_GYM);
     const evidence = gpsEvidenceFrom({ gyms, gymless: [] }, fix, [atHome, faraway, unplaced], visible);
     expect(evidence.otherBoards).toEqual([atHome]);
+    expect(evidence.possibleBoards).toEqual([atHome, unplaced]);
+  });
+
+  it.each([
+    // 51.5136 is where the climber is. 0.01 of a degree north is 1,112 m.
+    ['rounded, 712 m off', { latitude: 51.52, longitude: -0.1 }, true],
+    ['exact, 712 m off', { latitude: 51.52, longitude: -0.1001 }, false],
+    ['rounded, 1,824 m off', { latitude: 51.53, longitude: -0.1 }, false],
+    ['rounded, with no longitude', { latitude: 51.53, longitude: null }, true],
+  ])('reads a pin %s', (_name, pin, mayBeHere) => {
+    const home = testBoard('home', { ...NO_GYM, ...pin });
+    const evidence = gpsEvidenceFrom({ gyms, gymless: [] }, fix, [home], visible);
+    expect(evidence.otherBoards).toEqual([]);
+    expect(evidence.possibleBoards).toEqual(mayBeHere ? [home] : []);
+  });
+
+  it('places the board the climber is on by its fullest copy', () => {
+    const active = testBoard('active', GYM_A, { boardType: 'moonboard' });
+    const evidence = gpsEvidenceFrom({ gyms, gymless: [] }, fix, [active, trimmed(active)], visible);
+    expect(evidence.possibleBoards).toEqual([]);
+    expect(gpsEvidenceFrom({ gyms, gymless: [] }, fix, [trimmed(active)], visible).possibleBoards).toHaveLength(1);
+  });
+
+  it('counts a board a flag hides at the gym, and doesn’t offer it', () => {
+    const both = [{ ...GYM_B, boards: [moon, hiddenPlace], isFullList: true }];
+    const evidence = gpsEvidenceFrom({ gyms: both, gymless: [] }, fix, [], (board) => board.uuid === moon.uuid);
+    expect(evidence.gyms[0]?.boards).toEqual([moon]);
+    expect(evidence.possibleBoards).toEqual([hiddenPlace]);
   });
 
   it('measures from where the climber is now', () => {
     const evidence = gpsEvidenceFrom({ gyms, gymless: [] }, { ...fix, latitude: 51.5155 }, [], visible);
     expect(evidence.gyms[0]?.distanceMeters).toBeGreaterThan(200);
+  });
+});
+
+describe('a MoonBoard box near home, beside a gym that lists one MoonBoard', () => {
+  // The climber's active board is at a gym across town, and this phone has never
+  // connected to the box at home.
+  const active = testBoard('mine', GYM_A, { serialNumber: '111' });
+  const decideWith = (home: UserBoard, isBoardVisible: (board: UserBoard) => boolean = () => true) =>
+    decideArrival({
+      session: 'none',
+      link: 'none',
+      activeBoard: active,
+      activePlace: placeOfActiveBoard(active, [active, home]),
+      evidence: {
+        heard: [heardMoonBoard],
+        gps: gpsEvidenceFrom(
+          { gyms: [{ ...GYM_B, boards: [moon], isFullList: true }], gymless: [] },
+          fix,
+          [active, home, active],
+          isBoardVisible,
+        ),
+        wifi: null,
+      },
+      visit: null,
+      undone: [],
+      pickedThisOpening: false,
+      climbsListTouched: false,
+    });
+  const homeAt = (pin: { latitude: number | null; longitude: number | null }, boardType = 'moonboard') =>
+    testBoard('home', { ...NO_GYM, ...pin }, { boardType });
+
+  it.each([
+    ['no position', { latitude: null, longitude: null }],
+    ['a rounded position that could be here', { latitude: 51.52, longitude: -0.1 }],
+    ['a position in reach', here],
+  ])('is a card with %s for the home board', (_name, pin) => {
+    expect(decideWith(homeAt(pin))).toMatchObject({ outcome: 'card', boards: [moon] });
+  });
+
+  it('is a card with the home wall at a gym of its own that isn’t in reach', () => {
+    const home = testBoard('home', { ...NO_GYM, gymUuid: 'gym-home', gymName: 'Home' }, { boardType: 'moonboard' });
+    expect(decideWith(home)).toMatchObject({ outcome: 'card' });
+  });
+
+  it('is a switch with a home board that is surely elsewhere, or of another type', () => {
+    expect(decideWith(homeAt({ latitude: 51.6, longitude: -0.1 }))).toMatchObject({ outcome: 'switch', board: moon });
+    expect(decideWith(homeAt({ latitude: null, longitude: null }, 'kilter'))).toMatchObject({ outcome: 'switch' });
   });
 });

@@ -9,7 +9,9 @@
 //     costs the server one search a visit: an answer is used again until the
 //     climber has moved, and where a visit already runs nothing is asked.
 //
-// Nothing waits for it. What a serial found is published and settles without it.
+// What a serial found is published without it, and settles without it too, unless
+// a box with no serial was heard as well: where that one is can still turn one
+// board into a choice of two. So both steps give up after a few seconds.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -26,6 +28,10 @@ export type PositionNeed = 'box' | 'position';
 
 /** An answer for a position alone is used again within this distance of where it was asked. */
 export const ANSWER_REACH_METERS = 75;
+
+/** How long the phone may take to say where it is, and then the server to say what is there. */
+export const POSITION_TIMEOUT_MS = 8_000;
+export const SURROUNDINGS_TIMEOUT_MS = 8_000;
 
 type Kept = { fix: LocationFix; answer: SurroundingsAnswer };
 type Outcome = { key: string; found: Kept | null };
@@ -44,7 +50,10 @@ export function useArrivalGps({
 }): { gps: ArrivalGpsEvidence | null; isPending: boolean } {
   const queryClient = useQueryClient();
   const isBoardConfigVisible = useIsBoardConfigVisible();
-  const { fix, requestIfAllowed } = useDeviceLocation({ mayShowSettingsDialog: false });
+  const { fix, requestIfAllowed } = useDeviceLocation({
+    mayShowSettingsDialog: false,
+    positionTimeoutMs: POSITION_TIMEOUT_MS,
+  });
   const key = scanKey === null || need === null ? null : `${scanKey}:${need}`;
 
   // A read that came before this scan asked says where the climber was then.
@@ -103,6 +112,10 @@ export function useArrivalGps({
       }
     }
     const controller = new AbortController();
+    const timer = setTimeout(() => {
+      controller.abort();
+      answerWith(null);
+    }, SURROUNDINGS_TIMEOUT_MS);
     requestSurroundings(queryClient, position, controller.signal).then(
       (answer) => {
         if (!controller.signal.aborted) {
@@ -117,7 +130,10 @@ export function useArrivalGps({
         }
       },
     );
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [key, need, isRead, isAnswered, position, userId, queryClient]);
 
   const found = isAnswered ? (outcome?.found ?? null) : null;

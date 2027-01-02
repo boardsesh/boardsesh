@@ -25,11 +25,13 @@ function decide({
   heard = [],
   gyms,
   otherBoards = [],
+  possibleBoards = [],
   activeBoard = mine,
 }: {
   heard?: QuickstartRow[];
   gyms: NearbyGym[];
   otherBoards?: UserBoard[];
+  possibleBoards?: UserBoard[];
   activeBoard?: UserBoard;
 }): ArrivalDecision {
   return decideArrival({
@@ -37,7 +39,7 @@ function decide({
     link: 'none',
     activeBoard,
     activePlace: placeOfActiveBoard(activeBoard, []),
-    evidence: { heard, gps: { accuracyMeters: 30, ageMs: 0, gyms, otherBoards }, wifi: null },
+    evidence: { heard, gps: { accuracyMeters: 30, ageMs: 0, gyms, otherBoards, possibleBoards }, wifi: null },
     visit: null,
     undone: [],
     pickedThisOpening: false,
@@ -85,6 +87,18 @@ describe('a box with no serial', () => {
     expect(decide({ heard, gyms, otherBoards: [homeKilter] })).toMatchObject({ outcome: 'switch' });
   });
 
+  it('is a card when it may be a board that isn’t offered, if that one has its type', () => {
+    const gyms = [near(GYM_B, [moonAtB])];
+    const unplacedMoon = testBoard('unplaced-moon', NO_GYM, { boardType: 'moonboard' });
+    expect(decide({ heard, gyms, possibleBoards: [unplacedMoon] })).toMatchObject({
+      outcome: 'card',
+      boards: [moonAtB],
+    });
+    expect(decide({ heard, gyms, possibleBoards: [testBoard('unplaced-kilter', NO_GYM)] })).toMatchObject({
+      outcome: 'switch',
+    });
+  });
+
   it('is nothing at a home wall alone', () => {
     expect(decide({ heard, gyms: [], otherBoards: [homeMoon] })).toMatchObject({ reason: 'nothing_found' });
   });
@@ -107,6 +121,12 @@ describe('a box with no serial', () => {
 });
 
 describe('a board heard by its serial', () => {
+  it('needs nothing of the climber’s other boards', () => {
+    const gyms = [near(GYM_B, [kilterAtB])];
+    const possibleBoards = [testBoard('unplaced', NO_GYM)];
+    expect(decide({ heard: [heardBoard(kilterAtB)], gyms, possibleBoards })).toMatchObject({ outcome: 'switch' });
+  });
+
   it('needs nothing of a gym list', () => {
     expect(decide({ heard: [heardBoard(kilterAtB)], gyms: [near(GYM_B, [], { isFullList: false })] })).toMatchObject({
       outcome: 'switch',

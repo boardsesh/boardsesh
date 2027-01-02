@@ -131,6 +131,12 @@ export type DeviceLocationOptions = {
    * nobody asked for, which then fails instead.
    */
   mayShowSettingsDialog?: boolean;
+  /**
+   * How long `request` and `requestIfAllowed` wait for a position before they fail
+   * as if there were none. The answer that comes after is dropped, and the next
+   * call reads afresh. Unset by default: a climber who asked waits as long as it takes.
+   */
+  positionTimeoutMs?: number;
 };
 
 type ExpoPosition = { coords: { latitude: number; longitude: number; accuracy?: number | null }; timestamp?: number };
@@ -147,10 +153,27 @@ function fixFrom({ coords, timestamp }: ExpoPosition): LocationFix {
   };
 }
 
+/** A read that takes longer than this fails. It can't be stopped, so what it finds later is ignored. */
+async function withinMs<T>(reading: Promise<T>, timeoutMs: number | undefined): Promise<T> {
+  if (timeoutMs === undefined) {
+    return reading;
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('no position in time')), timeoutMs);
+  });
+  try {
+    return await Promise.race([reading, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function useDeviceLocation({
   retryAfterDenial = false,
   rereadWhenActive = false,
   mayShowSettingsDialog = true,
+  positionTimeoutMs,
 }: DeviceLocationOptions = {}): DeviceLocation {
   const [status, setStatus] = useState<LocationStatus>('idle');
   const [permission, setPermissionState] = useState<LocationPermission>('unknown');
@@ -235,10 +258,13 @@ export function useDeviceLocation({
 
           resolvingPosition = true;
           setStatus('loading');
-          const position = await Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.Balanced,
-            ...(mayShowSettingsDialog ? {} : { mayShowUserSettingsDialog: false }),
-          });
+          const position = await withinMs(
+            Location.getCurrentPositionAsync({
+              accuracy: Location.Accuracy.Balanced,
+              ...(mayShowSettingsDialog ? {} : { mayShowUserSettingsDialog: false }),
+            }),
+            positionTimeoutMs,
+          );
           setFix(fixFrom(position));
           setCoords({ latitude: position.coords.latitude, longitude: position.coords.longitude });
           setStatus('granted');
@@ -260,7 +286,7 @@ export function useDeviceLocation({
       })();
       return requestPromiseRef.current;
     },
-    [retryAfterDenial, mayShowSettingsDialog, setPermission],
+    [retryAfterDenial, mayShowSettingsDialog, positionTimeoutMs, setPermission],
   );
 
   const request = useCallback<LocationRequest>((options) => locate(true, options), [locate]);

@@ -261,21 +261,6 @@ describe('a slow position', () => {
     };
   }
 
-  it('holds up nothing a serial found', async () => {
-    const arrive = slowPosition();
-    serverKnows([boardAtB, moonAtB]);
-    await open();
-    hearBox(MOONBOARD_BOX);
-    hear('222');
-    await wait(TO_FIRST_ANSWER_MS);
-    expect(found()).toMatchObject({ outcome: 'switch', board: boardAtB, evidence: 'serial', settled: false });
-    await settle();
-    expect(found()).toMatchObject({ outcome: 'switch', evidence: 'serial', settled: true });
-    // Two boards fit once it is known which gym the other box is at.
-    await arrive();
-    expect(found()).toMatchObject({ outcome: 'ask', evidence: 'serial', settled: true });
-  });
-
   it('still answers after the scan has ended', async () => {
     const arrive = slowPosition();
     serverKnows([moonAtB]);

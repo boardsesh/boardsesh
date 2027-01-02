@@ -45,12 +45,12 @@ before is still named. The first answer waits 2 seconds after the first box, so
 the strongest isn't simply the first.
 
 That first answer is a guess. A finding is **settled** once the scan has listened
-for 5 seconds or more, still running or ended, and every box heard has been looked
-up. Until then it may show the card, and nothing may act on its `switch` or `ask`.
-A box heard later unsettles it until the lookup answers, and so does the next
-opening. Two cases never settle: a scan cut short before 5 seconds (another scan
-took the radio), and a failed lookup with a serial in range that this phone
-doesn't know.
+for 5 seconds or more, still running or ended, every box heard has been looked up,
+and no [position](#boards-with-no-serial) is being read for a box with no serial.
+Until then it may show the card, and nothing may act on its `switch` or `ask`. A box
+heard later unsettles it until the lookup answers, and so does the next opening. Two
+cases never settle: a scan cut short before 5 seconds (another scan took the radio),
+and a failed lookup with a serial in range that this phone doesn't know.
 
 ## Boards with no serial
 
@@ -79,8 +79,15 @@ minute old:
 
 A list counts as whole when it was read and holds every board the search found there.
 Otherwise nothing is "the only one of its type", and the result is a card. The same
-goes for a wall of that type in reach that is at no gym: the box may be a home wall's.
-The climber's own boards count too, private ones included.
+goes when the box may be another board of that type:
+
+- a wall in reach that is at no gym;
+- **one of the climber's own or followed boards that isn't at a gym in reach, unless its
+  position says it is more than 150 m away.** No position says nothing. The server
+  shows a home wall's position to two decimals, up to 800 m from the wall, so a pin
+  like that must be more than 950 m away. Without this rule a climber with a MoonBoard at
+  home, next to a gym that lists one, would be switched to the gym's;
+- a board at the gym that a feature flag hides. It is counted, and never offered.
 
 **What nobody can check:** a gym's private or unlisted boards. `gymBoards` gives them
 to the gym's staff only, and doesn't say that there are any. So a second board of the
@@ -94,9 +101,15 @@ gym. Where a visit already runs, nothing is asked and the visit carries on. So a
 the app was closed and opened again during a visit, a position alone brings no card
 back.
 
-Nothing waits for a position. What a serial found is published and settles without
-it. If the position then shows that a box with no serial is at the same gym, the
-`switch` becomes an `ask`. A session, a connect, a kill switch or sign-out calls it off.
+What a serial found is published without waiting for a position, and when every box
+heard has a serial it settles without one too. With a box that has none beside it, the
+finding stays unsettled until the position has its answer: if that box is at the same
+gym, the `switch` becomes an `ask`.
+
+So both steps have a limit: **8 seconds** for the phone to give a position, then 8 for
+the server. After either, it is as if there were no position, and the next scan tries
+again. What comes in late is ignored. Other screens that ask for a position have no
+limit. A session, a connect, a kill switch or sign-out calls it off.
 
 ## What counts as being there
 
@@ -108,7 +121,7 @@ it. If the position then shows that a box with no serial is at the same gym, the
 | At the active board's gym, or within 150 m of it (a duplicate listing) | `card` at most |
 | One board elsewhere, heard by its serial or a box this phone has used | `switch` |
 | A box with no serial, and a position within 150 m of a gym (100 m accuracy or better, under a minute old), with one board of that type in reach | `switch` |
-| The same, but a gym's list isn't known in full, or a wall at no gym has that type | `card` |
+| The same, but a gym's list isn't known in full, or the box may be another board of that type (a wall at no gym, a board of the climber's own or followed that nothing places elsewhere, one a flag hides) | `card` |
 | The gym's Wi-Fi, and one board fits | `switch` |
 | Several boards fit | `ask` |
 | A position alone, one gym within 150 m | `card` |

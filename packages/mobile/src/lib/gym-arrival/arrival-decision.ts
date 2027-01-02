@@ -53,6 +53,11 @@ export type ArrivalGpsEvidence = {
    * climber's own among them. A box with no serial may be one of theirs.
    */
   otherBoards: readonly UserBoard[];
+  /**
+   * More boards the box may be, and that nobody is offered: one of the climber's
+   * own or followed whose position doesn't rule it out, and one a flag hides.
+   */
+  possibleBoards: readonly UserBoard[];
 };
 
 export type ArrivalEvidence = {
@@ -131,10 +136,12 @@ export function isUsablePosition({
   return accuracyMeters !== null && accuracyMeters <= GPS_MAX_ACCURACY_METERS && ageMs <= GPS_MAX_AGE_MS;
 }
 
-const NOWHERE: Pick<ArrivalGpsEvidence, 'gyms' | 'otherBoards'> = { gyms: [], otherBoards: [] };
+type Surroundings = Pick<ArrivalGpsEvidence, 'gyms' | 'otherBoards' | 'possibleBoards'>;
+
+const NOWHERE: Surroundings = { gyms: [], otherBoards: [], possibleBoards: [] };
 
 /** What a position puts the climber at, gyms nearest first. Nothing when it is too old or too vague. */
-function surroundings(gps: ArrivalGpsEvidence | null): Pick<ArrivalGpsEvidence, 'gyms' | 'otherBoards'> {
+function surroundings(gps: ArrivalGpsEvidence | null): Surroundings {
   if (gps === null || !isUsablePosition(gps)) {
     return NOWHERE;
   }
@@ -143,6 +150,7 @@ function surroundings(gps: ArrivalGpsEvidence | null): Pick<ArrivalGpsEvidence, 
       .filter((gym) => gym.distanceMeters <= SAME_PLACE_METERS)
       .sort((first, second) => first.distanceMeters - second.distanceMeters),
     otherBoards: gps.otherBoards,
+    possibleBoards: gps.possibleBoards,
   };
 }
 
@@ -246,13 +254,12 @@ function isNearActiveBoard(
 
 /**
  * Whether the box with no serial can only be one of the boards found: every gym
- * in reach gave its whole list, and no wall outside them has the type.
+ * in reach gave its whole list, and no other board that may be here has the type.
  */
 function isEveryBoxAccountedFor({ gps, heard }: ArrivalEvidence): boolean {
-  const { gyms, otherBoards } = surroundings(gps);
-  return (
-    gyms.every((gym) => gym.isFullList) && boardsOfTypes([{ boards: otherBoards }], unnamedTypes(heard)).length === 0
-  );
+  const { gyms, otherBoards, possibleBoards } = surroundings(gps);
+  const others = [{ boards: otherBoards }, { boards: possibleBoards }];
+  return gyms.every((gym) => gym.isFullList) && boardsOfTypes(others, unnamedTypes(heard)).length === 0;
 }
 
 /** At the active board's own gym: another of its boards gets the card, never a switch. */

@@ -51,6 +51,18 @@ export function metersToListing(
     : haversineMeters({ lat: from.latitude, lng: from.longitude }, { lat: spot.latitude, lng: spot.longitude });
 }
 
+/**
+ * The server shows a home wall's position to two decimals. This is the furthest
+ * the wall can be from that pin (`ROUNDED_PIN_MAX_OFFSET_METERS` in the backend's
+ * gym-home-wall-pin.ts).
+ */
+const ROUNDED_PIN_MAX_OFFSET_METERS = 800;
+
+const hasTwoDecimals = (degrees: number): boolean => Math.abs(degrees * 100 - Math.round(degrees * 100)) < 1e-6;
+
+/** It may be a home wall's rounded pin. An exact pin that happens to look like one is read as one too. */
+const isRoundedPin = ({ latitude, longitude }: Spot): boolean => hasTwoDecimals(latitude) && hasTwoDecimals(longitude);
+
 const isInReach = (from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean => {
   const meters = metersToListing(from, listing);
   return meters !== null && meters <= SAME_PLACE_METERS;
@@ -136,6 +148,20 @@ export async function requestSurroundings(
 }
 
 /**
+ * Whether a listing's own position says it is out of reach. Without one, or when
+ * the real place may be closer than the pin shown, it says nothing.
+ */
+function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
+  const spot = spotOf(listing);
+  const meters = metersToListing(from, listing);
+  if (spot === null || meters === null) {
+    return false;
+  }
+  const offsetMeters = isRoundedPin(spot) ? ROUNDED_PIN_MAX_OFFSET_METERS : 0;
+  return meters - offsetMeters > SAME_PLACE_METERS;
+}
+
+/**
  * An answer as evidence, from where the climber is now. The climber's own and
  * followed boards are added: one of theirs may be private, or at home, where
  * neither the search nor a gym's list says it is.
@@ -148,22 +174,36 @@ export function gpsEvidenceFrom(
 ): ArrivalGpsEvidence {
   const mine = knownBoards.filter((board) => boardUuidOrNull(board.uuid) !== null);
   const gymUuids = new Set(gyms.map((gym) => gym.gymUuid));
+  const whole = gyms.map((gym): NearbyGym => {
+    const listedUuids = new Set(gym.boards.map((board) => board.uuid));
+    return {
+      ...gym,
+      boards: [...gym.boards, ...mine.filter((board) => board.gymUuid === gym.gymUuid && !listedUuids.has(board.uuid))],
+      distanceMeters: Math.min(
+        ...[gym, ...gym.boards].map((listing) => metersToListing(fix, listing) ?? Number.POSITIVE_INFINITY),
+      ),
+    };
+  });
+  const inReach = whole.filter((gym) => gym.distanceMeters <= SAME_PLACE_METERS);
+  const gymUuidsInReach = new Set(inReach.map((gym) => gym.gymUuid));
+  // By uuid, because the board the climber is on can be here twice: once from
+  // their list, and once as the copy a cold start reads, which has no position.
+  const ruledOut = new Set(
+    mine
+      .filter((board) => (board.gymUuid && gymUuidsInReach.has(board.gymUuid)) || isOutOfReach(fix, board))
+      .map((board) => board.uuid),
+  );
   return {
     accuracyMeters: fix.accuracyMeters,
     ageMs: fix.ageMs,
-    gyms: gyms.map((gym): NearbyGym => {
-      const listedUuids = new Set(gym.boards.map((board) => board.uuid));
-      const unlisted = mine.filter((board) => board.gymUuid === gym.gymUuid && !listedUuids.has(board.uuid));
-      return {
-        ...gym,
-        boards: [...gym.boards, ...unlisted].filter(isBoardVisible),
-        distanceMeters: Math.min(
-          ...[gym, ...gym.boards].map((listing) => metersToListing(fix, listing) ?? Number.POSITIVE_INFINITY),
-        ),
-      };
-    }),
+    gyms: whole.map((gym) => ({ ...gym, boards: gym.boards.filter(isBoardVisible) })),
     otherBoards: [...gymless, ...mine.filter((board) => !(board.gymUuid && gymUuids.has(board.gymUuid)))].filter(
       (board) => isInReach(fix, board),
     ),
+    possibleBoards: [
+      ...mine.filter((board) => !ruledOut.has(board.uuid)),
+      // Not offered, but still there, and as able to be the box as any other.
+      ...inReach.flatMap((gym) => gym.boards.filter((board) => !isBoardVisible(board))),
+    ],
   };
 }

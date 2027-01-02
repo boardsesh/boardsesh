@@ -244,9 +244,12 @@ export function useArrivalScan(userId: string): void {
       setHasListenedEnough(false);
     };
   }, [isScanningThisOpening]);
+  // Where a box with no serial is can still turn one board into a choice of two.
+  const isBoxPlaceOpen = need === 'box' && isPositionPending;
   const settled =
     isCurrentRun &&
     (hasListenedEnough || listenedMs >= MIN_TRUSTED_LISTEN_MS) &&
+    !isBoxPlaceOpen &&
     isEveryBoxNamed(lookup, devices, recognizedDevices);
   useEffect(() => {
     if (isCurrentRun && !settled) {

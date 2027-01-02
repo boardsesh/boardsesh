@@ -36,6 +36,7 @@ const gps = (
   ageMs: 2_000,
   gyms: [{ ...gym, distanceMeters, isFullList: true }],
   otherBoards: [],
+  possibleBoards: [],
   ...overrides,
 });
 
