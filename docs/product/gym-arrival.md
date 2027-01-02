@@ -2,8 +2,7 @@
 
 When a climber opens the app at another gym, the app should end up on that gym's
 board. This page covers the part that works out where they are. It shows nothing
-and changes no board yet: the card, the switch and Undo come next, then position
-for boards with no serial.
+and changes no board yet: the card, the switch and Undo come next.
 
 Code: `packages/mobile/src/lib/gym-arrival/`, mounted as `ArrivalRuntime` in
 `src/components/queue-control/QueueRuntimes.tsx`.
@@ -47,12 +46,89 @@ before is still named. The first answer waits 2 seconds after the first box, so
 the strongest isn't simply the first.
 
 That first answer is a guess. A finding is **settled** once the scan has listened
-for 5 seconds or more, still running or ended, and every box heard has been looked
-up. Until then it may show the card, and nothing may act on its `switch` or `ask`.
-A box heard later unsettles it until the lookup answers, and so does the next
-opening. Two cases never settle: a scan cut short before 5 seconds (another scan
-took the radio), and a serial in range that nobody looked up and this phone
-doesn't know. The lookup asks about the strongest 20, and about none when it fails.
+for 5 seconds or more, still running or ended, every box heard has been looked up,
+and no [position](#boards-with-no-serial) is being read for a box with no serial.
+Until then it may show the card, and nothing may act on its `switch` or `ask`. A box
+heard later unsettles it until the lookup answers, and so does the next opening. Two
+cases never settle: a scan cut short before 5 seconds (another scan took the radio),
+and a serial in range that nobody looked up and this phone doesn't know. The lookup asks
+about the strongest 20, and about none when it fails.
+
+## Boards with no serial
+
+An ordinary MoonBoard, and a box that says only its make, can't be looked up. Their
+gym can, by position (`use-arrival-gps.ts`, `arrival-gyms.ts`).
+
+**It never prompts.** The position is read with `requestIfAllowed()`, which reads the
+permission and stops unless location is already allowed. Android has a second dialog,
+"turn on location accuracy", that an app *with* the permission can set off; this read
+turns it off (`mayShowSettingsDialog: false`) and fails instead. The last-known
+position is never used.
+
+When it is read, at most once a scan:
+
+- **A box with no serial** was heard that this phone doesn't know, once the first
+  answer is due (2 seconds). If the climber's own board has answered by then, nothing
+  is read.
+- **No board was named** by a scan of 5 seconds or more. This gives a card at most.
+
+What is then asked of the server, only for a position good to 100 m and under a
+minute old:
+
+1. `searchBoards`, 150 m around it.
+2. `gymBoards` for each gym it names, the nearest four at most. The search leaves out
+   boards whose own place is hidden, and a gym's list doesn't.
+
+A list counts as whole when it was read and holds every board the search found there.
+Otherwise nothing is "the only one of its type", and the result is a card. The same
+goes when the box may be another board of that type:
+
+- a wall in reach that is at no gym;
+- **one of the climber's own or followed boards that isn't at a gym in reach, unless its
+  position says it is more than 150 m away.** No position says nothing, and a [rounded
+  pin](#rounded-pins) must be more than 950 m away. Without this rule a climber with a
+  MoonBoard at home, next to a gym that lists one, would be switched to the gym's;
+- a board at the gym that a feature flag hides. It is counted, and never offered.
+
+It is also a card when only a [rounded pin](#rounded-pins) puts the gym in reach: that
+may be a stranger's home wall, streets away. One exact pin in reach, the gym's or any
+board's there, is enough to say the climber is at the gym.
+
+**What nobody can check:** a gym's private or unlisted boards. `gymBoards` gives them
+to the gym's staff only, and doesn't say that there are any. So a second board of the
+type that the climber can't see goes unnoticed, and the one they can see is taken for
+the only one. On 2027-01-02 that was 16 of the 4,632 pairs of a listed gym and a board
+type with one listed board.
+
+With no box heard, the server gets **one search a visit**. An answer is kept in memory
+and used again within 75 m of where it was asked, for 4 hours, also when it found no
+gym. Where a visit already runs, nothing is asked and the visit carries on. So after
+the app was closed and opened again during a visit, a position alone brings no card
+back.
+
+What a serial found is published without waiting for a position, and when every box
+heard has a serial it settles without one too. With a box that has none beside it, the
+finding stays unsettled until the position has its answer: if that box is at the same
+gym, the `switch` becomes an `ask`.
+
+So both steps have a limit: **8 seconds** for the phone to give a position, then 8 for
+the server. After either, it is as if there were no position, and the next scan tries
+again. What comes in late is ignored. Other screens that ask for a position have no
+limit. A session, a connect, a kill switch or sign-out calls it off.
+
+### Rounded pins
+
+The server shows a home wall's position to two decimals, and the wall can be up to 800 m
+from that pin. The app isn't told which pins those are, so every pin with two decimals or
+fewer on both coordinates is read as one. It can put a place on the card. It never
+proves that the climber is there, and it proves that two places are more than 150 m apart
+only when the pins are 950 m apart, or 1,750 m when both are rounded.
+
+A few real gyms have such a pin too: ones a climber listed with no street address, and
+ones whose source gave two decimals. A box with no serial gets the card there, not the
+switch. On 2027-01-02 that was about 57 of the 3,114 pairs of a listed gym with a
+position and a board type it has one listed board of. Three climbers or more had logged
+a climb at 5 of them, and at 483 of all the pairs.
 
 ## What counts as being there
 
@@ -63,21 +139,25 @@ doesn't know. The lookup asks about the strongest 20, and about none when it fai
 | The active board is heard | `none`, and the scan ends |
 | At the active board's gym, or within 150 m of it (a duplicate listing) | `card` at most |
 | One board elsewhere, heard by its serial or a box this phone has used | `switch` |
-| A box with no serial, and a position within 150 m of a gym (100 m accuracy or better, under a minute old) with one board of that type | `switch` |
+| A box with no serial, and a position within 150 m of a gym (100 m accuracy or better, under a minute old), with one board of that type in reach | `switch` |
+| The same, but a gym's list isn't known in full, or the box may be another board of that type (a wall at no gym, a board of the climber's own or followed that nothing places elsewhere, one a flag hides), or only a rounded pin puts a gym with that type in reach | `card` |
 | The gym's Wi-Fi, and one board fits | `switch` |
 | Several boards fit | `ask` |
-| A position alone | `card` |
+| A position alone, one gym within 150 m | `card` |
+| A position alone, several gyms | `none` |
+| A position alone, within 150 m of the active board or its gym | `none` |
 | A private board's stub, which has no uuid | `none` |
 
 `switch` and `ask` also show the card. They say what happens when the climber
 ignores it and presses Climb, or opens Climbs any other way. `card` never leads to
-either. Nothing supplies a position or Wi-Fi yet.
+either. Nothing supplies Wi-Fi yet.
 
 A `switch` or `ask` becomes a `card` when:
 
-- the active board and the gym found don't **both** have a position, more than 150 m
-  apart. With one missing, the gym found may be a duplicate listing of the one the
-  climber is on;
+- the active board and the gym found don't **both** have a position, surely more than
+  150 m apart ([rounded pins](#rounded-pins) need more), whatever was heard. Otherwise
+  the gym found may be a duplicate listing of the one the climber is on;
+- the position is within 150 m of the active board or its gym, whatever was heard;
 - the climber has no active board, or nobody knows where it is. A cold start reads
   a trimmed copy with no name, gym or position. The climber's own list of boards
   fills it in, and otherwise the app waits for the board's own read;
@@ -134,6 +214,11 @@ it ended and three counts, for 10% of sessions
 Bluetooth id, a device name, a raw advertisement, a position, a gym or a board. A
 scan the climber starts in the board picker does send Bluetooth evidence.
 
+The position goes to the server in `searchBoards`, as it does when the climber looks
+for gyms near them, and nowhere else. It is never stored, logged or reported, and is
+kept out of React Query, whose keys outlive the read. An error report names the
+request that failed, not what it carried.
+
 ## What only a real phone can show
 
 - No system dialog on open with Bluetooth never asked or denied.
@@ -150,6 +235,10 @@ scan the climber starts in the board picker does send Bluetooth evidence.
   return to the app, both with Bluetooth off.
 - A tap on the lightbulb in the middle of the scan, on both platforms. On iOS the
   connect uses a second Bluetooth manager beside ble-plx's.
+- No dialog on open with location never asked, denied, allowed once, approximate only
+  (iOS 14 and Android 12 up), or allowed with the phone's location switched off. The
+  last one on Android is the accuracy dialog.
+- How good and how quick a position is indoors. Worse than 100 m finds nothing.
 - Whether a MoonBoard box keeps advertising while somebody uses it. If not, a busy
   MoonBoard is missed.
 - Launch time, and battery over a day of opening the app often.

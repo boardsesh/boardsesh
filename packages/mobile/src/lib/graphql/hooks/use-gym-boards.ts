@@ -78,6 +78,16 @@ async function requestGymBoards(gymUuid: string | null): Promise<GetGymBoardsFor
   }
 }
 
+/** The query itself, for a read outside a component that shares the switcher's cache. */
+export function gymBoardsQueryOptions(gymUuid: string | null) {
+  return {
+    queryKey: gymBoardsQueryKey(gymUuid),
+    queryFn: () => requestGymBoards(gymUuid),
+    staleTime: GYM_BOARDS_STALE_TIME_MS,
+    gcTime: GYM_BOARDS_GC_TIME_MS,
+  };
+}
+
 /**
  * The boards a gym has linked, ordered by the server (name, then age, then
  * uuid — a stable order so a row can't move between refetches under a tapping
@@ -106,12 +116,9 @@ export function useGymBoards(gymUuid: string | null) {
   const placeholderBoards = useMemo(() => boardsAtGymFromRoster(cachedRoster, gymUuid), [cachedRoster, gymUuid]);
 
   return useQuery({
-    queryKey: gymBoardsQueryKey(gymUuid),
-    queryFn: () => requestGymBoards(gymUuid),
+    ...gymBoardsQueryOptions(gymUuid),
     select: selectVisibleBoards,
     enabled: gymUuid != null,
-    staleTime: GYM_BOARDS_STALE_TIME_MS,
-    gcTime: GYM_BOARDS_GC_TIME_MS,
     placeholderData: placeholderBoards,
   });
 }

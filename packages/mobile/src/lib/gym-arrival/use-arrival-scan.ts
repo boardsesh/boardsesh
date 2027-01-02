@@ -13,6 +13,8 @@
 //     gates are read again right before the radio starts, and closing one ends
 //     a running scan. Every other scan takes the radio from it (ble-scan-slot.ts).
 //   - It ends as soon as it hears the climber's own board.
+//   - A box with no serial, or no board named at all, also reads the position once
+//     (use-arrival-gps.ts). A serial's answer never waits for it.
 //   - What it finds early is a guess: `settled` says when the scan has listened for
 //     5 seconds and every box heard is looked up, and nothing may act before that.
 //   - Unmounting (sign-out, another account, a kill switch) takes the finding down.
@@ -39,7 +41,7 @@ import { getCredentialGeneration } from '../privacy/privacy-cache';
 import { scheduleIdleTask } from '../schedule-idle-task';
 import { decideArrival } from './arrival-decision';
 import { placeOfActiveBoard } from './arrival-place';
-import { hasUnknownSerial, isBoardHeard, notLookedUp } from './arrival-rows';
+import { hasUnknownSerial, isBoardHeard, notLookedUp, positionNeed } from './arrival-rows';
 import {
   ARRIVAL_MAX_AGE_MS,
   beginArrivalOpening,
@@ -52,6 +54,7 @@ import {
   unsettleArrival,
   withdrawArrival,
 } from './arrival-store';
+import { useArrivalGps } from './use-arrival-gps';
 import { useAppOpening, useArrivalLink, useArrivalSession } from './use-arrival-gates';
 import { useArrivalLookup } from './use-arrival-lookup';
 
@@ -196,6 +199,21 @@ export function useArrivalScan(userId: string): void {
     };
   }, [isListeningToBoxes]);
 
+  const listenedMs = run === null || run.endedAtMs === null ? 0 : run.endedAtMs - run.startedAtMs;
+  // Not before the first answer is due: the climber's own board mostly speaks up
+  // by then, and then nobody needs a position.
+  const isFirstAnswerDue = isCurrentRun && (!isScanning || holdIsOver);
+  const need =
+    isFirstAnswerDue && mayListen && !isActiveBoardHeard
+      ? positionNeed(rows, lookup, listenedMs >= MIN_TRUSTED_LISTEN_MS)
+      : null;
+  const { gps, isPending: isPositionPending } = useArrivalGps({
+    userId,
+    scanKey: run === null ? null : `${run.opening}:${run.startedAtMs}`,
+    need,
+    knownBoards,
+  });
+
   // A session or a board link answers the question by itself. The evidence goes
   // with it: a board let go an hour later must not bring back an old finding.
   useEffect(() => {
@@ -228,10 +246,12 @@ export function useArrivalScan(userId: string): void {
       setHasListenedEnough(false);
     };
   }, [isScanningThisOpening]);
-  const listenedMs = run === null || run.endedAtMs === null ? 0 : run.endedAtMs - run.startedAtMs;
+  // Where a box with no serial is can still turn one board into a choice of two.
+  const isBoxPlaceOpen = need === 'box' && isPositionPending;
   const settled =
     isCurrentRun &&
     (hasListenedEnough || listenedMs >= MIN_TRUSTED_LISTEN_MS) &&
+    !isBoxPlaceOpen &&
     isEveryBoxNamed(lookup, devices, recognizedDevices);
   useEffect(() => {
     if (isCurrentRun && !settled) {
@@ -253,7 +273,7 @@ export function useArrivalScan(userId: string): void {
       link,
       activeBoard,
       activePlace: placeOfActiveBoard(activeBoard, myBoards),
-      evidence: { heard, gps: null, wifi: null },
+      evidence: { heard, gps, wifi: null },
       visit: getArrivalVisit(userId, nowMs),
       undone: getUndoneSwitches(userId),
       pickedThisOpening: hasPickedThisOpening(),
@@ -261,8 +281,8 @@ export function useArrivalScan(userId: string): void {
     });
     if (decision.outcome === 'none' && decision.reason === 'nothing_found') {
       // Silence says the climber has moved on only after a proper listen, and a
-      // lookup with no signal says nothing at all.
-      if (lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
+      // lookup with no signal says nothing at all. A position may still say more.
+      if (isPositionPending || lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
         return;
       }
     }
@@ -284,6 +304,8 @@ export function useArrivalScan(userId: string): void {
     link,
     myBoards,
     heard,
+    gps,
+    isPositionPending,
     isScanning,
     finish,
   ]);

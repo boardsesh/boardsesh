@@ -31,6 +31,22 @@ describe('isKnownToBeApart', () => {
   });
 });
 
+describe('a rounded pin, which may be 800 m off', () => {
+  const north = (latitude: number) => at({ ...GYM_B, latitude });
+  // Metres from the first latitude to the second: 0.001 of a degree is 111 m.
+  it.each([
+    ['rounded, 300 m', 51.51, 51.5127, false],
+    ['exact, 300 m', 51.51001, 51.5127, true],
+    ['rounded, 900 m', 51.51, 51.5181, false],
+    ['rounded, 1,000 m', 51.51, 51.519, true],
+    ['both rounded, 1,112 m', 51.51, 51.52, false],
+    ['both rounded, 2,224 m', 51.51, 51.53, true],
+  ])('%s', (_name, first, second, apart) => {
+    expect(isKnownToBeApart(north(first), north(second))).toBe(apart);
+    expect(isKnownToBeApart(north(second), north(first))).toBe(apart);
+  });
+});
+
 describe('placeOfActiveBoard', () => {
   const board = testBoard('mine', GYM_A);
 

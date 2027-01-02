@@ -34,7 +34,9 @@ const gps = (
 ): ArrivalGpsEvidence => ({
   accuracyMeters: 20,
   ageMs: 2_000,
-  gyms: [{ ...gym, distanceMeters }],
+  gyms: [{ ...gym, distanceMeters, isFullList: true, isSurelyHere: true }],
+  otherBoards: [],
+  possibleBoards: [],
   ...overrides,
 });
 

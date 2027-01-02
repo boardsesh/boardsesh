@@ -33,6 +33,26 @@ export function placeOfBoard(board: PlacedBoard): ArrivalPlace {
   };
 }
 
+/**
+ * The server shows a home wall's position to two decimals. This is the furthest
+ * the wall can be from that pin (`ROUNDED_PIN_MAX_OFFSET_METERS` in the backend's
+ * gym-home-wall-pin.ts).
+ */
+const ROUNDED_PIN_MAX_OFFSET_METERS = 800;
+
+const hasTwoDecimals = (degrees: number): boolean => Math.abs(degrees * 100 - Math.round(degrees * 100)) < 1e-6;
+
+/**
+ * How far the real place can be from a pin: 0, or 800 m for one that may be a home
+ * wall's rounded pin. An exact pin that happens to look like one is read as one too.
+ */
+export function pinOffsetMeters({ latitude, longitude }: { latitude: number; longitude: number }): number {
+  return hasTwoDecimals(latitude) && hasTwoDecimals(longitude) ? ROUNDED_PIN_MAX_OFFSET_METERS : 0;
+}
+
+const offsetOfPlace = ({ latitude, longitude }: ArrivalPlace): number =>
+  latitude === null || longitude === null ? 0 : pinOffsetMeters({ latitude, longitude });
+
 /** Metres between two places, or null when either has no position. */
 function metersBetween(first: ArrivalPlace, second: ArrivalPlace): number | null {
   if (first.latitude === null || first.longitude === null || second.latitude === null || second.longitude === null) {
@@ -61,13 +81,13 @@ export function isSamePlace(first: ArrivalPlace, second: ArrivalPlace): boolean 
 }
 
 /**
- * Both have a position, more than SAME_PLACE_METERS from each other. Changing a
- * climber's board by itself needs this: without a position, the other listing may
- * be a duplicate of the gym they are on.
+ * Both have a position, and the real places are more than SAME_PLACE_METERS from
+ * each other wherever a rounded pin puts them. Changing a climber's board by itself
+ * needs this: otherwise the other listing may be a duplicate of the gym they are on.
  */
 export function isKnownToBeApart(first: ArrivalPlace, second: ArrivalPlace): boolean {
   const meters = metersBetween(first, second);
-  return meters !== null && meters > SAME_PLACE_METERS;
+  return meters !== null && meters - offsetOfPlace(first) - offsetOfPlace(second) > SAME_PLACE_METERS;
 }
 
 /**

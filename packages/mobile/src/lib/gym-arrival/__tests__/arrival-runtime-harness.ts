@@ -29,6 +29,23 @@ export const world = {
   lookups: [] as { serials: string[]; options: unknown }[],
 };
 
+type Position = { coords: { latitude: number; longitude: number; accuracy: number | null }; timestamp: number };
+
+/** expo-location. Not asked yet, unless a test says otherwise. */
+export const location = {
+  Accuracy: { Balanced: 3 },
+  getForegroundPermissionsAsync: vi.fn<() => Promise<{ status: string; canAskAgain?: boolean }>>(),
+  requestForegroundPermissionsAsync: vi.fn(),
+  getCurrentPositionAsync: vi.fn<(options: unknown) => Promise<Position>>(),
+  getLastKnownPositionAsync: vi.fn(),
+};
+
+/** The server, for the gyms around a position: the two requests it may get. */
+export const server = {
+  searchBoards: vi.fn<(input: unknown) => Promise<{ boards: UserBoard[]; hasMore: boolean }>>(),
+  gymBoards: vi.fn<(gymUuid: string) => Promise<UserBoard[]>>(),
+};
+
 export const appState = {
   currentState: 'active',
   handlers: new Set<(state: string) => void>(),
@@ -68,4 +85,10 @@ export function resetWorld(overrides: Partial<typeof world>): void {
   radio.startDeviceScan.mockReset();
   radio.stopDeviceScan.mockReset();
   track.mockReset();
+  location.getForegroundPermissionsAsync.mockReset().mockResolvedValue({ status: 'undetermined', canAskAgain: true });
+  location.requestForegroundPermissionsAsync.mockReset();
+  location.getCurrentPositionAsync.mockReset();
+  location.getLastKnownPositionAsync.mockReset();
+  server.searchBoards.mockReset().mockResolvedValue({ boards: [], hasMore: false });
+  server.gymBoards.mockReset().mockResolvedValue([]);
 }

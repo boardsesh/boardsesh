@@ -6,7 +6,7 @@
 // Climbs any other way, does when the card is ignored: change to the board, or
 // ask which one. `card` never leads to either.
 //
-// GPS and Wi-Fi evidence has a place here but nothing supplies it yet.
+// Wi-Fi evidence has a place here but nothing supplies it yet.
 
 import type { GymArrivalEvidence } from '@boardsesh/analytics';
 import type { BoardName, UserBoard } from '@boardsesh/shared-schema';
@@ -29,15 +29,40 @@ export type ArrivalGym = {
   gymName: string | null;
   latitude: number | null;
   longitude: number | null;
-  /** The gym's own full list: "the only board of its type here" is read from it. */
+  /** The gym's own list, as far as this climber may see it. */
   boards: readonly UserBoard[];
+};
+
+export type NearbyGym = ArrivalGym & {
+  distanceMeters: number;
+  /**
+   * False when the list couldn't be read whole: then no board is "the only one of
+   * its type". True still means what this climber may see: nobody but a gym's own
+   * staff is told that it has a private or unlisted board too.
+   */
+  isFullList: boolean;
+  /**
+   * False when only a rounded pin puts the gym here: a home wall's, which may be
+   * 800 m from the real one. Then it is a place to offer, and no proof of being there.
+   */
+  isSurelyHere: boolean;
 };
 
 export type ArrivalGpsEvidence = {
   /** Null when the platform gave none, which reads as too poor to use. */
   accuracyMeters: number | null;
   ageMs: number;
-  gyms: readonly (ArrivalGym & { distanceMeters: number })[];
+  gyms: readonly NearbyGym[];
+  /**
+   * Boards within the same reach that are at none of these gyms: a home wall, the
+   * climber's own among them. A box with no serial may be one of theirs.
+   */
+  otherBoards: readonly UserBoard[];
+  /**
+   * More boards the box may be, and that nobody is offered: one of the climber's
+   * own or followed whose position doesn't rule it out, and one a flag hides.
+   */
+  possibleBoards: readonly UserBoard[];
 };
 
 export type ArrivalEvidence = {
@@ -108,19 +133,30 @@ function placeOfGym(gym: ArrivalGym): ArrivalPlace {
   };
 }
 
-/** The gyms a position puts the climber at, nearest first. None when it is too old or too vague. */
-function gymsByGps(gps: ArrivalGpsEvidence | null): readonly ArrivalGym[] {
-  if (
-    gps === null ||
-    gps.accuracyMeters === null ||
-    gps.accuracyMeters > GPS_MAX_ACCURACY_METERS ||
-    gps.ageMs > GPS_MAX_AGE_MS
-  ) {
-    return [];
+/** Whether a position says which gym the climber is at. One that doesn't is never sent anywhere either. */
+export function isUsablePosition({
+  accuracyMeters,
+  ageMs,
+}: Pick<ArrivalGpsEvidence, 'accuracyMeters' | 'ageMs'>): boolean {
+  return accuracyMeters !== null && accuracyMeters <= GPS_MAX_ACCURACY_METERS && ageMs <= GPS_MAX_AGE_MS;
+}
+
+type Surroundings = Pick<ArrivalGpsEvidence, 'gyms' | 'otherBoards' | 'possibleBoards'>;
+
+const NOWHERE: Surroundings = { gyms: [], otherBoards: [], possibleBoards: [] };
+
+/** What a position puts the climber at, gyms nearest first. Nothing when it is too old or too vague. */
+function surroundings(gps: ArrivalGpsEvidence | null): Surroundings {
+  if (gps === null || !isUsablePosition(gps)) {
+    return NOWHERE;
   }
-  return gps.gyms
-    .filter((gym) => gym.distanceMeters <= SAME_PLACE_METERS)
-    .sort((first, second) => first.distanceMeters - second.distanceMeters);
+  return {
+    gyms: gps.gyms
+      .filter((gym) => gym.distanceMeters <= SAME_PLACE_METERS)
+      .sort((first, second) => first.distanceMeters - second.distanceMeters),
+    otherBoards: gps.otherBoards,
+    possibleBoards: gps.possibleBoards,
+  };
 }
 
 function withoutRepeats(boards: readonly UserBoard[]): UserBoard[] {
@@ -135,9 +171,12 @@ function unnamedTypes(heard: readonly QuickstartRow[]): ReadonlySet<BoardName> {
   return new Set(heard.flatMap((row) => (row.kind === 'moonboard' || row.kind === 'bare_name' ? [row.boardType] : [])));
 }
 
-function boardsOfTypes(gyms: readonly ArrivalGym[], types: ReadonlySet<BoardName>): UserBoard[] {
-  return gyms
-    .flatMap((gym) => gym.boards)
+function boardsOfTypes(
+  holders: readonly { boards: readonly UserBoard[] }[],
+  types: ReadonlySet<BoardName>,
+): UserBoard[] {
+  return holders
+    .flatMap(({ boards }) => boards)
     .filter((board) => {
       const boardType = toBoardName(board.boardType);
       return boardType !== null && types.has(boardType);
@@ -158,7 +197,7 @@ function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null)
   const named = evidence.heard.filter(
     (row): row is BoardRow => row.kind === 'board' && boardUuidOrNull(row.board.uuid) !== null,
   );
-  const gpsGyms = gymsByGps(evidence.gps);
+  const { gyms: gpsGyms } = surroundings(evidence.gps);
   const types = unnamedTypes(evidence.heard);
 
   // One board heard at the active board's gym says the climber is there,
@@ -190,12 +229,47 @@ function findBoards(evidence: ArrivalEvidence, activePlace: ArrivalPlace | null)
   }
 
   const boxes = withoutRepeats(boardsOfTypes(gpsGyms, types));
-  const gymWithBox = gpsGyms.find((gym) => boxes.some((board) => gym.boards.includes(board)));
-  if (gymWithBox) {
-    return { boards: boxes, evidence: 'box_and_gps', place: placeOfGym(gymWithBox) };
+  const placesWithBox = gpsGyms
+    .filter((gym) => boxes.some((board) => gym.boards.includes(board)))
+    .map((gym) => placeOfGym(gym));
+  const placeWithBox = placesWithBox.find((place) => activePlace !== null && isSamePlace(place, activePlace));
+  const boxPlace = placeWithBox ?? placesWithBox[0];
+  if (boxPlace) {
+    return { boards: boxes, evidence: 'box_and_gps', place: boxPlace };
   }
-  const [nearest] = gpsGyms;
-  return nearest ? { boards: withoutRepeats(nearest.boards), evidence: 'gps', place: placeOfGym(nearest) } : null;
+  // A position alone can't tell one gym from the next.
+  const [onlyGym, anotherGym] = gpsGyms;
+  return onlyGym && !anotherGym
+    ? { boards: withoutRepeats(onlyGym.boards), evidence: 'gps', place: placeOfGym(onlyGym) }
+    : null;
+}
+
+/** The position is within reach of the active board: of its gym, or of the wall itself. */
+function isNearActiveBoard(
+  gps: ArrivalGpsEvidence | null,
+  activeBoard: UserBoard | null,
+  activePlace: ArrivalPlace | null,
+): boolean {
+  const { gyms, otherBoards } = surroundings(gps);
+  return (
+    (activePlace !== null && gyms.some((gym) => isSamePlace(placeOfGym(gym), activePlace))) ||
+    (activeBoard !== null && otherBoards.some((board) => isSameBoard(board, activeBoard)))
+  );
+}
+
+/**
+ * Whether the box with no serial can only be one of the boards found: every gym
+ * in reach gave its whole list, no other board that may be here has the type, and
+ * the gyms with such a board are really here.
+ */
+function isEveryBoxAccountedFor({ gps, heard }: ArrivalEvidence): boolean {
+  const { gyms, otherBoards, possibleBoards } = surroundings(gps);
+  const types = unnamedTypes(heard);
+  const others = [{ boards: otherBoards }, { boards: possibleBoards }];
+  return (
+    boardsOfTypes(others, types).length === 0 &&
+    gyms.every((gym) => gym.isFullList && (gym.isSurelyHere || boardsOfTypes([gym], types).length === 0))
+  );
 }
 
 /** At the active board's own gym: another of its boards gets the card, never a switch. */
@@ -231,6 +305,10 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
   }
 
   const found = findBoards(evidence, activePlace);
+  const isNearActive = isNearActiveBoard(evidence.gps, activeBoard, activePlace);
+  if (isNearActive && (found === null || found.evidence === 'gps')) {
+    return none('at_active_gym', activePlace);
+  }
   if (found === null) {
     return none('nothing_found');
   }
@@ -252,6 +330,8 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
   // Changing the board by itself is for a climber who left one gym for another,
   // and both positions have to say so. The climber's own position alone never
   // does it (someone may live next to a gym), and neither does a wall at no gym.
+  // A box with no serial has to be the only board it can be, and a position still
+  // in reach of the active board leaves the climber on it.
   // A list already in use keeps its board, and a switch undone once at this gym
   // is never made again, nor asked about.
   const mayAct =
@@ -259,6 +339,8 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
     activePlace !== null &&
     isKnownToBeApart(activePlace, place) &&
     found.evidence !== 'gps' &&
+    !isNearActive &&
+    (found.evidence !== 'box_and_gps' || isEveryBoxAccountedFor(evidence)) &&
     place.gymUuid !== null &&
     !inputs.climbsListTouched &&
     !found.boards.some((board) => isUndone(inputs.undone, place, board));

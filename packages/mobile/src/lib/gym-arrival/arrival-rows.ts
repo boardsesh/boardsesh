@@ -85,6 +85,24 @@ export function hasUnknownSerial(
   );
 }
 
+/**
+ * What a position could still tell, or null: which board a box with no serial
+ * is, or where the climber is when a whole scan named nothing. Without signal
+ * nobody could answer, unless a box is there to ask about.
+ */
+export function positionNeed(
+  rows: readonly QuickstartRow[],
+  lookup: QuickstartLookupState,
+  hasListenedInFull: boolean,
+): 'box' | 'position' | null {
+  if (rows.some((row) => row.kind === 'moonboard' || row.kind === 'bare_name')) {
+    return 'box';
+  }
+  const isLookedUp = lookup === 'none' || lookup === 'resolved';
+  const isNamed = rows.some((row) => row.kind === 'board' && boardUuidOrNull(row.board.uuid) !== null);
+  return hasListenedInFull && isLookedUp && !isNamed ? 'position' : null;
+}
+
 export function buildArrivalRows({
   devices,
   lookup,

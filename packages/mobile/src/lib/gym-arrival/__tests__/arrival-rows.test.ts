@@ -6,9 +6,10 @@ import {
   buildArrivalRows,
   hasUnknownSerial,
   isBoardHeard,
+  positionNeed,
   serialsToLookUp,
 } from '../arrival-rows';
-import { GYM_A, GYM_B, testBoard } from './arrival-test-boards';
+import { GYM_A, GYM_B, heardBoard, heardMoonBoard, testBoard } from './arrival-test-boards';
 
 const serialBox = (serial: string, boardType: 'kilter' | 'tension' | null = 'kilter'): QuickstartScanDevice => ({
   kind: 'serial',
@@ -81,5 +82,22 @@ describe('buildArrivalRows with no signal', () => {
   it('leaves that to the server while it can answer', () => {
     const rows = buildArrivalRows({ ...input, lookup: 'resolved' });
     expect(rows.filter((row) => row.kind === 'board')).toEqual([]);
+  });
+});
+
+describe('positionNeed', () => {
+  it('asks for a box with no serial at once, beside a named board and without signal too', () => {
+    expect(positionNeed([heardMoonBoard], 'none', false)).toBe('box');
+    expect(positionNeed([heardBoard(mine), heardMoonBoard], 'pending', false)).toBe('box');
+    expect(positionNeed([heardMoonBoard], 'failed', false)).toBe('box');
+  });
+
+  it('asks for the climber alone only after a whole scan that named nothing', () => {
+    expect(positionNeed([], 'none', true)).toBe('position');
+    expect(positionNeed([heardBoard(testBoard('', GYM_B))], 'resolved', true)).toBe('position');
+    expect(positionNeed([], 'none', false)).toBeNull();
+    expect(positionNeed([], 'pending', true)).toBeNull();
+    expect(positionNeed([], 'failed', true)).toBeNull();
+    expect(positionNeed([heardBoard(mine)], 'resolved', true)).toBeNull();
   });
 });
