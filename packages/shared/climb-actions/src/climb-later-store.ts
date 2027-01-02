@@ -117,6 +117,7 @@ export class ClimbLaterStore {
    */
   private canonicalKeys = new Map<string, string>();
   private duplicateKeys = new Map<string, Set<string>>();
+  private aliasRevision = 0;
   private sortedSaves: readonly ClimbLaterSave[] | null = null;
   private status: ClimbLaterStatus = 'loading';
   private pending = new Map<string, PendingClimb>();
@@ -129,6 +130,9 @@ export class ClimbLaterStore {
   private resetStamp = 0;
   private climbListeners = new Map<string, Set<() => void>>();
   private listeners = new Set<() => void>();
+
+  /** Lets logbook readers reuse their grouping across unrelated saves. */
+  getAliasRevision = (): number => this.aliasRevision;
 
   getStatus = (): ClimbLaterStatus => this.status;
 
@@ -178,6 +182,7 @@ export class ClimbLaterStore {
     if (known !== undefined) {
       this.duplicateKeys.get(known)?.delete(key);
     }
+    this.aliasRevision += 1;
     this.canonicalKeys.set(key, canonicalKey);
     this.duplicateKeys.set(canonicalKey, (this.duplicateKeys.get(canonicalKey) ?? new Set()).add(key));
   }
@@ -232,6 +237,7 @@ export class ClimbLaterStore {
     if (startedAtStamp < this.resetStamp) {
       return;
     }
+    const previousRevision = this.aliasRevision;
     const next = new Map<string, ClimbLaterSave>();
     for (const save of saves) {
       const key = climbKey(save);
@@ -259,12 +265,14 @@ export class ClimbLaterStore {
     this.saves = next;
     const statusChanged = this.status !== 'ready';
     this.status = 'ready';
-    if (changed.size > 0) {
+    // A pending tap can hide a save while its alias still becomes known.
+    const aliasesChanged = previousRevision !== this.aliasRevision;
+    if (changed.size > 0 || aliasesChanged) {
       this.sortedSaves = null;
     }
     if (statusChanged) {
       this.notifyEveryone();
-    } else if (changed.size > 0) {
+    } else if (changed.size > 0 || aliasesChanged) {
       this.notify(changed);
     }
   }
@@ -283,6 +291,7 @@ export class ClimbLaterStore {
     this.writeClock += 1;
     this.resetStamp = this.writeClock;
     this.saves = new Map();
+    this.aliasRevision += 1;
     this.canonicalKeys.clear();
     this.duplicateKeys.clear();
     this.sortedSaves = null;

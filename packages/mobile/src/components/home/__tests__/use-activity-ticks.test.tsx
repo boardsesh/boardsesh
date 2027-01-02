@@ -4,7 +4,8 @@
 // (#6002) waits on it, so it must end.
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { climbLaterStore } from '@boardsesh/climb-actions';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +20,7 @@ vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => mo
 vi.mock('../../../lib/app-visibility', () => ({ useIsAppBackgrounded: () => false }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useOfflineDownloadsEnabled: () => mocks.localReads }));
 
-import { NO_PROJECTS, useShownProjects } from '../use-shown-projects';
+import { NO_PROJECTS, useLatestProjects, useShownProjects } from '../use-shown-projects';
 
 const show = (enabled = true) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -74,4 +75,43 @@ it('does not wait for a read that will never run', () => {
   mocks.viewer = { userId: undefined, isLoading: true };
   expect(show().current).toBeUndefined();
   expect(mocks.readTicks).not.toHaveBeenCalled();
+});
+
+it('refreshes both project lists when a merge becomes known after the ticks load', async () => {
+  const attempt = {
+    boardType: 'kilter',
+    climbUuid: 'old',
+    status: 'attempt',
+    climbedAt: '2026-12-01T10:00:00Z',
+    attemptCount: 2,
+    angle: 40,
+  };
+  mocks.readTicks.mockResolvedValue([attempt, { ...attempt, climbUuid: 'current', status: 'send' }]);
+  const client = new QueryClient();
+  const { result, unmount } = renderHook(() => [useShownProjects(true), useLatestProjects(true, 10)], {
+    wrapper: ({ children }: { children?: ReactNode }) => createElement(QueryClientProvider, { client }, children),
+  });
+  try {
+    await waitFor(() => expect(result.current.map((list) => list?.length)).toEqual([1, 1]));
+    act(() =>
+      climbLaterStore.replaceAll(
+        [
+          {
+            boardType: 'kilter',
+            climbUuid: 'old',
+            canonicalUuid: 'current',
+            angle: 40,
+            isMirror: false,
+            savedAt: attempt.climbedAt,
+          },
+        ],
+        climbLaterStore.getWriteStamp(),
+      ),
+    );
+    expect(result.current).toEqual([[], []]);
+    expect(mocks.readTicks).toHaveBeenCalledTimes(1);
+  } finally {
+    unmount();
+    climbLaterStore.reset();
+  }
 });

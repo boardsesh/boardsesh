@@ -28,10 +28,18 @@ export type ClimbProject<T extends ProjectTickEntry> = {
 };
 
 /** The climber's projects, the latest tried first. */
-export function deriveProjects<T extends ProjectTickEntry>(entries: readonly T[]): ClimbProject<T>[] {
-  const byClimb = new Map<string, Omit<ClimbProject<T>, 'sessions'> & { sent: boolean; days: Set<number> }>();
+export function deriveProjects<T extends ProjectTickEntry>(
+  entries: readonly T[],
+  canonicalUuid?: (entry: T) => string | undefined,
+): ClimbProject<T>[] {
+  const byClimb = new Map<
+    string,
+    Omit<ClimbProject<T>, 'sessions'> & { climbUuid: string; sent: boolean; days: Set<number> }
+  >();
   for (const entry of entries) {
-    const key = `${entry.boardType}\u0000${entry.climbUuid}`;
+    // Group before checking sends, at every angle and under any known alias.
+    const climbUuid = canonicalUuid?.(entry) ?? entry.climbUuid;
+    const key = `${entry.boardType}\u0000${climbUuid}`;
     const climbedAt = parseTickTime(entry.climbedAt);
     const parsedMs = climbedAt.valueOf();
     // An unreadable date still counts its tries, but never reads as the latest.
@@ -43,7 +51,7 @@ export function deriveProjects<T extends ProjectTickEntry>(entries: readonly T[]
     const existing = byClimb.get(key);
     if (!existing) {
       const days = new Set(climbedMs === 0 ? [] : [day]);
-      byClimb.set(key, { latest: entry, tries, lastTriedMs: climbedMs, sent, days });
+      byClimb.set(key, { climbUuid, latest: entry, tries, lastTriedMs: climbedMs, sent, days });
       continue;
     }
     if (climbedMs !== 0) {
@@ -57,8 +65,12 @@ export function deriveProjects<T extends ProjectTickEntry>(entries: readonly T[]
     }
   }
   const projects: ClimbProject<T>[] = [];
-  for (const { sent, days, ...project } of byClimb.values()) {
+  for (const { sent, days, climbUuid, ...project } of byClimb.values()) {
     if (!sent) {
+      // Opening the project and looking up its beta both use the latest tick.
+      if (project.latest.climbUuid !== climbUuid) {
+        project.latest = { ...project.latest, climbUuid };
+      }
       projects.push({ ...project, sessions: Math.max(1, days.size) });
     }
   }

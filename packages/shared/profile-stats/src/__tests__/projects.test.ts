@@ -34,7 +34,7 @@ describe('deriveProjects', () => {
   it('counts the days they tried it on, and at least one', () => {
     const projects = deriveProjects([
       tick('a1', 'climb-a', 'attempt', '2026-11-10T18:00:00'),
-      tick('a2', 'climb-a', 'attempt', '2026-11-10T19:30:00'),
+      tick('a2', 'climb-a', 'attempt', '2026-11-10T18:05:00'),
       tick('a3', 'climb-a', 'attempt', '2026-11-12T18:00:00'),
       tick('a4', 'climb-a', 'attempt', 'no date'),
       tick('b1', 'climb-b', 'attempt', 'no date'),
@@ -53,6 +53,36 @@ describe('deriveProjects', () => {
       tick('b2', 'climb-b', 'flash', '2026-11-01T18:00:00Z'),
     ]);
     expect(projects).toEqual([]);
+  });
+
+  const canonicalUuid = ({ boardType, climbUuid }: Entry) =>
+    boardType === 'kilter' && climbUuid === 'old' ? 'current' : undefined;
+
+  it.each([
+    ['old', 'current', 'send'],
+    ['current', 'old', 'flash'],
+  ] as const)('drops attempts on %s when %s has a %s, keeping other climbs and boards', (tried, sent, status) => {
+    const projects = deriveProjects(
+      [
+        tick('sent', sent, status, '2026-11-12T18:00:00Z', { angle: 30 }),
+        tick('try', tried, 'attempt', '2026-11-10T18:00:00Z'),
+        tick('other', 'unrelated', 'attempt', '2026-11-11T18:00:00Z'),
+        tick('tension', 'old', 'attempt', '2026-11-10T18:00:00Z', { boardType: 'tension' }),
+        tick('tension-send', 'current', 'send', '2026-11-11T18:00:00Z', { boardType: 'tension' }),
+      ],
+      canonicalUuid,
+    );
+    expect(projects.map(({ latest }) => latest.id)).toEqual(['other', 'tension']);
+  });
+
+  it('combines unsent tries under the canonical UUID without changing the latest log', () => {
+    const latest = tick('recent', 'old', 'attempt', '2026-11-12T18:00:00Z', { angle: 45, attemptCount: 3 });
+    const projects = deriveProjects(
+      [latest, tick('first', 'current', 'attempt', '2026-11-10T18:00:00Z')],
+      canonicalUuid,
+    );
+    expect(projects).toMatchObject([{ latest: { ...latest, climbUuid: 'current' }, tries: 4, sessions: 2 }]);
+    expect(latest.climbUuid).toBe('old');
   });
 
   it('keeps the same uuid on two boards apart', () => {

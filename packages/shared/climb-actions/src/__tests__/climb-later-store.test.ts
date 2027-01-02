@@ -269,6 +269,26 @@ describe('a save of a duplicate', () => {
   const DUPLICATE = { boardType: 'kilter', climbUuid: 'one-old' };
   const duplicateSave = { ...save('one-old', 5), canonicalUuid: 'one' };
 
+  it('reports a newly learned alias even when a pending removal hides the save', () => {
+    const removal = store.beginToggle(DUPLICATE, undefined);
+    const before = store.getAliasRevision();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    load(duplicateSave);
+    expect(store.getSaves()).toEqual([]);
+    expect(store.getCanonicalUuid(DUPLICATE)).toBe('one');
+    expect(store.getAliasRevision()).not.toBe(before);
+    expect(listener).toHaveBeenCalledOnce();
+
+    const learned = store.getAliasRevision();
+    removal.settle(true);
+    load(save('other'));
+    expect(store.getAliasRevision()).toBe(learned);
+    store.reset();
+    expect(store.getCanonicalUuid(DUPLICATE)).toBeUndefined();
+    expect(store.getAliasRevision()).not.toBe(learned);
+  });
+
   it('reads as saved on the row that was tapped and on the climb the server shows', () => {
     load(duplicateSave);
     expect(store.getSave(DUPLICATE)).toBe(duplicateSave);
