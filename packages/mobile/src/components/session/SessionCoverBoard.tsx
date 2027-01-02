@@ -28,7 +28,7 @@ type SessionCoverBoardProps = {
   Thumbnail?: ClimbArtThumbnail;
 };
 
-/** One whole climb on a cover's ground, as large as its room. Nothing is ever drawn over it. */
+/** One whole climb on a cover's ground, as large as its room. Nothing is ever drawn over it. No room without a climb. */
 export const SessionCoverBoard = memo(function SessionCoverBoard({
   tick,
   height,
@@ -51,9 +51,12 @@ export const SessionCoverBoard = memo(function SessionCoverBoard({
       height: boardHeight,
     };
   }, [room, height, aspect, align]);
+  if (!render) {
+    return null;
+  }
   return (
     <View style={[styles.room, { height }, style]} onLayout={measure}>
-      {render && room > 0 ? (
+      {room > 0 ? (
         <CoverPlate render={render} plate={plate} mirrored={tick.isMirror} loadSprayWall Thumbnail={Thumbnail} />
       ) : null}
     </View>

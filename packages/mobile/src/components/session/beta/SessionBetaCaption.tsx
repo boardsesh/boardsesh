@@ -47,8 +47,8 @@ function Caption({ climbName, difficulty, boardName, who, more, tick, onOpenClim
       onPress={open}
       disabled={tick === null}
       feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={[t('mobile.home.sections.beta.openClimb', { climb }), grade, who, more]
+      accessibilityRole={tick ? 'button' : 'text'}
+      accessibilityLabel={[tick ? t('mobile.home.sections.beta.openClimb', { climb }) : climb, grade, who, more]
         .filter(Boolean)
         .join(', ')}
       style={styles.caption}

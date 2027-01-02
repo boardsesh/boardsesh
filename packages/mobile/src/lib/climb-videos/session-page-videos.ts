@@ -31,7 +31,7 @@ const linkKey = ({ link }: LinkOfTick) => betaLinkIdentity(link.link);
 const linkOf = ({ link, tick }: LinkOfTick) => ({ ...link, tick_uuid: tick.uuid });
 
 /**
- * Every video of a session: the ones posted here as the server lists them, then what its climbers have on Instagram
+ * Every video of a session: the climber's own unfinished ones, the others as the server lists them, then what its climbers have on Instagram
  * or TikTok. A link that one of the videos stands in for has no card, and neither has one that was reported here.
  */
 export function betaOfSession(

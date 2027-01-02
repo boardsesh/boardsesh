@@ -111,7 +111,8 @@ export function useSessionVideoList(
   );
   const videos = useGrowingList(opened, list, live);
   const rest = () => {
-    if (session !== undefined) {
+    // A page that came from another screen has no videos yet.
+    if (session === null || session?.videos) {
       return 'all';
     }
     return isError && !isRefetching ? 'failed' : 'coming';

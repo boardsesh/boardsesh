@@ -3,7 +3,7 @@ import { app } from './fake-app';
 
 const untouched = () => ({
   /** Undefined until the page is there. */
-  data: undefined as { videos: ClimbVideo[] } | undefined,
+  data: undefined as { videos?: ClimbVideo[] } | undefined,
   isError: false,
   isRefetching: false,
 });

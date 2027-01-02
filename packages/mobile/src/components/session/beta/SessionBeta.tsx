@@ -8,7 +8,7 @@ import { useAuthGeneration } from '../../../hooks/use-auth-generation';
 import type { BetaLink } from '../../../lib/beta-video-url';
 import { retryPosters } from '../../../lib/climb-videos/crew-posters';
 import { betaOfSession, rowsOfSessionPage } from '../../../lib/climb-videos/session-page-videos';
-import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
+import { isUnfinished, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { useGoneVideos } from '../../../lib/climb-videos/use-gone-videos';
 import { renewSessionStills } from '../../../lib/graphql/hooks/use-session-page';
 import { useToast } from '../../../providers/toast-provider';
@@ -68,7 +68,8 @@ export const SessionBeta = memo(function SessionBeta({
     [showToast, t],
   );
   const [first] = items;
-  const [firstVideo] = videos;
+  // The climber's own comes first also while nobody else can see it. That is no start for all of them.
+  const firstToPlay = videos.find((video) => !isUnfinished(video)) ?? videos[0];
   if (!first) {
     return null;
   }
@@ -89,7 +90,7 @@ export const SessionBeta = memo(function SessionBeta({
           items={items}
           participantById={participantById}
           isMultiUser={isMultiUser}
-          onPlayAll={videos.length > 1 ? () => play(firstVideo) : null}
+          onPlayAll={videos.length > 1 ? () => play(firstToPlay) : null}
           onOpenVideo={play}
           onOpenLink={openLink}
           onOpenClimb={onOpenClimb}

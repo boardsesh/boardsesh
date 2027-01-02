@@ -73,10 +73,11 @@ export const SessionVideoStill = memo(function SessionVideoStill({
             ...posterOf(coverId, cover),
             recyclingKey: id,
             isMasked: true,
+            isLargeFile: largePosterUrl !== null,
             onError: handleError,
           }
         : null,
-    [cover, coverId, id, tryCount, handleError],
+    [cover, coverId, id, largePosterUrl, tryCount, handleError],
   );
   const open = useCallback(() => {
     hapticSelection();

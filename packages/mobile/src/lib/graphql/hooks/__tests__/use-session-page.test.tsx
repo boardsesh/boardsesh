@@ -62,6 +62,26 @@ describe('the page of a session', () => {
     expect(app.heard).toEqual([[]]);
   });
 
+  it('still opens on a server that knows neither the videos nor the artwork', async () => {
+    const unknown = ['videos', 'gymName', 'artworkScope'];
+    app.request.mockImplementation((document: string) => {
+      const field = unknown.find((name) => document.includes(name));
+      return field ? Promise.reject(unknownField(field)) : Promise.resolve({ sessionDetail: { sessionId: 'old' } });
+    });
+    const { result } = await open();
+    expect(result.current.data).toEqual({ sessionId: 'old' });
+  });
+
+  it('opens with what the session screen has, and keeps it without signal', async () => {
+    client.setQueryData(['sessionDetail', 'session-1'], { sessionId: 'session-1', sessionName: 'Tuesday' });
+    app.request.mockRejectedValue(new Error('no signal'));
+    const { result } = renderHook(() => useSessionPage('session-1'), { wrapper });
+    expect(result.current.data).toMatchObject({ sessionName: 'Tuesday' });
+    await later();
+    expect(app.request).toHaveBeenCalledTimes(1);
+    expect(result.current.data).toMatchObject({ sessionName: 'Tuesday' });
+  });
+
   it('does not ask twice after any other error', async () => {
     app.request.mockRejectedValue(new Error('no signal'));
     const { result } = await open();

@@ -176,6 +176,12 @@ describe('the videos on the page of a session', () => {
     ]);
   });
 
+  it('do not start with one that only its climber can see', () => {
+    show([video('b'), video('a', { isMine: true, removedReason: 'REPORTS' })], [tick('a'), tick('b')]);
+    press(/Play every video/);
+    expect(openedWith()).toEqual([{ id: 'b', all: ['a', 'b'], ...FROM }]);
+  });
+
   it('say which climb they are of, and a tap on those words opens it', () => {
     const ticks = [tick('a'), tick('b')];
     show([video('a'), video('b')], ticks);

@@ -36,13 +36,14 @@ And a stranger who stays anonymous can put a log on a session, which takes the g
 ## The videos in the app
 
 `SessionBeta` puts them right under the head of the page. `betaOfSession` (`lib/climb-videos/session-page-videos.ts`)
-makes the list: the videos posted here as the server lists them, then the Instagram and TikTok links of the logs. A
+makes the list: the climber's own unfinished videos, the others as the server lists them, then the Instagram and TikTok links of the logs. A
 link to the same send as one of the videos has no card, and neither has one that is gone or was reported.
 
 - **Several** are a shelf of large cards with **Play all**. That one only shows when there is more than one video for
-  our own player. **One video** shares a wide cover with its climb. Without any there is no section.
+  our own player, and it starts at the first one that everybody can see. **One video** shares a wide cover with its climb. Without any there is no section.
 - **A tap on the picture** plays it, and the next swipe stays in this session
   ([Swiping between beta videos](video-swiping.md)). A tap on the words under it opens the climb.
+- **A session that another screen has already** opens at once, and its videos follow.
 - **An older server** doesn't know `videos` or `gymName`. `useSessionPage` then asks the way it used to, and the page
   still has its links.
 - **The links to the stills run out** after one to two hours. One that doesn't load asks for the page again, and so

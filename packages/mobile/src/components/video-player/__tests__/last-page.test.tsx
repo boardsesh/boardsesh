@@ -194,6 +194,10 @@ describe('after the last video of a session', () => {
   it('does not say so before the page is there, and offers to try again when it did not come', async () => {
     const { again } = await open(OF_SESSION, theirs('one'));
     expect(end()).not.toContain('every video');
+    // From the session screen, which does not ask for them.
+    sessionPage.data = {};
+    await again();
+    expect(end()).not.toContain('every video');
     sessionPage.isError = true;
     await again();
     expect(title()).toBe('The rest of the videos didn’t load.');

@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import {
   GET_SESSION_DETAIL,
   GET_SESSION_DETAIL_WITH_ARTWORK,
@@ -26,6 +26,7 @@ export function useSessionPage(sessionId: string | undefined) {
   const request = useSessionArtworkRequest();
   // Who may watch what depends on who is asking.
   const generation = useAuthGeneration();
+  const client = useQueryClient();
   return useQuery({
     queryKey: sessionPageKey(generation, sessionId),
     queryFn: async () => {
@@ -43,6 +44,10 @@ export function useSessionPage(sessionId: string | undefined) {
       return sessionDetail;
     },
     enabled: !!sessionId,
+    // The session screen can have it already, without its videos. That opens the page at once, and without signal.
+    initialData: () =>
+      client.getQueryData<GetSessionDetailQueryResponse['sessionDetail']>(['sessionDetail', sessionId]) ?? undefined,
+    initialDataUpdatedAt: 0,
     staleTime: STALE_MS,
   });
 }
