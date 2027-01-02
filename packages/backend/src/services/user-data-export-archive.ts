@@ -18,7 +18,7 @@ import type { AuroraBoardName, BoardName } from '@boardsesh/shared-schema';
 import { buildAuroraJsonExport, type ExportCircuitRow } from './user-data-export-format';
 import type { ArchivePlaylist, BoardseshUserDataArchive } from './user-data-export-archive-types';
 import { climbLaterArchiveBudget, climbLaterTableExists, readArchiveClimbLater } from './user-data-export-climb-later';
-import { readDeliveries, readVideoWatches, videoWatchesTableExists } from './user-data-export-records';
+import { readBoardLevels, readDeliveries, readVideoWatches, videoWatchesTableExists } from './user-data-export-records';
 
 export type * from './user-data-export-archive-types';
 
@@ -386,6 +386,9 @@ export async function buildUserDataArchive(
   const deliveries = await readDeliveries(database, userId, MAX_USER_DATA_EXPORT_ROWS + 1);
   loadedRows = checkedRowCount(loadedRows, deliveries);
   signal?.throwIfAborted();
+  const boardLevels = await readBoardLevels(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows + 1);
+  loadedRows = checkedRowCount(loadedRows, boardLevels ?? []);
+  signal?.throwIfAborted();
   const watched = (await videoWatchesTableExists(database))
     ? await readVideoWatches(database, userId, boardType, MAX_USER_DATA_EXPORT_ROWS - loadedRows)
     : {};
@@ -409,6 +412,7 @@ export async function buildUserDataArchive(
     ...(climbLater ? { climbLater } : {}),
     playlists: [...archivedPlaylists.values()],
     climbs: climbs.map((climb) => ({ ...climb, updatedAt: timestamp(climb.updatedAt) })),
+    ...(boardLevels ? { boardLevels } : {}),
     offlineWriteDelivery: deliveries,
     ...watched,
     ...(boardType === 'spray'

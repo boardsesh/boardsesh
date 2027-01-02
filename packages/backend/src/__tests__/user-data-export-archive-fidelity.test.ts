@@ -11,6 +11,7 @@ import {
   playlists,
   sprayWalls,
   userFavorites,
+  userBoardLevels,
   userBoards,
   users,
 } from '@boardsesh/db/schema';
@@ -255,6 +256,50 @@ describe('weekly archive fidelity for every supported board', () => {
       ]);
       expect(companion.climbs).toEqual([expect.objectContaining({ name: draftUuid, is_draft: true })]);
     }
+  });
+
+  it("exports only the climber's picks for the selected board type, ordered by layout", async () => {
+    await db
+      .insert(users)
+      .values([fixtureUserId, foreignUserId].map((id) => ({ id, email: `${id}@example.com` })))
+      .onConflictDoNothing();
+    const updatedAt = new Date('2026-09-29T12:34:56Z');
+    const pick = {
+      userId: fixtureUserId,
+      boardType: 'kilter',
+      layoutId: 1,
+      minDifficultyId: 14,
+      maxDifficultyId: 17,
+      updatedAt,
+    };
+    await db
+      .insert(userBoardLevels)
+      .values([
+        { ...pick, layoutId: 8, minDifficultyId: 16 },
+        pick,
+        { ...pick, userId: foreignUserId, maxDifficultyId: 21 },
+        { ...pick, boardType: 'tension' },
+      ]);
+
+    const archive = await buildUserDataArchive(db, fixtureUserId, 'kilter', '2026-W40');
+    expect(archive.boardLevels).toEqual([
+      {
+        boardType: 'kilter',
+        layoutId: 1,
+        minDifficultyId: 14,
+        maxDifficultyId: 17,
+        updatedAt: updatedAt.toISOString(),
+      },
+      {
+        boardType: 'kilter',
+        layoutId: 8,
+        minDifficultyId: 16,
+        maxDifficultyId: 17,
+        updatedAt: updatedAt.toISOString(),
+      },
+    ]);
+    const empty = await buildUserDataArchive(db, fixtureUserId, 'moonboard', '2026-W40');
+    expect(empty.boardLevels).toEqual([]);
   });
 
   it('rejects an account that no longer exists', async () => {

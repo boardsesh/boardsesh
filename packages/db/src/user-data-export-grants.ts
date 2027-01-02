@@ -18,6 +18,11 @@ export const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [
       'reconciled_reported_at',
     ],
   },
+  {
+    table: 'user_board_levels',
+    privileges: ['SELECT'],
+    columns: ['user_id', 'board_type', 'layout_id', 'min_difficulty_id', 'max_difficulty_id', 'updated_at'],
+  },
   { table: 'climb_video_watches', privileges: ['SELECT'] },
   // Which climb a watched video is on, and whether the video still has an owner. The export never says who.
   {
