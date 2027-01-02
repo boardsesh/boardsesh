@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { claimBleScan, currentBleScanOwner, noteBleScanStarted, releaseBleScan } from '../ble-scan-slot';
+import {
+  claimBleScan,
+  currentBleScanOwner,
+  noteBleScanStarted,
+  noteNativeBleScanStarted,
+  releaseBleScan,
+} from '../ble-scan-slot';
 afterEach(() => {
   const owner = currentBleScanOwner();
   if (owner) {
@@ -106,5 +112,69 @@ describe('a pre-emptible scan claim', () => {
     claimBleScan(Symbol('picker'), { preemptible: true, onPreempted: vi.fn() });
     claimBleScan(Symbol('rest-timer'));
     expect(claimBleScan(Symbol('wled'))).toBe(false);
+  });
+});
+
+describe('the scan on app open (background)', () => {
+  const claimInBackground = (onPreempted = vi.fn()) => {
+    const token = Symbol('app-open');
+    return {
+      token,
+      onPreempted,
+      claimed: claimBleScan(token, { preemptible: true, background: true, onPreempted }),
+    };
+  };
+
+  it('gives way to the picker, which never gives way to it', () => {
+    const appOpen = claimInBackground();
+    expect(appOpen.claimed).toBe(true);
+    const picker = Symbol('picker');
+    const pickerPreempted = vi.fn();
+    expect(claimBleScan(picker, { preemptible: true, onPreempted: pickerPreempted })).toBe(true);
+    expect(appOpen.onPreempted).toHaveBeenCalledOnce();
+    expect(currentBleScanOwner()).toBe(picker);
+
+    expect(claimInBackground().claimed).toBe(false);
+    expect(pickerPreempted).not.toHaveBeenCalled();
+    expect(currentBleScanOwner()).toBe(picker);
+  });
+
+  it('never takes the slot from a scan the climber asked for, or from another app-open scan', () => {
+    const restTimer = Symbol('rest-timer');
+    claimBleScan(restTimer);
+    expect(claimInBackground().claimed).toBe(false);
+    releaseBleScan(restTimer);
+
+    const first = claimInBackground();
+    expect(claimInBackground().claimed).toBe(false);
+    expect(first.onPreempted).not.toHaveBeenCalled();
+  });
+});
+
+describe('noteNativeBleScanStarted (the iOS native connect)', () => {
+  it('ends a scan nobody asked for and keeps others out until it is released', () => {
+    const onPreempted = vi.fn();
+    claimBleScan(Symbol('app-open'), { preemptible: true, background: true, onPreempted });
+    const connect = Symbol('native-connect');
+    noteNativeBleScanStarted(connect);
+    expect(onPreempted).toHaveBeenCalledOnce();
+    expect(claimBleScan(Symbol('picker'), { preemptible: true, onPreempted: vi.fn() })).toBe(false);
+    expect(releaseBleScan(connect)).toBe(true);
+    expect(claimBleScan(Symbol('picker'), { preemptible: true, onPreempted: vi.fn() })).toBe(true);
+  });
+
+  it('leaves the slot with the rest timer, which must still be able to stop its own scan', () => {
+    const restTimer = Symbol('rest-timer');
+    claimBleScan(restTimer);
+    const connect = Symbol('native-connect');
+    noteNativeBleScanStarted(connect);
+    expect(currentBleScanOwner()).toBe(restTimer);
+    expect(releaseBleScan(connect)).toBe(false);
+    expect(releaseBleScan(restTimer)).toBe(true);
+  });
+
+  it('never makes the rest timer fail as busy', () => {
+    noteNativeBleScanStarted(Symbol('native-connect'));
+    expect(claimBleScan(Symbol('rest-timer'))).toBe(true);
   });
 });

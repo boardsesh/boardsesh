@@ -46,10 +46,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { hasBluetoothAuthorizationRead, readBluetoothAuthorization } from '../../lib/ble/bluetooth-authorization';
 import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
-import { bluetoothTransport } from '../../lib/ble/transport-runtime';
-import { hasAndroidBleScanPermissions } from '../../lib/ble/use-ble-permissions';
+import {
+  canScanForBoards,
+  readIosSilentScanPermission,
+  readSilentScanPermission,
+} from '../../lib/ble/read-silent-scan-permission';
+import { lastPickerScanEndedAt, notePickerScanEnded, reusableAppOpenScan } from '../../lib/ble/recent-board-scan';
 import type { BoardScanTrigger } from '../../lib/ble/use-board-scan';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { watchBluetoothPoweredOn } from './bluetooth-radio';
@@ -57,7 +60,7 @@ import {
   isWithinPickerScanCooldown,
   listenedLongEnoughForSoleBox,
   PICKER_SCAN_COOLDOWN_MS,
-  pickerScanPermissionFromAuthorization,
+  pickerScanPermission,
   resolvePickerScan,
   type PickerScanPermission,
   type PickerScanPhase,
@@ -97,30 +100,12 @@ export type PickerScan = {
 /** How long a scan the radio coming on asked for may wait for the app to be 'active'. */
 export const RADIO_ON_START_MAX_HOLD_MS = 60_000;
 
-// When the last picker scan ended, across picker visits: the picker is a modal
-// route, so every open is a new mount.
-let lastPickerScanEndedAt: number | null = null;
-
-function canScanHere(): boolean {
-  // An installed transport (the screenshot fake) owns discovery: a scan
-  // through it ends at once with nothing heard.
-  return Platform.OS !== 'web' && bluetoothTransport() === undefined;
-}
-
-function readIosPermission(): PickerScanPermission {
-  return pickerScanPermissionFromAuthorization(readBluetoothAuthorization(), hasBluetoothAuthorizationRead());
-}
-
 function initialPermission(): PickerScanPermission {
-  return Platform.OS === 'ios' ? readIosPermission() : 'checking';
+  return Platform.OS === 'ios' ? pickerScanPermission(readIosSilentScanPermission()) : 'checking';
 }
 
 async function readPermission(): Promise<PickerScanPermission> {
-  if (Platform.OS !== 'android') {
-    return readIosPermission();
-  }
-  // A check that threw reads as not granted: the button's request finds out.
-  return (await hasAndroidBleScanPermissions()) === true ? 'granted' : 'not_asked';
+  return pickerScanPermission(await readSilentScanPermission());
 }
 
 export function usePickerBoardScan({
@@ -135,7 +120,7 @@ export function usePickerBoardScan({
   /** The climber's own and followed boards (the picker's `myBoards`), which a recognised serial-less box may be named as. */
   knownBoards: readonly UserBoard[];
 }): PickerScan {
-  const canScan = canScanHere();
+  const canScan = canScanForBoards();
   const connectedToBoard = useBluetoothConnectedStatus();
 
   // Checked by the scan right before it claims the radio: only an 'active' app
@@ -154,6 +139,7 @@ export function usePickerBoardScan({
     rows,
     lookup,
     start: startScan,
+    adopt,
     reset,
     finish,
     retryLookup,
@@ -165,7 +151,7 @@ export function usePickerBoardScan({
   const [permission, setPermission] = useState<PickerScanPermission>(initialPermission);
   const [appActive, setAppActive] = useState(() => AppState.currentState !== 'background');
   const [scannedRecently, setScannedRecently] = useState(() =>
-    isWithinPickerScanCooldown(lastPickerScanEndedAt, Date.now()),
+    isWithinPickerScanCooldown(lastPickerScanEndedAt(), Date.now()),
   );
   const [autoStartUsed, setAutoStartUsed] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -213,7 +199,7 @@ export function usePickerBoardScan({
     if (!canScan || !focused || !appActive) {
       return;
     }
-    setScannedRecently(isWithinPickerScanCooldown(lastPickerScanEndedAt, Date.now()));
+    setScannedRecently(isWithinPickerScanCooldown(lastPickerScanEndedAt(), Date.now()));
     let cancelled = false;
     void readPermission().then((nextPermission) => {
       if (cancelled) {
@@ -235,10 +221,11 @@ export function usePickerBoardScan({
   // The cooldown runs out while the picker is open: the slot may then scan by
   // itself, as a fresh open would.
   useEffect(() => {
-    if (!scannedRecently || lastPickerScanEndedAt === null) {
+    const pickerScanEndedAt = lastPickerScanEndedAt();
+    if (!scannedRecently || pickerScanEndedAt === null) {
       return;
     }
-    const remainingMs = lastPickerScanEndedAt + PICKER_SCAN_COOLDOWN_MS - Date.now();
+    const remainingMs = pickerScanEndedAt + PICKER_SCAN_COOLDOWN_MS - Date.now();
     const timer = setTimeout(() => setScannedRecently(false), Math.max(0, remainingMs));
     return () => clearTimeout(timer);
   }, [scannedRecently]);
@@ -256,7 +243,7 @@ export function usePickerBoardScan({
     scanEndedAtRef.current = null;
     return () => {
       const endedAt = Date.now();
-      lastPickerScanEndedAt = endedAt;
+      notePickerScanEnded(endedAt);
       scanEndedAtRef.current = endedAt;
     };
   }, [status]);
@@ -380,8 +367,17 @@ export function usePickerBoardScan({
       return;
     }
     setAutoStartUsed(true);
+    // The scan on app open may have just heard the boards here: show those
+    // instead of scanning again, as if this slot's own scan had just ended.
+    const appOpenScan = reusableAppOpenScan(Date.now());
+    if (appOpenScan) {
+      scanStartedAtRef.current = appOpenScan.startedAtMs;
+      scanEndedAtRef.current = appOpenScan.endedAtMs;
+      adopt(appOpenScan);
+      return;
+    }
     runStart('picker_auto');
-  }, [shouldAutoStart, runStart]);
+  }, [shouldAutoStart, runStart, adopt]);
 
   // End the scan, keeping its rows, once the slot is out of sight or the phone
   // holds a board. Leaving the picker or connecting also drops a start still

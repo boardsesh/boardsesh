@@ -38,6 +38,8 @@ import {
   type QuickstartSerialDevice,
 } from './quickstart-scan-device';
 import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
+import { readSilentScanPermission } from './read-silent-scan-permission';
+import type { HeardBoardScan } from './recent-board-scan';
 import { requestBleRuntimePermissionStatus } from './use-ble-permissions';
 import { describeBlePermissionDenial } from './android-location-permission';
 import {
@@ -64,8 +66,13 @@ export type BoardScanStatus = 'idle' | 'scanning' | 'done' | 'unavailable' | 'bu
  * 'picker_auto' is the In range slot scanning by itself, 'picker_tap' its
  * Continue, Scan and Scan again buttons. Events before 2026-11 can also carry
  * 'sheet', the retired Bluetooth quickstart sheet.
+ *
+ * 'app_open' (from 2027-01) is the scan when the app opens or returns
+ * (lib/gym-arrival). Nobody sees it, so it never asks: without a permission
+ * already given, or with Bluetooth off, its start ends with no status and no
+ * event. Every other scan, the picker's too, takes the radio from it.
  */
-export type BoardScanTrigger = 'picker_auto' | 'picker_tap';
+export type BoardScanTrigger = 'picker_auto' | 'picker_tap' | 'app_open';
 
 /**
  * Why a scan is 'unavailable', so the slot can say something the climber can
@@ -94,6 +101,8 @@ export type BoardScan = {
   devices: readonly QuickstartScanDevice[];
   /** Start a scan, reported under `trigger`. */
   start: (trigger: BoardScanTrigger) => Promise<void>;
+  /** Show what another scan heard as if this one had: 'done', with no radio and no event. */
+  adopt: (heard: Pick<HeardBoardScan, 'devices'>) => void;
   /** Stop any in-flight scan and return to idle, dropping what it heard. */
   reset: () => void;
   /**
@@ -185,7 +194,11 @@ export function useBoardScan({
       scanAttemptRef.current = scanAttempt;
       const isCurrentScanAttempt = () => mountedRef.current && scanAttemptRef.current === scanAttempt;
 
-      const permissionStatus = await requestBleRuntimePermissionStatus();
+      const isSilent = trigger === 'app_open';
+      if (isSilent && (await readSilentScanPermission()) !== 'granted') {
+        return;
+      }
+      const permissionStatus = isSilent ? 'granted' : await requestBleRuntimePermissionStatus();
       if (!isCurrentScanAttempt()) {
         return;
       }
@@ -219,6 +232,9 @@ export function useBoardScan({
       }
 
       if (!bluetoothPoweredOn) {
+        if (isSilent) {
+          return;
+        }
         // iOS reports a denied Bluetooth permission here, not from the permission
         // request above: waitForBlePoweredOn is where iOS asks (at this first scan,
         // on binaries that no longer ask at launch) and hears the answer.
@@ -248,7 +264,7 @@ export function useBoardScan({
         stop('preempted');
         setStatus('done');
       };
-      if (!claimBleScan(scanToken.current, { preemptible: true, onPreempted: giveWay })) {
+      if (!claimBleScan(scanToken.current, { preemptible: true, background: isSilent, onPreempted: giveWay })) {
         setStatus('busy');
         return;
       }
@@ -284,6 +300,10 @@ export function useBoardScan({
         }
         if (error) {
           stop('error');
+          if (isSilent) {
+            setStatus('done');
+            return;
+          }
           // Radio switched off or permission pulled mid-scan: work out which before
           // showing anything, so the slot goes straight to the right copy instead
           // of "Turn on Bluetooth" flipping to "blocked" a tick later. The read
@@ -371,6 +391,20 @@ export function useBoardScan({
     [stop, showUnavailable],
   );
 
+  const adopt = useCallback(
+    (heard: Pick<HeardBoardScan, 'devices'>) => {
+      scanAttemptRef.current += 1;
+      stop('stopped');
+      const serialDevices = heard.devices.filter((device) => device.kind === 'serial');
+      setSerials(serialDevices.map((device) => device.serial));
+      setAdvertisedTypes(advertisedBoardTypesBySerial(serialDevices.map((device) => ({ name: device.name }))));
+      setDevices(heard.devices);
+      setUnavailableReason(null);
+      setStatus('done');
+    },
+    [stop],
+  );
+
   // Back to idle, dropping what was heard: the picker's fresh start after an
   // Android grant made in Settings.
   const reset = useCallback(() => {
@@ -402,5 +436,5 @@ export function useBoardScan({
     };
   }, [stop]);
 
-  return { status, unavailableReason, serials, advertisedTypes, devices, start, reset, finish };
+  return { status, unavailableReason, serials, advertisedTypes, devices, start, adopt, reset, finish };
 }

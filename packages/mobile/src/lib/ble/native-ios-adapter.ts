@@ -2,7 +2,6 @@ import { NativeIosConnection } from './native-ios-connection';
 import { nativeDisconnectInfo } from './transport-diagnostics';
 import type { BleConnectionDiagnostics } from '../sentry';
 import type { DiagnosticAttributes } from '../mobile-diagnostics';
-import { AURORA_ADVERTISED_SERVICE_UUID, UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID } from '@boardsesh/ble-protocol';
 import {
   boardBleNative,
   type NativeBleConfigureBoardOptions,
@@ -26,6 +25,8 @@ import type {
 import { SCAN_TIMEOUT_MS, SERIAL_RECONNECT_GRACE_MS } from '@boardsesh/ble-protocol/scan-constants';
 import { matchesRememberedController } from './advertised-board-type';
 import { isLikelyBoardDevice } from './board-device-filter';
+import { noteNativeBleScanStarted, releaseBleScan } from './ble-scan-slot';
+import { nativeIosScanServiceUuids } from './native-ios-scan-filter';
 import {
   BleEvidenceCollector,
   nativeScanEvidence,
@@ -282,22 +283,11 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
     let pickerFallbackId: ReturnType<typeof setTimeout> | undefined;
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let selectedDeviceId: string;
+    const scanToken = Symbol('native-ios-connect-scan');
     try {
-      const resolveScanServiceUuids = () => {
-        if (this.scanFamily === 'aurora') {
-          return [AURORA_ADVERTISED_SERVICE_UUID];
-        }
-        if (supportsUnfilteredScan) {
-          return [];
-        }
-        return (
-          // MoonBoard spans two controller generations: newer boards
-          // advertise Nordic UART, the original RedBearLab box its own
-          // service. Filter on both when an unfiltered scan isn't available.
-          [UART_SERVICE_UUID, REDBEARLAB_SERVICE_UUID]
-        );
-      };
-      const scanServiceUuids = resolveScanServiceUuids();
+      const scanServiceUuids = nativeIosScanServiceUuids(this.scanFamily, supportsUnfilteredScan);
+      // A scan nobody asked for (app open, the board picker) gives way here.
+      noteNativeBleScanStarted(scanToken);
       this.diagnosticPhase('scan-start');
       if (typeof native.startScanWithEvidence === 'function') {
         await native.startScanWithEvidence(scanServiceUuids, evidenceCollector.scanId);
@@ -310,6 +300,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
 
       scanTimeoutId = setTimeout(() => {
         void native.stopScan();
+        releaseBleScan(scanToken);
         // Belt-and-suspenders: end a search still running even if the grace
         // window never fired.
         endTargetSearch();
@@ -338,6 +329,7 @@ export class NativeIosBleAdapter implements BluetoothAdapter {
         clearTimeout(scanTimeoutId);
       }
       scanSubscription.remove();
+      releaseBleScan(scanToken);
       // Swallow stopScan rejections: a throw here (e.g. Bluetooth toggled off
       // mid-flow) would mask the original error — turning a user-cancel into a
       // spurious failure alert, or hiding the real scan/connect error.

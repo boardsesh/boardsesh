@@ -24,7 +24,7 @@ const EMPTY_BOARDS: UserBoard[] = [];
 
 export type QuickstartScan = Pick<
   BoardScan,
-  'status' | 'unavailableReason' | 'devices' | 'start' | 'reset' | 'finish'
+  'status' | 'unavailableReason' | 'devices' | 'start' | 'adopt' | 'reset' | 'finish'
 > & {
   /** Every board heard, as rows to list, strongest signal first. */
   rows: QuickstartRow[];
@@ -50,7 +50,7 @@ export function useQuickstartScan({
    */
   knownBoards?: readonly UserBoard[];
 } = {}): QuickstartScan {
-  const { status, unavailableReason, serials, advertisedTypes, devices, start, reset, finish } = useBoardScan({
+  const { status, unavailableReason, serials, advertisedTypes, devices, start, adopt, reset, finish } = useBoardScan({
     mayStartRadio,
   });
   // Scoped to what each controller announced. Aurora reuses a serial across
@@ -117,5 +117,5 @@ export function useQuickstartScan({
     void refetchBoards();
   }, [refetchBoards]);
 
-  return { status, unavailableReason, devices, start, reset, finish, rows, lookup, retryLookup };
+  return { status, unavailableReason, devices, start, adopt, reset, finish, rows, lookup, retryLookup };
 }
