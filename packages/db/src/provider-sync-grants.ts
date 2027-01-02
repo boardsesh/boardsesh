@@ -156,7 +156,8 @@ export const ROUTINE_PROVIDER_EXTRA_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'board_beta_links', privileges: CATALOG_WRITE },
   { table: 'board_attempts', privileges: CATALOG_WRITE },
   { table: 'board_kits', privileges: CATALOG_WRITE },
-  { table: 'board_climb_holds', privileges: CATALOG_WRITE },
+  // Kilter replaces a climb's hold rows atomically on edits and draft publication.
+  { table: 'board_climb_holds', privileges: PROVIDER_SYNC_WRITE },
   // A shared-sync batch that changes beta on a climb asks the contribution
   // points worker to replan its beta (#8409, `upsertBetaLinks`): an upsert of
   // one `beta:<board>:<climb>` key per changed climb that bumps
