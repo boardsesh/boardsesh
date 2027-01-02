@@ -59,6 +59,7 @@ import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-it
 import { useGymPageActions } from './use-gym-page-actions';
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
+import { useCanManageGymBeacons } from '../../lib/gym-beacons/use-gym-beacons';
 import { useGymPageNoticeSection } from './GymPageNotice';
 import { useGymPagePicks } from './GymPagePicks';
 import { useGymReportAction } from './use-gym-report-action';
@@ -214,14 +215,16 @@ function GymPageContent({
   const pendingClaim = pendingClaimQuery.data ?? null;
   // "New here?" picks: the row opens the editor only where the editor itself opens.
   const canEditPicks = useGymPicksEditorOpen();
+  const canManageBeacons = useCanManageGymBeacons(gym.uuid, { viewerId: viewerId ?? null, canEdit: gym.canEdit });
   const model = useMemo(
     () =>
       deriveGymPageViewModel(gym, viewer, pendingClaim, {
         claimDenied,
         canEditPicks,
         canPostNotice: gymNotice.canPost,
+        canManageBeacons,
       }),
-    [gym, viewer, pendingClaim, claimDenied, canEditPicks, gymNotice.canPost],
+    [gym, viewer, pendingClaim, claimDenied, canEditPicks, gymNotice.canPost, canManageBeacons],
   );
 
   const reportAction = useGymReportAction(gym);

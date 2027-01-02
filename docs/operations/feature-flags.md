@@ -374,8 +374,9 @@ diagnostic) applies on native. The whole surface lives in three files:
   The backend's server flag of the same name decides whether the API answers.
   `gym-beacons` is a POSITIVE flag (unresolved or off = off, default off) for
   recognising a gym by its Bluetooth devices (`docs/product/gym-beacons.md`).
-  Nothing in the app reads it yet. The backend's flag of the same name decides
-  who can register devices.
+  On, a gym's staff get "Beacons and devices" on the gym page; the app doesn't
+  look for them on opening yet. The backend's flag of the same name decides who
+  can register devices.
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the

@@ -63,6 +63,8 @@ export const state = {
   wizard: false,
   notice: { up: null as { body: string } | null, canPost: false },
   noticeRead: vi.fn(),
+  /** What it is asked with, and what it answers. */
+  canManageBeacons: vi.fn<(gymUuid: string, viewer: { viewerId: string | null; canEdit: boolean }) => boolean>(),
 };
 
 vi.mock('react-native', () => ({
@@ -88,6 +90,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../hooks/use-gym-share-action', () => ({ useGymShareAction: () => shareGymMock }));
 const picksFlagsOn = { useGymPicksEditorOpen: () => true };
 vi.mock('../../../lib/gym-picks/gym-picks-flags', () => picksFlagsOn);
+vi.mock('../../../lib/gym-beacons/use-gym-beacons', () => ({ useCanManageGymBeacons: state.canManageBeacons }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
 
 vi.mock('@shopify/flash-list', () => ({
@@ -249,5 +252,6 @@ beforeEach(() => {
   state.boardSheets = null;
   state.wizard = false;
   state.notice = { up: null, canPost: false };
+  state.canManageBeacons.mockReset().mockReturnValue(false);
   headerCapture.accessory = null;
 });

@@ -1093,6 +1093,81 @@
           "offline": "Tu es hors ligne. Publie-la quand tu auras du réseau."
         }
       }
+    },
+    "gymBeacons": {
+      "title": "Balises et appareils",
+      "add": "Ajouter",
+      "empty": {
+        "title": "Aucune balise ni aucun appareil",
+        "body": "Ajoute une balise Bluetooth près de chaque board et une à l’accueil, ou une TV qui ne quitte jamais la salle. À côté, les grimpeurs ouvrent Boardsesh sur la bonne board, sans code à scanner."
+      },
+      "reception": "Accueil",
+      "atReception": "À l’accueil",
+      "nextTo": "Près de {{board}}",
+      "boardGone": "Sa board ne figure plus dans ta salle. Déplace-la ou retire-la.",
+      "beacon": "Balise {{end}}",
+      "common": "D’autres appareils peuvent porter le même nom. Celui-ci ne compte donc que si un autre signe montre au téléphone qu’il est dans ta salle.",
+      "options": "Options pour {{device}}",
+      "move": "Déplacer",
+      "remove": "Retirer",
+      "removeConfirm": {
+        "title": "Retirer {{device}} ?",
+        "body": "Les téléphones des grimpeurs ne s’en serviront plus pour trouver ta salle."
+      },
+      "check": {
+        "start": "Vérifie ce que ce téléphone détecte",
+        "heard": "Détecté",
+        "notHeard": "Non détecté",
+        "hint": "Fais-le dans la salle. Une balise peut mettre 30 secondes."
+      },
+      "place": {
+        "hint": "Choisis l’endroit le plus proche.",
+        "add": "Ajouter",
+        "save": "Enregistrer"
+      },
+      "listen": {
+        "title": "Ajouter un appareil",
+        "hint": "Place-toi juste à côté. Le plus proche est en haut. Choisis quelque chose qui ne quitte jamais la salle.",
+        "listening": "Recherche…",
+        "again": "Chercher à nouveau",
+        "none": "Ce téléphone n’a rien détecté que tu puisses ajouter. Rapproche-toi et vérifie que ta balise émet en Eddystone-UID. Les iPhone ne détectent pas iBeacon.",
+        "android": "Cette version de l’app ne détecte pas les balises sur Android. Ajoute-les avec un iPhone. Les TV fonctionnent ici.",
+        "added": "Ajouté"
+      },
+      "strength": {
+        "strong": "Tout près",
+        "good": "À proximité",
+        "weak": "Loin"
+      },
+      "newId": {
+        "start": "Configurer une nouvelle balise",
+        "title": "L’ID d’une nouvelle balise",
+        "body": "Ouvre l’app du fabricant de la balise, choisis Eddystone-UID et colle ces deux valeurs. Branche ensuite la balise et reviens ici pour la choisir.",
+        "namespace": "Namespace",
+        "instance": "Instance",
+        "copy": "Copier",
+        "copied": "Copié",
+        "copyPart": "Copier {{part}}",
+        "each": "Chaque balise a besoin de son propre ID. Reviens ici pour la suivante."
+      },
+      "block": {
+        "denied": "Autorise le Bluetooth pour détecter les appareils autour de toi.",
+        "busy": "Le Bluetooth est occupé. Réessaie dans un instant."
+      },
+      "trouble": {
+        "exists": "Ta salle a déjà celui-ci.",
+        "limit": "Ta salle a 20 appareils. Retires-en un d’abord.",
+        "probation": "Tu pourras ajouter des appareils 14 jours après la revendication de la salle.",
+        "noStaff": "Seule une salle gérée par sa propre équipe sur Boardsesh peut ajouter des appareils.",
+        "off": "L’ajout d’appareils est désactivé pour le moment. Réessaie plus tard.",
+        "refused": "Rien n’a été enregistré. Vérifie que la board est toujours dans ta salle, puis réessaie.",
+        "failed": "Impossible de savoir si c’est enregistré. Regarde la liste, puis réessaie.",
+        "offline": "Tu es hors ligne. Réessaie quand tu auras du réseau."
+      },
+      "closed": {
+        "title": "Tu ne peux pas ajouter d’appareil ici",
+        "body": "Seule l’équipe de la salle peut le faire, si elle gère la salle sur Boardsesh."
+      }
     }
   },
   "boardEntity": {

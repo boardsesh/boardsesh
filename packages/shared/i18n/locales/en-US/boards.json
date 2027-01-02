@@ -1093,6 +1093,81 @@
           "offline": "You’re offline. Post it when you have signal."
         }
       }
+    },
+    "gymBeacons": {
+      "title": "Beacons and devices",
+      "add": "Add",
+      "empty": {
+        "title": "No beacons or devices yet",
+        "body": "Add a Bluetooth beacon by each board and one at reception, or a TV that never leaves the gym. Climbers near one open Boardsesh on the right board, with no code to scan."
+      },
+      "reception": "Reception",
+      "atReception": "At reception",
+      "nextTo": "Next to {{board}}",
+      "boardGone": "Its board isn’t listed at your gym now. Move it or remove it.",
+      "beacon": "Beacon {{end}}",
+      "common": "Other devices can have the same name, so it only counts when the climber’s phone also knows it’s at your gym.",
+      "options": "Options for {{device}}",
+      "move": "Move",
+      "remove": "Remove",
+      "removeConfirm": {
+        "title": "Remove {{device}}?",
+        "body": "Climbers’ phones stop using it to find your gym."
+      },
+      "check": {
+        "start": "Check which ones this phone hears",
+        "heard": "Heard now",
+        "notHeard": "Not heard",
+        "hint": "Stand in the gym. A beacon can take 30 seconds."
+      },
+      "place": {
+        "hint": "Pick the spot it stands closest to.",
+        "add": "Add",
+        "save": "Save"
+      },
+      "listen": {
+        "title": "Add a device",
+        "hint": "Stand next to it. The closest one is at the top. Pick something that never leaves the gym.",
+        "listening": "Listening…",
+        "again": "Listen again",
+        "none": "This phone didn’t hear anything you can add. Stand closer, and check that your beacon sends Eddystone-UID. iPhones can’t hear iBeacon.",
+        "android": "This version of the app can’t hear beacons on Android. Add them with an iPhone. TVs work here.",
+        "added": "Added"
+      },
+      "strength": {
+        "strong": "Very close",
+        "good": "Nearby",
+        "weak": "Far away"
+      },
+      "newId": {
+        "start": "Set up a new beacon",
+        "title": "A new beacon’s ID",
+        "body": "Open the beacon maker’s app, choose Eddystone-UID and paste these two in. Then plug the beacon in and come back here to pick it.",
+        "namespace": "Namespace",
+        "instance": "Instance",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyPart": "Copy {{part}}",
+        "each": "Every beacon needs its own ID. Come back here for the next one."
+      },
+      "block": {
+        "denied": "Allow Bluetooth to hear the devices around you.",
+        "busy": "Bluetooth is busy with something else. Try again in a moment."
+      },
+      "trouble": {
+        "exists": "Your gym has this one already.",
+        "limit": "Your gym has 20 devices. Remove one first.",
+        "probation": "You can add devices 14 days after the gym was claimed.",
+        "noStaff": "Only a gym that its own staff run on Boardsesh can add devices.",
+        "off": "Adding devices is switched off right now. Try again later.",
+        "refused": "That didn’t save. Check the board is still at your gym, then try again.",
+        "failed": "We couldn’t tell if that saved. Check the list, then try again.",
+        "offline": "You’re offline. Try again when you have signal."
+      },
+      "closed": {
+        "title": "You can’t add devices here",
+        "body": "Only the gym’s own staff can, at a gym they run on Boardsesh."
+      }
     }
   },
   "boardEntity": {

@@ -200,6 +200,15 @@ describe('deriveGymPageViewModel: staff', () => {
     expect(toolsOf({})).toEqual([]);
   });
 
+  it('has the Bluetooth devices after the details for whoever may register them, never for a climber', () => {
+    const toolsOf = (overrides: Partial<GymPageGym>, canManageBeacons: boolean) =>
+      deriveGymPageViewModel(gym(overrides), CLIMBER, null, { canManageBeacons }).staffTools;
+    const staff = { myRole: 'editor', canEdit: true } as const;
+    expect(toolsOf(staff, true)).toEqual(['editDetails', 'beacons', 'nearbyBoards', 'kiosks', 'insights']);
+    expect(toolsOf(staff, false)).not.toContain('beacons');
+    expect(toolsOf({}, true)).toEqual([]);
+  });
+
   it.each<[string, Partial<GymPageGym>]>([
     ['a private gym', { slug: 'crux', isPublic: false }],
     ['a gym with no slug', { slug: null }],

@@ -1093,6 +1093,81 @@
           "offline": "No tienes conexión. Publícalo cuando tengas cobertura."
         }
       }
+    },
+    "gymBeacons": {
+      "title": "Balizas y dispositivos",
+      "add": "Añadir",
+      "empty": {
+        "title": "Aún no hay balizas ni dispositivos",
+        "body": "Añade una baliza Bluetooth junto a cada plafón y otra en recepción, o una TV que nunca salga del rocódromo. Quien esté cerca abrirá Boardsesh en el plafón correcto, sin escanear ningún código."
+      },
+      "reception": "Recepción",
+      "atReception": "En recepción",
+      "nextTo": "Junto a {{board}}",
+      "boardGone": "Su plafón ya no figura en tu rocódromo. Muévela o quítala.",
+      "beacon": "Baliza {{end}}",
+      "common": "Otros dispositivos pueden tener el mismo nombre, así que solo cuenta cuando el teléfono también sabe por otra señal que está en tu rocódromo.",
+      "options": "Opciones de {{device}}",
+      "move": "Mover",
+      "remove": "Quitar",
+      "removeConfirm": {
+        "title": "¿Quitar {{device}}?",
+        "body": "Los teléfonos de los escaladores dejarán de usarlo para encontrar tu rocódromo."
+      },
+      "check": {
+        "start": "Comprueba cuáles detecta este teléfono",
+        "heard": "Detectado ahora",
+        "notHeard": "No detectado",
+        "hint": "Hazlo dentro del rocódromo. Una baliza puede tardar 30 segundos."
+      },
+      "place": {
+        "hint": "Elige el lugar que tenga más cerca.",
+        "add": "Añadir",
+        "save": "Guardar"
+      },
+      "listen": {
+        "title": "Añadir un dispositivo",
+        "hint": "Ponte a su lado. El más cercano aparece arriba. Elige algo que nunca salga del rocódromo.",
+        "listening": "Buscando…",
+        "again": "Buscar de nuevo",
+        "none": "Este teléfono no ha detectado nada que puedas añadir. Acércate más y comprueba que tu baliza emite Eddystone-UID. Los iPhone no detectan iBeacon.",
+        "android": "Esta versión de la app no detecta balizas en Android. Añádelas con un iPhone. Las TVs sí funcionan aquí.",
+        "added": "Añadido"
+      },
+      "strength": {
+        "strong": "Muy cerca",
+        "good": "Cerca",
+        "weak": "Lejos"
+      },
+      "newId": {
+        "start": "Configurar una baliza nueva",
+        "title": "El ID de una baliza nueva",
+        "body": "Abre la app del fabricante de la baliza, elige Eddystone-UID y pega estos dos valores. Después enchufa la baliza y vuelve aquí para elegirla.",
+        "namespace": "Namespace",
+        "instance": "Instance",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "copyPart": "Copiar {{part}}",
+        "each": "Cada baliza necesita su propio ID. Vuelve aquí para la siguiente."
+      },
+      "block": {
+        "denied": "Permite el Bluetooth para detectar los dispositivos que tienes alrededor.",
+        "busy": "El Bluetooth está ocupado con otra cosa. Inténtalo de nuevo en un momento."
+      },
+      "trouble": {
+        "exists": "Tu rocódromo ya tiene este.",
+        "limit": "Tu rocódromo tiene 20 dispositivos. Quita uno primero.",
+        "probation": "Podrás añadir dispositivos 14 días después de reclamar el rocódromo.",
+        "noStaff": "Solo puede añadir dispositivos un rocódromo que gestiona su propio personal en Boardsesh.",
+        "off": "Ahora mismo no se pueden añadir dispositivos. Inténtalo más tarde.",
+        "refused": "No se ha guardado. Comprueba que el plafón sigue en tu rocódromo e inténtalo de nuevo.",
+        "failed": "No sabemos si se ha guardado. Mira la lista e inténtalo de nuevo.",
+        "offline": "No tienes conexión. Inténtalo cuando tengas cobertura."
+      },
+      "closed": {
+        "title": "No puedes añadir dispositivos aquí",
+        "body": "Solo puede el personal del rocódromo, si lo gestiona en Boardsesh."
+      }
     }
   },
   "boardEntity": {

@@ -1244,6 +1244,81 @@
           "offline": "你已离线。有信号后再发布吧。"
         }
       }
+    },
+    "gymBeacons": {
+      "title": "信标和设备",
+      "add": "添加",
+      "empty": {
+        "title": "还没有信标或设备",
+        "body": "在每块训练板旁放一个蓝牙信标，前台再放一个；也可以用从不离开岩馆的电视。附近的攀岩者打开 Boardsesh 就会进入对应的训练板，无需扫码。"
+      },
+      "reception": "前台",
+      "atReception": "在前台",
+      "nextTo": "在 {{board}} 旁边",
+      "boardGone": "它对应的训练板已不在你的岩馆中。请移动或移除它。",
+      "beacon": "信标 {{end}}",
+      "common": "其他设备可能同名，所以只有当攀岩者的手机还能通过其他方式确认在你的岩馆时，它才算数。",
+      "options": "{{device}} 的选项",
+      "move": "移动",
+      "remove": "移除",
+      "removeConfirm": {
+        "title": "移除 {{device}}？",
+        "body": "攀岩者的手机将不再用它来识别你的岩馆。"
+      },
+      "check": {
+        "start": "检查这部手机能检测到哪些",
+        "heard": "已检测到",
+        "notHeard": "未检测到",
+        "hint": "请在岩馆内检查。信标可能需要 30 秒。"
+      },
+      "place": {
+        "hint": "选择离它最近的位置。",
+        "add": "添加",
+        "save": "保存"
+      },
+      "listen": {
+        "title": "添加设备",
+        "hint": "站到它旁边，最近的排在最上面。请选择从不离开岩馆的设备。",
+        "listening": "正在检测…",
+        "again": "重新检测",
+        "none": "这部手机没有检测到可添加的设备。请靠近一些，并确认信标使用 Eddystone-UID。iPhone 检测不到 iBeacon。",
+        "android": "此版本的应用在 Android 上检测不到信标，请用 iPhone 添加。电视可以在这里添加。",
+        "added": "已添加"
+      },
+      "strength": {
+        "strong": "非常近",
+        "good": "附近",
+        "weak": "较远"
+      },
+      "newId": {
+        "start": "设置新信标",
+        "title": "新信标的 ID",
+        "body": "打开信标厂商的应用，选择 Eddystone-UID，粘贴下面两项。然后给信标接通电源，再回到这里选择它。",
+        "namespace": "Namespace",
+        "instance": "Instance",
+        "copy": "复制",
+        "copied": "已复制",
+        "copyPart": "复制 {{part}}",
+        "each": "每个信标都需要自己的 ID。设置下一个时请回到这里。"
+      },
+      "block": {
+        "denied": "请允许使用蓝牙，以检测你周围的设备。",
+        "busy": "蓝牙正忙，请稍后再试。"
+      },
+      "trouble": {
+        "exists": "你的岩馆已有这个设备。",
+        "limit": "你的岩馆已有 20 个设备。请先移除一个。",
+        "probation": "认领岩馆 14 天后才能添加设备。",
+        "noStaff": "只有由自己的工作人员在 Boardsesh 上管理的岩馆才能添加设备。",
+        "off": "目前无法添加设备。请稍后再试。",
+        "refused": "未能保存。请确认训练板仍在你的岩馆中，然后重试。",
+        "failed": "我们无法确认是否已保存。请先查看列表，再重试。",
+        "offline": "你已离线。有信号后再试。"
+      },
+      "closed": {
+        "title": "你不能在这里添加设备",
+        "body": "只有在 Boardsesh 上管理该岩馆的工作人员才能添加。"
+      }
     }
   },
   "boardEntity": {
