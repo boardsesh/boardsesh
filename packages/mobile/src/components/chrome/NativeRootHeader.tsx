@@ -28,6 +28,7 @@ export function NativeRootHeader({
   rightItems,
   centerContent,
   centerContentHeight = glassSize.bar,
+  centerContentAlign = 'center',
   centerActionWidths,
   centerItemSides,
   titleHidden = false,
@@ -54,6 +55,14 @@ export function NativeRootHeader({
    * 44pt (Home's board). UIKit gives a title view no touches outside its box.
    */
   centerContentHeight?: number;
+  /**
+   * UIKit centres a title view that fits between the groups, so one that changes
+   * width moves sideways. `start` takes all the room there is, past the usual
+   * 280pt too, and holds the content at its leading edge (Home's board). A tap
+   * on the empty rest does nothing. It needs `centerItemSides` or
+   * `centerActionWidths` to know the room.
+   */
+  centerContentAlign?: 'center' | 'start';
   /** Content widths of the native action groups flanking the custom title. */
   centerActionWidths?: { leading: number; trailing: number };
   /**
@@ -91,12 +100,14 @@ export function NativeRootHeader({
   const frameWidth = useFrameSize((frame) => frame.width);
   const insets = useSafeAreaInsets();
   // The title view gets the free space between the two groups (see nativeTitleMaxWidth).
+  const fromStart = centerContentAlign === 'start';
   const resolveCenterMaxWidth = () => {
+    const widest = fromStart ? Infinity : undefined;
     if (centerItemSides) {
-      return nativeItemsTitleMaxWidth(frameWidth, insets, centerItemSides);
+      return nativeItemsTitleMaxWidth(frameWidth, insets, centerItemSides, widest);
     }
     if (centerActionWidths) {
-      return nativeTitleMaxWidth(frameWidth, insets, centerActionWidths);
+      return nativeTitleMaxWidth(frameWidth, insets, centerActionWidths, widest);
     }
     return undefined;
   };
@@ -114,6 +125,7 @@ export function NativeRootHeader({
               styles.centerContent,
               { height: centerContentHeight },
               centerMaxWidth == null ? null : { maxWidth: centerMaxWidth },
+              fromStart && [styles.centerContentFromStart, { width: centerMaxWidth }],
             ]}
           >
             {centerContent}
@@ -121,7 +133,7 @@ export function NativeRootHeader({
         </NativeTitleMaxWidthContext.Provider>
       </NativeHeaderActionContext.Provider>
     ),
-    [centerContent, centerContentHeight, centerMaxWidth],
+    [centerContent, centerContentHeight, centerMaxWidth, fromStart],
   );
   const controlsHeight = useRef(0);
   const hasControls = children != null;
@@ -250,5 +262,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     alignItems: 'stretch',
     justifyContent: 'center',
+  },
+  centerContentFromStart: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
   },
 });

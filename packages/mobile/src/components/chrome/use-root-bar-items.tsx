@@ -82,25 +82,19 @@ export function useNotificationsBarItem(onOpenNotifications: () => void): RootBa
   );
 }
 
-/**
- * The board glyph (Discover, and Home on the iPhone Duo's rail): opens the board
- * switcher, named by the full board label. Home names it itself, as it also has
- * a button to find a first board and to read a board again.
- */
+/** The board glyph (Discover): opens the board switcher, named by the full board label. */
 export function useBoardSwitcherBarItem({
   onPress,
-  label,
   accessibilityHint,
   badge,
 }: {
   onPress: () => void;
-  label?: string;
   accessibilityHint?: string;
   badge: boolean;
 }): RootBarButtonItem | null {
   const { brandColors } = useTheme();
   const { data: activeBoard } = useActiveBoard();
-  const boardLabel = label ?? formatActiveBoardLabel(activeBoard);
+  const boardLabel = formatActiveBoardLabel(activeBoard);
   const handlePress = useCallback(() => {
     hapticLight();
     onPress();

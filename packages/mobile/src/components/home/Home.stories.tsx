@@ -48,7 +48,7 @@ const ITEMS: CrewFeedItem[] = [0, 1, 2].map((index) => ({
   },
 }));
 const NO_ITEMS: CrewFeedItem[] = [];
-/** One element for good, as the live pill: a new one rebuilds the native header. */
+/** One element for good, as the live pill: a new one is a new native title view. */
 const BOARD_PILL = <StoryHomeBoardPill />;
 type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error' | 'signedOut';
 /** Home with the crew feed; `notices` and `sections` draw above it, as on the live screen. */

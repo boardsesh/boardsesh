@@ -13,7 +13,6 @@ import { useSessionSummary } from '../../../lib/graphql/hooks';
 import { useFollowedLiveSessions } from '../../../lib/graphql/hooks/use-live-sessions';
 import { useQueueLiveStats, useQueueSessionControls } from '../../../providers/queue-provider';
 import { useToast } from '../../../providers/toast-provider';
-import { useOpenLiveSession } from '../../live-sessions/use-open-live-session';
 import { useHomeBoardState } from '../board-pill/use-home-board-state';
 import { climbingHere, type HomeClimbTilesState } from './home-climb-tiles-model';
 import type { HomeClimbTilesViewProps } from './HomeClimbTilesView';
@@ -43,11 +42,10 @@ export function useHomeClimbTiles(crewIsAsked: boolean): HomeClimbTilesViewProps
   const { data: liveSessions } = useFollowedLiveSessions(false);
   const isOffline = useIsOffline();
   const showsHere = crewIsAsked && !isOffline && !hasSession;
-  const here = useMemo(
-    () => (showsHere && board && liveSessions ? climbingHere(liveSessions, board.uuid) : null),
+  const hereCount = useMemo(
+    () => (showsHere && board && liveSessions ? climbingHere(liveSessions, board.uuid) : 0),
     [showsHere, board, liveSessions],
   );
-  const hereCount = here?.count ?? 0;
 
   const state = useMemo<HomeClimbTilesState>(
     () =>
@@ -124,20 +122,12 @@ export function useHomeClimbTiles(crewIsAsked: boolean): HomeClimbTilesViewProps
     router.navigate('/(tabs)/record');
   }, [router]);
 
-  const openLiveSession = useOpenLiveSession();
-  const onJoinHere = useCallback(() => {
-    if (here) {
-      openLiveSession(here.session, { surface: 'home_board_card', climbing_count: here.count });
-    }
-  }, [here, openLiveSession]);
-
   return {
     state,
     onClimb,
     onFindBoard: openBoardSwitcher,
     onStartSession,
     onOpenSession,
-    onJoinHere,
     onRetry: retryBoard,
   };
 }

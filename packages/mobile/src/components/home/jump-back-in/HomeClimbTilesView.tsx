@@ -15,7 +15,6 @@ export type HomeClimbTilesViewProps = {
   onFindBoard: () => void;
   onStartSession: () => void;
   onOpenSession: () => void;
-  onJoinHere: () => void;
   onRetry: () => void;
   /** The text size the columns follow. The system's, unless a story says otherwise. */
   fontScale?: number;
@@ -31,7 +30,6 @@ export const HomeClimbTilesView = memo(function HomeClimbTilesView({
   onFindBoard,
   onStartSession,
   onOpenSession,
-  onJoinHere,
   onRetry,
   fontScale,
 }: HomeClimbTilesViewProps) {
@@ -63,14 +61,7 @@ export const HomeClimbTilesView = memo(function HomeClimbTilesView({
         },
         {
           key: 'session',
-          element: (
-            <SessionTile
-              state={state}
-              onStartSession={onStartSession}
-              onOpenSession={onOpenSession}
-              onJoinHere={onJoinHere}
-            />
-          ),
+          element: <SessionTile state={state} onStartSession={onStartSession} onOpenSession={onOpenSession} />,
         },
       ]}
       style={styles.bleed}
@@ -81,15 +72,14 @@ export const HomeClimbTilesView = memo(function HomeClimbTilesView({
   );
 });
 
-/** Opens the running session, joins the one climbers on this board are in, or starts one. */
+/** Opens the running session, or starts one. Climbers on this board are news here; joining them is the crew rings'. */
 function SessionTile({
   state,
   onStartSession,
   onOpenSession,
-  onJoinHere,
 }: {
   state: Extract<HomeClimbTilesState, { kind: 'board' }>;
-} & Pick<HomeClimbTilesViewProps, 'onStartSession' | 'onOpenSession' | 'onJoinHere'>) {
+} & Pick<HomeClimbTilesViewProps, 'onStartSession' | 'onOpenSession'>) {
   const { t } = useTranslation('feed');
   const { t: tSession } = useTranslation('session');
   const { session, climbingHere } = state;
@@ -97,18 +87,14 @@ function SessionTile({
   if (session) {
     const title = t('mobile.home.sections.session.open');
     const sends = session.sends ? t('mobile.home.sections.session.lastWorkoutSends', { count: session.sends }) : null;
+    const partner = session.partnerName ? t('mobile.home.boardCard.withClimber', { name: session.partnerName }) : null;
     return (
       <HomeActionTile
         icon="people"
         title={title}
-        detail={sends ?? t('mobile.liveSessions.live')}
+        detail={[sends ?? t('mobile.liveSessions.live'), partner].filter(Boolean).join(' · ')}
         isLive
-        accessibilityLabel={[
-          title,
-          t('mobile.home.sections.session.running'),
-          sends,
-          session.partnerName ? t('mobile.home.boardCard.withClimber', { name: session.partnerName }) : null,
-        ]
+        accessibilityLabel={[title, t('mobile.home.sections.session.running'), sends, partner]
           .filter(Boolean)
           .join(', ')}
         onPress={onOpenSession}
@@ -118,25 +104,19 @@ function SessionTile({
   }
 
   const title = tSession('mobile.session.recordTab');
-  if (climbingHere > 0) {
-    return (
-      <HomeActionTile
-        icon="people"
-        title={title}
-        detail={t('mobile.home.boardCard.climbingHereShort', { count: climbingHere })}
-        isLive
-        accessibilityLabel={`${title}, ${t('mobile.home.boardCard.climbingHere', { count: climbingHere })}`}
-        accessibilityHint={t('mobile.liveSessions.a11y.hint')}
-        onPress={onJoinHere}
-        testID="home-board-climbing-here"
-      />
-    );
-  }
+  const isClimbedOn = climbingHere > 0;
   return (
     <HomeActionTile
       icon="people"
       title={title}
-      accessibilityLabel={t('mobile.home.boardCard.startWithCrew')}
+      detail={isClimbedOn ? t('mobile.home.boardCard.climbingHereShort', { count: climbingHere }) : null}
+      isLive={isClimbedOn}
+      accessibilityLabel={[
+        t('mobile.home.boardCard.startWithCrew'),
+        isClimbedOn ? t('mobile.home.boardCard.climbingHere', { count: climbingHere }) : null,
+      ]
+        .filter(Boolean)
+        .join(', ')}
       onPress={onStartSession}
       testID="home-board-start-session"
     />

@@ -8,13 +8,14 @@ import { textStyles as fallbackTextStyles } from '../../../theme/typography';
 import { Icon } from '../../Icon';
 import type { IconName } from '../../icon-map';
 import { quickTileTitleMaxScale } from '../../playlist/discover-quick-grid-layout';
-import { largestUnbrokenFontSize } from '../../playlist/playlist-card-layout';
 import { PressableSurface } from '../../PressableSurface';
 import { QUICK_TILE_HEIGHT, useQuickTileTitleWidth } from '../../QuickTile';
 import { Text } from '../../Text';
+import { homeActionTileLayout } from './home-action-tile-layout';
 
 /** The art of the filled tile: the same violet, a quarter darker. */
 const DARKER_FILL = 'rgba(0, 0, 0, 0.25)';
+const DOT_SIZE = 8;
 /** The art of the quiet tile: the violet as a wash over the card. */
 const WASH = 0.2;
 
@@ -49,12 +50,14 @@ export const HomeActionTile = memo(function HomeActionTile({
   testID,
 }: HomeActionTileProps) {
   const { systemColors, brandColors, textStyles } = useTheme();
-  const titleWidth = useQuickTileTitleWidth();
-  const sizeOf = (variant: 'subheadline' | 'footnote') =>
+  const quickTitleWidth = useQuickTileTitleWidth();
+  const sizeOf = (variant: 'subheadline' | 'footnote' | 'caption1') =>
     textStyles[variant].fontSize ?? fallbackTextStyles[variant].fontSize;
-  // "Weiterklettern" is wider than a narrow phone's tile, so it starts a size down instead of breaking mid-word.
-  const isLongWord = titleWidth > 0 && largestUnbrokenFontSize(title, titleWidth) < sizeOf('subheadline');
-  const titleVariant = isLongWord ? 'footnote' : 'subheadline';
+  const { titleVariant, artWidth, inset, textWidth } = homeActionTileLayout(title, quickTitleWidth, {
+    subheadline: sizeOf('subheadline'),
+    footnote: sizeOf('footnote'),
+  });
+  const detailWidth = Math.max(0, textWidth - (isLive ? DOT_SIZE + spacing[1] : 0));
   const color = filled ? brandColors.onPrimary : systemColors.label;
   const handlePress = useCallback(() => {
     hapticLight();
@@ -70,7 +73,12 @@ export const HomeActionTile = memo(function HomeActionTile({
       style={[styles.tile, { backgroundColor: filled ? brandColors.primaryFill : systemColors.secondaryBackground }]}
       testID={testID}
     >
-      <View style={[styles.art, { backgroundColor: filled ? DARKER_FILL : withAlpha(brandColors.primaryFill, WASH) }]}>
+      <View
+        style={[
+          styles.art,
+          { width: artWidth, backgroundColor: filled ? DARKER_FILL : withAlpha(brandColors.primaryFill, WASH) },
+        ]}
+      >
         <Icon
           name={icon}
           size={24}
@@ -78,12 +86,12 @@ export const HomeActionTile = memo(function HomeActionTile({
           maxFontSizeMultiplier={1}
         />
       </View>
-      <View style={styles.text}>
+      <View style={[styles.text, { paddingHorizontal: inset }]}>
         <Text
           variant={titleVariant}
           emphasized
           color={color}
-          maxFontSizeMultiplier={quickTileTitleMaxScale(title, titleWidth, sizeOf(titleVariant))}
+          maxFontSizeMultiplier={quickTileTitleMaxScale(title, textWidth, sizeOf(titleVariant))}
         >
           {title}
         </Text>
@@ -92,7 +100,12 @@ export const HomeActionTile = memo(function HomeActionTile({
             {isLive ? (
               <View style={[styles.dot, { backgroundColor: brandColors.live }]} testID="home-board-live-dot" />
             ) : null}
-            <Text variant="caption1" color={filled ? color : systemColors.secondaryLabel} style={styles.shrink}>
+            <Text
+              variant="caption1"
+              color={filled ? color : systemColors.secondaryLabel}
+              maxFontSizeMultiplier={quickTileTitleMaxScale(detail, detailWidth, sizeOf('caption1'))}
+              style={styles.shrink}
+            >
               {detail}
             </Text>
           </View>
@@ -101,8 +114,6 @@ export const HomeActionTile = memo(function HomeActionTile({
     </PressableSurface>
   );
 });
-
-const DOT_SIZE = 8;
 
 const styles = StyleSheet.create({
   tile: {
@@ -115,7 +126,6 @@ const styles = StyleSheet.create({
     ...cardCorners,
   },
   art: {
-    width: QUICK_TILE_HEIGHT,
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'center',
@@ -123,7 +133,6 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     minWidth: 0,
-    paddingHorizontal: spacing[2],
     paddingVertical: spacing[1],
   },
   detail: {

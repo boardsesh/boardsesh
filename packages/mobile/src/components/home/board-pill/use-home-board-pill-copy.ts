@@ -18,7 +18,7 @@ export type HomeBoardPillCopy = {
   accessibilityHint?: string;
 };
 
-/** The pill's words, for the pill itself and for its button on the iPhone Duo's side rail. */
+/** The pill's words. */
 export function useHomeBoardPillCopy(state: HomeBoardPillState): HomeBoardPillCopy {
   const { t } = useTranslation('feed');
   const { t: tClimbs } = useTranslation('climbs');

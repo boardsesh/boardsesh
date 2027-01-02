@@ -25,8 +25,8 @@ const MATERIAL_PILL_HEIGHT = 48;
 const MAX_WIDTH = 280;
 /** Between the picture and the pill's edge, all the way round. */
 const ART_INSET = spacing[1];
-/** Under this much room the words would be letters, so the pill is the picture and the caret. */
-const COMPACT_BELOW = 100;
+/** Under this much room the angle would not fit at the largest text, so the pill is the picture and the caret. */
+const COMPACT_BELOW = 112;
 const CARET_SIZE = 14;
 /** In the picture's place when there is no board to draw. */
 const GLYPHS = { loading: null, failed: 'refresh', noBoard: 'boards', board: 'boards' } as const;
@@ -51,6 +51,9 @@ export type HomeBoardPillViewProps = {
 export function HomeBoardPillView({ state, board, onPress, onArtReadinessChange }: HomeBoardPillViewProps) {
   const { variant, systemColors } = useTheme();
   const nativeHeader = useContext(NativeHeaderActionContext);
+  // UIKit shades the page under each picture in its bar, and the tiles start right there. One inside the glass is part
+  // of the glass.
+  const artInGlass = useNativeGlass() && nativeHeader;
   const isCompact = homeBoardPillIsCompact(useContext(NativeTitleMaxWidthContext));
   const copy = useHomeBoardPillCopy(state);
   const height = selectByVariant(variant, { material: MATERIAL_PILL_HEIGHT, liquidGlass: HOME_BOARD_PILL_HEIGHT });
@@ -74,14 +77,14 @@ export function HomeBoardPillView({ state, board, onPress, onArtReadinessChange 
   };
   const row = (
     <>
-      {renderArt()}
+      {artInGlass ? <View style={{ width: artSize }} /> : renderArt()}
       {renderWords()}
     </>
   );
   const rowStyle = [styles.row, isCompact && styles.rowCompact];
 
   return (
-    <PillSurface height={height}>
+    <PillSurface height={height} glassArt={artInGlass ? renderArt() : null}>
       {state.kind === 'loading' ? (
         <View accessible accessibilityLabel={copy.accessibilityLabel} style={rowStyle} testID="home-board-pill-loading">
           {row}
@@ -106,7 +109,16 @@ export function HomeBoardPillView({ state, board, onPress, onArtReadinessChange 
 }
 
 /** Glass on iOS 26, the white card of the tiles under it on Android and the web, opaque where glass is off. */
-function PillSurface({ height, children }: { height: number; children: ReactNode }) {
+function PillSurface({
+  height,
+  glassArt,
+  children,
+}: {
+  height: number;
+  /** Drawn in the glass itself, at the leading edge. */
+  glassArt: ReactNode;
+  children: ReactNode;
+}) {
   const { variant, systemColors } = useTheme();
   const nativeGlass = useNativeGlass();
   const radius = height / 2;
@@ -121,7 +133,9 @@ function PillSurface({ height, children }: { height: number; children: ReactNode
         needsEdge && { borderWidth: StyleSheet.hairlineWidth, borderColor: systemColors.separator },
       ]}
     >
-      <GlassSurface borderRadius={radius} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <GlassSurface borderRadius={radius} style={StyleSheet.absoluteFill} pointerEvents="none" childrenInGlass>
+        {glassArt ? <View style={styles.glassArt}>{glassArt}</View> : null}
+      </GlassSurface>
       {/* Its own clip, so Android's ripple stays in the pill and the shadow outside it. */}
       <View style={[styles.clip, { borderRadius: radius }]}>{children}</View>
     </View>
@@ -161,9 +175,10 @@ function PillWords({
               {place}
             </PillDetail>
           ) : null}
+          {/* Its own text, so it never shortens. A browser drops a plain space at the start of one. */}
           {angle ? (
             <PillDetail style={styles.holds} testID="home-board-pill-angle">
-              {place ? ` · ${angle}` : angle}
+              {place ? `\u00a0· ${angle}` : angle}
             </PillDetail>
           ) : null}
         </View>
@@ -236,6 +251,11 @@ const styles = StyleSheet.create({
     minWidth: 0,
     height: '100%',
     overflow: 'hidden',
+  },
+  glassArt: {
+    position: 'absolute',
+    top: ART_INSET,
+    start: ART_INSET,
   },
   row: {
     flexShrink: 1,

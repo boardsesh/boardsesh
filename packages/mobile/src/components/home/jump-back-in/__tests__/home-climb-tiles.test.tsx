@@ -42,7 +42,11 @@ const phone = vi.hoisted(() => ({
   liveSessions: undefined as LiveCardModel[] | undefined,
   asksLive: vi.fn(),
 }));
-const textStyles = vi.hoisted(() => ({ subheadline: { fontSize: 15 }, footnote: { fontSize: 13 } }));
+const textStyles = vi.hoisted(() => ({
+  subheadline: { fontSize: 15 },
+  footnote: { fontSize: 13 },
+  caption1: { fontSize: 12 },
+}));
 const taps = vi.hoisted(() => ({
   navigate: vi.fn(),
   push: vi.fn(),
@@ -279,9 +283,10 @@ describe('climbers on this board', () => {
       reasons: ['FOLLOWED_BOARD'],
       ...changes,
     });
-  const line = () => screen.queryByTestId('home-board-climbing-here');
+  const dot = () => screen.queryByTestId('home-board-live-dot');
+  const tile = () => screen.getByTestId('home-board-start-session');
 
-  it('counts them over its sessions, asks for nothing itself, and joins the biggest one', async () => {
+  it('counts them over its sessions on the Session tile, and asks for nothing itself', () => {
     phone.liveSessions = [
       here('small', 1),
       here('big', 3),
@@ -289,27 +294,26 @@ describe('climbers on this board', () => {
       here('other', 5, { boardUuid: 'board-2' }),
     ];
     render(createElement(HomeClimbTiles));
-    // On the Session tile, in its place.
-    expect(buttons()).toEqual(['home-board-climb', 'home-board-climbing-here']);
-    expect(line()?.textContent).toBe('mobile.session.recordTabmobile.home.boardCard.climbingHereShort:4');
-    expect(label('home-board-climbing-here')).toBe('mobile.session.recordTab, mobile.home.boardCard.climbingHere:4');
-    expect(screen.getByTestId('home-board-live-dot')).toBeTruthy();
+    expect(buttons()).toEqual(['home-board-climb', 'home-board-start-session']);
+    expect(tile().textContent).toBe('mobile.session.recordTabmobile.home.boardCard.climbingHereShort:4');
+    expect(label('home-board-start-session')).toBe(
+      'mobile.home.boardCard.startWithCrew, mobile.home.boardCard.climbingHere:4',
+    );
+    expect(dot()).toBeTruthy();
     expect(phone.asksLive.mock.calls.every(([enabled]) => enabled === false)).toBe(true);
-    await tap('home-board-climbing-here');
-    expect(taps.push.mock.calls).toEqual([
-      [{ pathname: '/join/[sessionId]', params: { sessionId: 'big', source: 'home_rail' } }],
-    ]);
+  });
+
+  it('never joins them: a tap starts a session of your own, as with nobody here', async () => {
+    phone.activeBoard = null;
+    phone.liveSessions = [here('big', 3)];
+    render(createElement(HomeClimbTiles));
+    await tap('home-board-start-session');
+    expect(taps.activate.mock.calls).toEqual([[KILTER]]);
+    expect(taps.navigate.mock.calls).toEqual([['/(tabs)/record']]);
+    expect(taps.push).not.toHaveBeenCalled();
     expect(taps.track.mock.calls).toEqual([
-      [
-        'Live Session Card Tapped',
-        {
-          surface: 'home_board_card',
-          climbing_count: 4,
-          reason: 'FOLLOWED_BOARD',
-          viewerIsMember: false,
-          participantCount: 3,
-        },
-      ],
+      ['Start Session Prompt Tapped', { surface: 'home_board_card', variant: 'home_board_card' }],
+      ['Home Section Tapped', { section: 'jumpBackIn', target: 'start' }],
     ]);
   });
 
@@ -322,13 +326,13 @@ describe('climbers on this board', () => {
     phone.liveSessions = [here('big', 3)];
     change();
     render(createElement(HomeClimbTiles));
-    expect(line()).toBeNull();
+    expect(screen.queryByText(/climbingHere/)).toBeNull();
   });
 
   it('says nothing while the crew rings are off, as nobody keeps the answer fresh', () => {
     phone.liveSessions = [here('big', 3)];
     render(createElement(HomeClimbTiles, { crewIsAsked: false }));
-    expect(line()).toBeNull();
+    expect(screen.queryByText(/climbingHere/)).toBeNull();
   });
 });
 
@@ -349,7 +353,7 @@ describe('with a session running', () => {
     render(createElement(HomeClimbTiles));
     expect(screen.getByTestId('home-board-live-dot')).toBeTruthy();
     expect(screen.getByTestId('home-board-open-session').textContent).toBe(
-      'mobile.home.sections.session.openmobile.home.sections.session.lastWorkoutSends:14',
+      'mobile.home.sections.session.openmobile.home.sections.session.lastWorkoutSends:14 · mobile.home.boardCard.withClimber:Alex R',
     );
     expect(label('home-board-open-session')).toBe(
       'mobile.home.sections.session.open, mobile.home.sections.session.running, mobile.home.sections.session.lastWorkoutSends:14, mobile.home.boardCard.withClimber:Alex R',

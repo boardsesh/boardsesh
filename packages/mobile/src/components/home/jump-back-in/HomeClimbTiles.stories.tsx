@@ -20,7 +20,6 @@ function ClimbTilesStory({ onError, state, fontScale }: StoryProps) {
         onFindBoard={noop}
         onStartSession={noop}
         onOpenSession={noop}
-        onJoinHere={noop}
         onRetry={noop}
         fontScale={fontScale}
       />

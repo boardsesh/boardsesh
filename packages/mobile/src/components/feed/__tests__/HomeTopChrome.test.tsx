@@ -5,11 +5,6 @@ vi.mock('../../chrome/use-root-bar-items', () => ({
   useAccountRailItem: () => ({ type: 'button', label: 'account', onPress: () => undefined }),
   useBarItemsOnRail: () => ctrl.onRail,
   useNotificationsBarItem: (onOpen: () => void) => ({ type: 'button', label: 'notifications', onPress: onOpen }),
-  useBoardSwitcherBarItem: ({ label, onPress }: { label?: string; onPress: () => void }) => ({
-    type: 'button',
-    label,
-    onPress,
-  }),
 }));
 // The pill has its own suite. This one draws how much room the bar says it has.
 vi.mock('../../home/board-pill/HomeBoardPill', async () => {
@@ -19,12 +14,6 @@ vi.mock('../../home/board-pill/HomeBoardPill', async () => {
   };
 });
 vi.mock('../../home/board-pill/HomeBoardPillView', () => ({ HOME_BOARD_PILL_HEIGHT: 44 }));
-vi.mock('../../home/board-pill/use-home-board-pill', () => ({
-  useHomeBoardPill: () => ({ board: null, state: { kind: ctrl.boardKind }, onPress: ctrl.onPressBoard }),
-}));
-vi.mock('../../home/board-pill/use-home-board-pill-copy', () => ({
-  useHomeBoardPillCopy: ({ kind }: { kind: string }) => ({ accessibilityLabel: `board: ${kind}` }),
-}));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, fireEvent } from '@testing-library/react';
 import { createElement, useContext, type ReactNode } from 'react';
@@ -34,8 +23,6 @@ const ctrl = vi.hoisted(() => ({
   nativeHeader: false,
   nativeBarItems: false,
   onRail: false,
-  boardKind: 'board' as 'board' | 'loading' | 'failed' | 'noBoard',
-  onPressBoard: vi.fn(),
   layOutSlot: (_width: number): void => {},
   nativeHeaderProps: undefined as
     | {
@@ -48,6 +35,8 @@ const ctrl = vi.hoisted(() => ({
         rightItems?: () => BarItemStandIn[];
         centerContent?: ReactNode;
         centerContentHeight?: number;
+        centerContentAlign?: string;
+        centerItemSides?: object;
       }
     | undefined,
 }));
@@ -165,8 +154,6 @@ describe('HomeTopChrome', () => {
     ctrl.nativeHeader = false;
     ctrl.nativeBarItems = false;
     ctrl.onRail = false;
-    ctrl.boardKind = 'board';
-    ctrl.onPressBoard.mockClear();
     ctrl.nativeHeaderProps = undefined;
     routerMock.push.mockClear();
   });
@@ -175,7 +162,8 @@ describe('HomeTopChrome', () => {
     ctrl.variant = variant;
     const { container } = render(<HomeTopChrome {...makeProps()} />);
     act(() => ctrl.layOutSlot(214));
-    expect(boardPill(container)?.getAttribute('data-board-pill')).toBe('214');
+    // Less the 8pt the slot keeps on each side, or the angle would be cut.
+    expect(boardPill(container)?.getAttribute('data-board-pill')).toBe('198');
   });
 
   describe('notifications bell', () => {
@@ -209,7 +197,7 @@ describe('HomeTopChrome', () => {
       expect(ctrl.nativeHeaderProps).toMatchObject({ leftActionsStandalone: true, titleHidden: true });
       expect(ctrl.nativeHeaderProps?.title).toBeUndefined();
       expect(ctrl.nativeHeaderProps?.children).toBeUndefined();
-      expect(ctrl.nativeHeaderProps?.centerContentHeight).toBe(44);
+      expect(ctrl.nativeHeaderProps).toMatchObject({ centerContentHeight: 44, centerContentAlign: 'start' });
       expect(boardPill(render(<>{ctrl.nativeHeaderProps?.centerContent}</>).container)).not.toBeNull();
     });
 
@@ -247,29 +235,17 @@ describe('HomeTopChrome', () => {
       expect(leftItems.map((item) => item.label)).toEqual(['account']);
     });
 
-    it('has the board as a button on the rail, which holds no view, with the words of the pill', () => {
+    it('keeps the board in the bar on the rail, and three items on the rail itself', () => {
       ctrl.nativeHeader = true;
       ctrl.nativeBarItems = true;
       ctrl.onRail = true;
       render(<HomeTopChrome {...makeProps()} />);
-      expect(ctrl.nativeHeaderProps?.centerContent).toBeUndefined();
-      const rightItems = ctrl.nativeHeaderProps?.rightItems?.() ?? [];
-      expect(rightItems.map((item) => item.label)).toEqual(['board: board', 'notifications', 'searchLabel']);
-      rightItems[0]?.onPress?.();
-      expect(ctrl.onPressBoard).toHaveBeenCalledOnce();
-    });
-
-    it.each([
-      ['noBoard', ['board: noBoard', 'notifications', 'searchLabel']],
-      ['failed', ['board: failed', 'notifications', 'searchLabel']],
-      ['loading', ['notifications', 'searchLabel']],
-    ] as const)('keeps a way to a board on the rail, once it is read: %s', (boardKind, labels) => {
-      ctrl.nativeHeader = true;
-      ctrl.nativeBarItems = true;
-      ctrl.onRail = true;
-      ctrl.boardKind = boardKind;
-      render(<HomeTopChrome {...makeProps()} />);
-      expect(ctrl.nativeHeaderProps?.rightItems?.().map((item) => item.label)).toEqual(labels);
+      expect(boardPill(render(<>{ctrl.nativeHeaderProps?.centerContent}</>).container)).not.toBeNull();
+      const { leftItems, rightItems, centerItemSides } = ctrl.nativeHeaderProps ?? {};
+      const onTheRail = [...(leftItems?.() ?? []), ...(rightItems?.() ?? [])];
+      expect(onTheRail.map((item) => item.label)).toEqual(['account', 'notifications', 'searchLabel']);
+      // Nothing is left in the bar for the pill to make room for.
+      expect(centerItemSides).toEqual({ leading: {}, trailing: {} });
     });
 
     it('renders the floating glass chrome (blur + avatar/search islands) with the board and no title', () => {

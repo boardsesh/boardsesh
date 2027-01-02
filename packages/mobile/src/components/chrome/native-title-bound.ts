@@ -17,12 +17,14 @@ const TITLE_VIEW_SPACING = 12;
  * the room between the groups, not twice the wider one. Each side gives up its
  * safe-area inset, the bar margin, its group, the group background's padding on
  * both of the group's sides, and UIKit's title-view clearance. A slot a group
- * drops (the angle on a fixed-angle wall) goes to the title.
+ * drops (the angle on a fixed-angle wall) goes to the title. `widest` is for a
+ * slot that takes all of it (`centerContentAlign="start"`).
  */
 export function nativeTitleMaxWidth(
   frameWidth: number,
   insets: { left: number; right: number },
   groups: { leading: number; trailing: number },
+  widest: number = CENTER_CONTENT_MAX_WIDTH,
 ): number {
   // UIKit's padding inside a grouped bar-item background, on each side of the group.
   const groupBackgroundPadding = spacing[1];
@@ -32,7 +34,7 @@ export function nativeTitleMaxWidth(
     (insets.right + groups.trailing) -
     2 * (TOOLBAR_SIDE_MARGIN + 2 * groupBackgroundPadding) -
     2 * TITLE_VIEW_SPACING;
-  return Math.min(CENTER_CONTENT_MAX_WIDTH, Math.max(0, freeWidth));
+  return Math.min(widest, Math.max(0, freeWidth));
 }
 
 /**
@@ -77,11 +79,13 @@ export function nativeBarSideWidth({ nativeItems = 0, titleItems = 0, customSlot
  * leading and history and ⋯ trailing, leaves 161pt. The iPhone bar now mirrors
  * its sides (#7281): avatar and angle leading, history and ⋯ trailing, both
  * glass islands of two 38pt slots, which leaves 178pt (151pt at 375pt).
+ * `widest` is for a slot that takes all of it (`centerContentAlign="start"`).
  */
 export function nativeItemsTitleMaxWidth(
   frameWidth: number,
   insets: { left: number; right: number },
   sides: { leading: NativeBarSide; trailing: NativeBarSide },
+  widest: number = CENTER_CONTENT_MAX_WIDTH,
 ): number {
   const freeWidth =
     frameWidth -
@@ -89,7 +93,7 @@ export function nativeItemsTitleMaxWidth(
     (insets.right + nativeBarSideWidth(sides.trailing)) -
     2 * TOOLBAR_SIDE_MARGIN -
     2 * TITLE_VIEW_SPACING;
-  return Math.min(CENTER_CONTENT_MAX_WIDTH, Math.max(0, freeWidth));
+  return Math.min(widest, Math.max(0, freeWidth));
 }
 
 /**

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { createElement } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createElement, useReducer } from 'react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HomeBoardPillViewProps } from '../HomeBoardPillView';
 
 // The pill on the real shortcut hook, so the routes below are the ones the app opens.
@@ -21,10 +21,21 @@ const phone = vi.hoisted(() => ({
   isResolving: false,
   activeBoard: null as object | null,
   isBoardError: false,
+  isFocused: true,
+  /** Nothing tells the pill of a change to these: it is drawn again by hand. */
+  redraw: (): void => {},
 }));
 const taps = vi.hoisted(() => ({ push: vi.fn(), track: vi.fn(), refetch: vi.fn(), haptic: vi.fn() }));
 
-vi.mock('expo-router', () => ({ useRouter: () => ({ push: taps.push, navigate: vi.fn() }) }));
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ push: taps.push, navigate: vi.fn() }),
+  useIsFocused: () => {
+    const [, redraw] = useReducer((count: number) => count + 1, 0);
+    phone.redraw = redraw;
+    return phone.isFocused;
+  },
+}));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: taps.haptic }));
 vi.mock('../../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => true }));
@@ -48,6 +59,8 @@ vi.mock('../HomeBoardPillView', () => ({
     ),
 }));
 
+import { NativeHeaderActionContext } from '../../../chrome/native-header-action-context';
+import { HEADER_SETTLE_MS } from '../../../chrome/use-settled-header-value';
 import { HomeBoardPill } from '../HomeBoardPill';
 
 const pill = () => screen.getByRole('button');
@@ -59,8 +72,10 @@ beforeEach(() => {
   phone.myBoards = [];
   phone.isResolving = false;
   phone.isBoardError = false;
+  phone.isFocused = true;
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.clearAllMocks();
 });
@@ -112,4 +127,35 @@ it('does nothing and counts nothing while the board is worked out', () => {
   fireEvent.click(pill());
   expect(taps.push).not.toHaveBeenCalled();
   expect(taps.track).not.toHaveBeenCalled();
+});
+
+describe('a pick while the board list slides away', () => {
+  const PICKED = { ...KILTER, uuid: 'board-2', name: 'The steep one' };
+  const change = (next: Partial<typeof phone>) =>
+    act(() => {
+      Object.assign(phone, next);
+      phone.redraw();
+    });
+  const showIn = (isNativeHeader: boolean) => {
+    vi.useFakeTimers();
+    const provider = NativeHeaderActionContext.Provider;
+    render(createElement(provider, { value: isNativeHeader }, createElement(HomeBoardPill)));
+    change({ isFocused: false });
+    change({ homeBoard: PICKED, activeBoard: PICKED });
+  };
+
+  it('waits in UIKit’s bar until the list is gone, as a title that changes under it can wedge the bar', () => {
+    showIn(true);
+    expect(pill().textContent).toContain('Kilter 12×12');
+    change({ isFocused: true });
+    act(() => void vi.advanceTimersByTime(HEADER_SETTLE_MS - 1));
+    expect(pill().textContent).toContain('Kilter 12×12');
+    act(() => void vi.advanceTimersByTime(1));
+    expect(pill().textContent).toContain('The steep one');
+  });
+
+  it('shows at once in the other bars', () => {
+    showIn(false);
+    expect(pill().textContent).toContain('The steep one');
+  });
 });

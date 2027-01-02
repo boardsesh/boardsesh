@@ -29,7 +29,10 @@ vi.mock('../../../../providers/theme-provider', () => ({
   useTheme: () => ({ variant: look.variant, systemColors: {} }),
 }));
 vi.mock('../../../../hooks/use-native-glass', () => ({ useNativeGlass: () => true }));
-vi.mock('../../../GlassSurface', () => ({ GlassSurface: () => null }));
+vi.mock('../../../GlassSurface', () => ({
+  GlassSurface: ({ children, childrenInGlass }: { children?: ReactNode; childrenInGlass?: boolean }) =>
+    createElement('div', { 'data-testid': childrenInGlass ? 'glass' : undefined }, children),
+}));
 vi.mock('../../../LargeContentViewer', () => ({
   LargeContentViewer: ({ children, title }: { children?: ReactNode; title: string }) =>
     createElement('div', { title }, children),
@@ -74,7 +77,7 @@ vi.mock('../../../boards/BoardThumbnail', () => ({
     createElement('img', { alt: '', 'data-testid': 'picture', 'data-size': size, 'data-shape': shape }),
 }));
 
-import { NativeTitleMaxWidthContext } from '../../../chrome/native-header-action-context';
+import { NativeHeaderActionContext, NativeTitleMaxWidthContext } from '../../../chrome/native-header-action-context';
 import { HomeBoardPillView } from '../HomeBoardPillView';
 import type { HomeBoardPillState } from '../use-home-board-pill-copy';
 
@@ -93,6 +96,7 @@ const show = (state: HomeBoardPillState, width?: number) =>
       createElement(HomeBoardPillView, { state, board: state.kind === 'board' ? BOARD : null, onPress }),
     ),
   );
+const pillOn = (place: string) => createElement(HomeBoardPillView, { state: on(place), board: BOARD, onPress });
 const pill = () => screen.getByTestId('home-board-pill');
 const styleOf = (element: Element | null | undefined) =>
   JSON.parse(element?.getAttribute('data-style') ?? '{}') as Record<string, unknown>;
@@ -110,12 +114,24 @@ describe('on a board', () => {
   it('is a round picture, the board with a caret, and the gym and angle under it', () => {
     show(on('Blochaus'));
     expect(screen.getByTestId('picture').dataset).toMatchObject({ size: '36', shape: 'circle' });
-    expect(pill().textContent).toBe('Kilter OriginalBlochaus · 40°');
+    expect(pill().textContent).toBe('Kilter OriginalBlochaus\u00a0· 40°');
     expect(icons()).toEqual(['chevron.down']);
     expect(pill().getAttribute('aria-label')).toBe('mobile.home.boardCard.youreOn, Kilter Original, Blochaus · 40°');
     expect(pill().getAttribute('aria-description')).toBe('mobile.home.boardCard.switchHint');
     fireEvent.click(pill());
     expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it('has its picture in the glass in UIKit’s bar, which shades the page under a picture of its own', () => {
+    const isInGlass = () => screen.getByTestId('glass').contains(screen.getByTestId('picture'));
+    show(on('Blochaus'));
+    expect(isInGlass()).toBe(false);
+    cleanup();
+    render(createElement(NativeHeaderActionContext.Provider, { value: true }, pillOn('Blochaus')));
+    expect(isInGlass()).toBe(true);
+    // The words keep clear of it.
+    expect(styleOf(pill().firstElementChild).width).toBe(36);
+    expect(pill().textContent).toBe('Kilter OriginalBlochaus\u00a0· 40°');
   });
 
   it.each([
@@ -134,7 +150,7 @@ describe('on a board', () => {
     const angle = screen.getByTestId('home-board-pill-angle');
     expect([place.dataset.lines, styleOf(place).flexShrink]).toEqual(['1', 1]);
     expect(styleOf(angle).flexShrink).toBe(0);
-    expect(angle.textContent).toBe(' · 40°');
+    expect(angle.textContent).toBe('\u00a0· 40°');
     expect(pill().getAttribute('aria-label')).toContain(`${LONG_GYM} · 40°`);
   });
 
@@ -148,7 +164,7 @@ describe('on a board', () => {
 
   it.each([
     [99, ''],
-    [100, 'Kilter OriginalBlochaus · 40°'],
+    [112, 'Kilter OriginalBlochaus\u00a0· 40°'],
   ])('is the picture and the caret where there is no room for words: %spt', (width, words) => {
     show(on('Blochaus'), width);
     expect(pill().textContent).toBe(words);

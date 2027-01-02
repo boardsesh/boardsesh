@@ -7,16 +7,9 @@ import { GlassActionToolbar } from '../chrome';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
 import { NotificationsToolbarAction } from '../chrome/NotificationsToolbarAction';
 import { barItemsFactory, symbolBarItem } from '../chrome/root-bar-items';
-import {
-  useAccountRailItem,
-  useBarItemsOnRail,
-  useBoardSwitcherBarItem,
-  useNotificationsBarItem,
-} from '../chrome/use-root-bar-items';
+import { useAccountRailItem, useBarItemsOnRail, useNotificationsBarItem } from '../chrome/use-root-bar-items';
 import { HomeBoardPill } from '../home/board-pill/HomeBoardPill';
 import { HOME_BOARD_PILL_HEIGHT } from '../home/board-pill/HomeBoardPillView';
-import { useHomeBoardPill } from '../home/board-pill/use-home-board-pill';
-import { useHomeBoardPillCopy } from '../home/board-pill/use-home-board-pill-copy';
 import { iconMap } from '../icon-map';
 import { UserAvatarToolbarAction } from '../user-drawer/UserAvatarToolbarAction';
 import { HomeTopChromeView, type HomeTopChromeViewProps } from './HomeTopChromeView';
@@ -26,10 +19,12 @@ export type HomeTopChromeProps = Omit<
   'avatar' | 'boardPill' | 'notifications' | 'nativeRailHeader'
 >;
 
-/** One element for good: it reads the board itself, and a new one would rebuild the native header's options. */
+/** One element for good: it reads the board itself, and a new element would be a new native title view. */
 const BOARD_PILL = <HomeBoardPill />;
 /** The avatar leading, the bell and find climbers trailing: what the pill has to fit between. */
 const PILL_SIDES = { leading: { customSlots: 1 }, trailing: { nativeItems: 2 } };
+/** On the iPhone Duo's rail those three leave the bar. */
+const RAIL_PILL_SIDES = { leading: {}, trailing: {} };
 export function HomeTopChrome(props: HomeTopChromeProps) {
   const { variant } = useTheme();
   const router = useRouter();
@@ -56,9 +51,9 @@ export function HomeTopChrome(props: HomeTopChromeProps) {
   );
 }
 /**
- * The iOS 26 bar. A horizontal one holds the board pill as its title view. The
- * iPhone Duo's rail takes native items alone, so the board is a button there,
- * with the pill's words as its label.
+ * The iOS 26 bar, with the board pill as its title view. On the iPhone Duo the
+ * account, the bell and find climbers move to the side rail, and the pill stays
+ * in the bar, as the capsule on Climbs does.
  */
 function HomeNativeBarHeader({
   onOpenNotifications,
@@ -74,20 +69,10 @@ function HomeNativeBarHeader({
   const onRail = useBarItemsOnRail();
   const accountItem = useAccountRailItem();
   const notificationsItem = useNotificationsBarItem(onOpenNotifications);
-  const { state, onPress: onPressBoard } = useHomeBoardPill();
-  const boardCopy = useHomeBoardPillCopy(state);
-  const boardItem = useBoardSwitcherBarItem({
-    onPress: onPressBoard,
-    label: boardCopy.accessibilityLabel,
-    accessibilityHint: boardCopy.accessibilityHint,
-    badge: false,
-  });
-  const railBoardItem = onRail && state.kind !== 'loading' ? boardItem : null;
   const leftItems = useMemo(() => (onRail ? barItemsFactory([accountItem]) : undefined), [onRail, accountItem]);
   const rightItems = useMemo(
     () =>
       barItemsFactory([
-        ...(railBoardItem ? [railBoardItem] : []),
         notificationsItem,
         symbolBarItem({
           label: searchAccessibilityLabel,
@@ -96,7 +81,7 @@ function HomeNativeBarHeader({
           identifier: 'root.findClimbers',
         }),
       ]),
-    [railBoardItem, notificationsItem, searchAccessibilityLabel, onOpenSearch],
+    [notificationsItem, searchAccessibilityLabel, onOpenSearch],
   );
   return (
     <NativeRootHeader
@@ -109,9 +94,10 @@ function HomeNativeBarHeader({
           <UserAvatarToolbarAction variant="glass" />
         </GlassActionToolbar>
       }
-      centerContent={onRail ? undefined : BOARD_PILL}
+      centerContent={BOARD_PILL}
       centerContentHeight={HOME_BOARD_PILL_HEIGHT}
-      centerItemSides={PILL_SIDES}
+      centerContentAlign="start"
+      centerItemSides={onRail ? RAIL_PILL_SIDES : PILL_SIDES}
       rightItems={rightItems}
     />
   );

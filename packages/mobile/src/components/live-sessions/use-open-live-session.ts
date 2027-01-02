@@ -8,9 +8,7 @@ import type { CrewRingCounts } from '../home/crew-rings';
 import type { LiveCardModel } from './live-session-model';
 
 /** What was tapped on Home, for the numbers. */
-export type LiveSessionTap =
-  | ({ surface: 'home_rings' } & CrewRingCounts)
-  | { surface: 'home_board_card'; climbing_count: number };
+export type LiveSessionTap = { surface: 'home_rings' } & CrewRingCounts;
 
 /** Opens a live session from Home: the join preview, or Record for the one this phone is in. */
 export function useOpenLiveSession(): (session: LiveCardModel, tap: LiveSessionTap) => void {

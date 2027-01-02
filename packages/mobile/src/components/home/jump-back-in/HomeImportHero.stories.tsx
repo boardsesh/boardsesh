@@ -38,7 +38,6 @@ function ImportHeroStory({ onReady, onError, state, hasStills = true }: StoryPro
         onFindBoard={noop}
         onStartSession={noop}
         onOpenSession={noop}
-        onJoinHere={noop}
         onRetry={noop}
       />
       <HomeImportHeroView

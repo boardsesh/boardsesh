@@ -26,7 +26,7 @@ const LONG: HomeBoardPillState = {
 
 type StoryProps = StoryRenderControls & { state?: HomeBoardPillState; fixture?: string };
 
-/** In Home's own bar. One element for good, as the live pill: a new one rebuilds the native header. */
+/** In Home's own bar. One element for good, as the live pill: a new one is a new native title view. */
 function PillInBar({ onReady, onError, state, fixture }: StoryProps) {
   const pill = useMemo(
     () => <StoryHomeBoardPill state={state} fixture={fixture} onReady={onReady} onError={onError} />,
@@ -39,7 +39,7 @@ function PillInBar({ onReady, onError, state, fixture }: StoryProps) {
 function PillWidths({ onReady, onError }: StoryRenderControls) {
   return (
     <View style={styles.widths}>
-      {[260, 199, 172, 117, 99].map((width, index) => (
+      {[260, 199, 172, 117, 111].map((width, index) => (
         <View key={width} style={[styles.slot, { width }]}>
           <NativeTitleMaxWidthContext.Provider value={width}>
             <StoryHomeBoardPill state={LONG} onReady={index === 0 ? onReady : undefined} onError={onError} />

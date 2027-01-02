@@ -28,6 +28,14 @@ describe('the name', () => {
     });
   });
 
+  it('keeps the 2 of a Tension Board 2, which tells two boards apart', () => {
+    const tension = (layoutId: number, name: string) => summary({ boardType: 'tension', layoutId, name }).name;
+    expect(tension(10, 'Tension Board 2 Mirror')).toBe('Tension 2 Mirror');
+    expect(tension(11, 'Tension Board 2 Spray')).toBe('Tension 2 Spray');
+    expect(tension(9, 'Original Layout')).toBe('Tension Original');
+    expect(summary({ layoutId: 8, name: 'Kilter Board Homewall' }).name).toBe('Kilter Homewall');
+  });
+
   it('stays as it is when a climber named the board', () => {
     expect(summary({ name: 'The steep one' }).name).toBe('The steep one');
   });

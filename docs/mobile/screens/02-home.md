@@ -75,11 +75,12 @@ The climber shows or hides each section and orders all but the feed, which stays
 
 `components/home/board-pill/` draws the board you're on in the top bar: a round picture of it, its name with a caret, then "{gym} · {angle}°", or the size when it has no gym ("7x10 · 40°"). The size comes from the app's own board catalogue, so it needs no signal. A tap opens the board picker, which comes back to Home. `HomeBoardPillView` draws every state from props, `useHomeBoardPill` fills them, and the stories are `dev/stories/home-board-pill--*`. How it sits in each bar is in [mobile chrome](../../design/mobile-chrome.md#homes-board-pill).
 
-- **The name** leaves out the gym, which is on the line under it, and a board called after its make is short: "Kilter Original" for "Kilter Board Original" (`home-board-summary.ts`).
-- **No room:** the gym shortens first, then the name, and the angle never. Under 100pt the pill is the picture and the caret. The screen reader label always has all of it.
+- **The name** leaves out the gym, which is on the line under it, and a board called after its make is short: "Kilter Original" for "Kilter Board Original" (`home-board-summary.ts`). A Tension Board 2 keeps its 2 ("Tension 2 Mirror"), which tells it from the first one.
+- **No room:** the gym shortens first, then the name, and the angle never. Under 112pt the pill is the picture and the caret. The screen reader label always has all of it.
 - **Reading the board:** two grey lines and nothing to tap.
 - **No board:** "Find your board", which opens the picker and goes on to Climbs after the pick.
 - **The stored board could not be read:** "Retry", with what went wrong under it. It never says Find your board, and never names a board Home worked out: Climb would save that one over the climber's pick.
+- **After a pick:** in iOS 26's bar the pill keeps the last board until the picker has slid away (`useSettledHeaderValue`), because a title that changes under a closing screen can freeze the bar (#6619). The tiles change at once.
 - **Analytics:** `Home Board Pill Tapped { action: 'switch' | 'find' | 'retry', board_name }`.
 
 The pill and the tiles under it read the board from one hook, `useHomeBoardState`, so they never say two things.
@@ -89,11 +90,11 @@ The pill and the tiles under it read the board from one hook, `useHomeBoardState
 `components/home/jump-back-in/` leads Home with the way back to climbing. A session is an extra beside it, never a step before. `JumpBackInSection` has no shelf title, as the bar says where you are. **Climb** and **Session** are the first two tiles of its grid (`HomeActionTile`): Climb is filled, and the quick tiles under them are quiet. `HomeClimbTilesView` draws every state from props, `useHomeClimbTiles` fills them, and the stories are `dev/stories/home-climb-tiles--*`.
 
 - **On a board:** **Climb** opens the Climbs tab on that board. **Session** opens the Session tab; its screen reader label is "Start a session with crew".
-- **Session running:** **Keep climbing**, and **Open session** with an amber dot and "14 sends". The count is the live one, or `sessionSummary` until that arrives; with none to count it says "Live". The label adds "with Alex" when exactly one other climber is in. Ending a session stays on the Session tab.
-- **Climbers here:** the Session tile says "N climbing here" beside an amber dot, when a live session of a followed climber or board is on this board. It counts the climbers in them, and a tap opens the biggest session instead of starting one; starting one is still on the Session tab. It reads what the crew rings asked for (`useFollowedLiveSessions(false)`) and asks for nothing itself, so it needs the rings on, somebody followed and a signal. Never while the climber is in a session.
+- **Session running:** **Keep climbing**, and **Open session** with an amber dot and "14 sends · with Alex". The count is the live one, or `sessionSummary` until that arrives; with none to count it says "Live". The name is there when exactly one other climber is in. The line wraps, and is never cut. Ending a session stays on the Session tab.
+- **Climbers here:** the Session tile says "N climbing here" beside an amber dot, when a live session of a followed climber or board is on this board. It counts the climbers in them. The tile still starts a session of your own, as with nobody here: joining theirs is on the crew rings. It reads what the crew rings asked for (`useFollowedLiveSessions(false)`) and asks for nothing itself, so it needs the rings on, somebody followed and a signal. Never while the climber is in a session.
 - **No board, or a failed read:** a card in the place of the two tiles (`HomeBoardPromptCard`): a dashed outline with **Find your board**, or what went wrong with **Retry**. They do what the pill does.
 - **Reading the board:** two grey tiles.
-- **Large text:** one tile to a row from AX1, as the quick tiles. A word that would break mid-word ("Weiterklettern") starts a size smaller.
+- **Large text:** one tile to a row from AX1, as the quick tiles. A word that would break mid-word ("Weiterklettern") starts a size smaller, then takes room from the art, so no title breaks in any language from 320pt up (`home-action-tile-layout.ts`).
 - The board is `useHomeBoard()` (see the top of this page). It can be a board Home worked out from the climber's own before they picked one; Climb and Session then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
 
 #### Your import
@@ -323,13 +324,12 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 
 - Climb and Keep climbing → Climbs tab. Reports `Home Climb Tapped { board_name, has_session }` once the board is picked
 - The board pill and Find your board → the board picker (`/boards`). The pill reports `Home Board Pill Tapped`
-- Session → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
+- Session, with or without "N climbing here" → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
 - Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - At your gym → the gym page, a pick's list (pushed `withAnchor`, as Playlists is), or the comp. Reports `Home Section Tapped { section: 'gym', target }`: `gym` (See gym), `pick` (beside `Gym Pick Opened { surface: 'home' }`), `today`, `comp`, and from the notice's ⋯ `noticeReport` and `noticeRemove`
 - Crew rings → join preview (`source: 'home_rail'`), Record for the session this phone is in, or the video player. They report `Live Session Card Tapped { surface: 'home_rings' }` and `Home Section Tapped { section: 'rings', target: 'video' }`
-- Session with "N climbing here" → join preview of the biggest session. Reports `Live Session Card Tapped { surface: 'home_board_card' }`
 - Find climbers (empty crew feed) → `/users/search`
 - This week on your board → play drawer, or the whole list (`Smart Playlist Opened { source: 'home' }`)
 - Feed cards → session detail, play drawer

@@ -23,11 +23,19 @@ function sizeNameOf({ boardType, sizeId, sizeName }: SummaryBoard): string | nul
   return sizeName || (boardName && getProductSize(boardName, sizeId)?.name) || null;
 }
 
-/** "Kilter Board Original" as climbers say it, when that is all the name says. A name of its own stays as it is. */
+/**
+ * "Kilter Board Original" as climbers say it, when that is all the name says. A name of its own stays as it is, and so
+ * does the 2 of a Tension Board 2, which tells it from the first one.
+ */
 function shortName(name: string, board: SummaryBoard): string {
   const boardName = toBoardName(board.boardType);
   const layoutName = board.layoutName || (boardName && getLayoutName(boardName, board.layoutId));
-  return layoutName && layoutName.toLowerCase() === name.toLowerCase() ? playlistBoardLabel(board) : name;
+  if (layoutName?.toLowerCase() !== name.toLowerCase()) {
+    return name;
+  }
+  // "Tension Board 2 Mirror" is "Tension 2 Mirror". "Original Layout" has no make in it, so it gets one.
+  const withoutBoard = name.replace(/\s+Board\b/i, '');
+  return withoutBoard === name ? playlistBoardLabel(board) : withoutBoard;
 }
 
 /**

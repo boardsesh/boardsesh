@@ -105,6 +105,27 @@ describe('GlassSurface fallback hierarchy', () => {
     expect(queryByTestId('blur-view')).toBeNull();
   });
 
+  it('mounts its children in the native glass only when asked to, and never loses them elsewhere', () => {
+    const childIn = (inGlass: boolean) => {
+      const { container, unmount } = render(
+        <GlassSurface childrenInGlass={inGlass}>
+          <img alt="" />
+        </GlassSurface>,
+      );
+      const isInGlass = container.querySelector('[data-testid="glass-view"] img') !== null;
+      const count = container.querySelectorAll('img').length;
+      unmount();
+      return { isInGlass, count };
+    };
+    expect(childIn(true)).toEqual({ isInGlass: true, count: 1 });
+    expect(childIn(false)).toEqual({ isInGlass: false, count: 1 });
+    ctrl.rt = true;
+    expect(childIn(true)).toEqual({ isInGlass: false, count: 1 });
+    ctrl.rt = false;
+    ctrl.glass = false;
+    expect(childIn(true)).toEqual({ isInGlass: false, count: 1 });
+  });
+
   it('falls back to BlurView on iOS < 26 (Liquid Glass unavailable)', () => {
     ctrl.glass = false;
     const { queryByTestId } = render(<GlassSurface />);

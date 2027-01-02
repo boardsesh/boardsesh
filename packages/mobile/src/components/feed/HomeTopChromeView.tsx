@@ -35,6 +35,8 @@ import { HOME_BOARD_PILL_HEIGHT } from '../home/board-pill/HomeBoardPillView';
 import { iconMap } from '../icon-map';
 
 const ROW_GUTTER = spacing[4];
+/** Between the board pill's slot and what is on each side of it. */
+const PILL_SLOT_INSET = spacing[2];
 // The floating avatar island's vertical band (matches the other tabs' chrome row):
 // used to size the top blur and seed the host's list inset before the real height
 // is measured.
@@ -42,7 +44,7 @@ export const TOP_ISLAND_BAND = spacing[1] + TOP_ACTION_SIZE + spacing[2];
 
 export type HomeTopChromeViewProps = {
   avatar: ReactNode;
-  /** The board you're on. A stable element that reads the board itself, so the bar never re-renders for it. */
+  /** The board you're on. A stable element that reads the board itself, so a new board is no new title view. */
   boardPill: ReactNode;
   notifications: ReactNode;
   nativeRailHeader?: ReactNode;
@@ -93,6 +95,7 @@ function HomeTopChromeGlass({
         leftActions={<GlassActionToolbar actionCount={1}>{avatar}</GlassActionToolbar>}
         centerContent={boardPill}
         centerContentHeight={HOME_BOARD_PILL_HEIGHT}
+        centerContentAlign="start"
         centerActionWidths={{ leading: NATIVE_ACTION_SIZE, trailing: 2 * NATIVE_ACTION_SIZE }}
         rightActions={
           <GlassActionToolbar actionCount={2}>
@@ -184,7 +187,7 @@ function HomeTopChromeMaterial({
 function BoardPillSlot({ children }: { children: ReactNode }) {
   const [width, setWidth] = useState<number>();
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    const nextWidth = event.nativeEvent.layout.width;
+    const nextWidth = Math.max(0, event.nativeEvent.layout.width - 2 * PILL_SLOT_INSET);
     setWidth((previous) => (previous === nextWidth ? previous : nextWidth));
   }, []);
   return (
@@ -223,6 +226,6 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: spacing[2],
+    paddingHorizontal: PILL_SLOT_INSET,
   },
 });

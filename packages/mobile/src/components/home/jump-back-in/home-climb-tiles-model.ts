@@ -16,18 +16,13 @@ export type HomeClimbTilesState =
   /** `climbingHere` is 0 for nobody, and while the climber is in a session themselves. */
   | { kind: 'board'; session: HomeSessionState | null; climbingHere: number };
 
-/** How many climbers are in a session on this board, and the biggest of those sessions. */
-export type ClimbingHere = { count: number; session: LiveCardModel };
-
-/** Null for nobody, and when the climber is in one of the sessions themselves, on this phone or another. */
-export function climbingHere(sessions: readonly LiveCardModel[], boardUuid: string): ClimbingHere | null {
+/**
+ * How many climbers are in a session on this board. 0 for nobody, and when the climber is in one of the sessions
+ * themselves, on this phone or another.
+ */
+export function climbingHere(sessions: readonly LiveCardModel[], boardUuid: string): number {
   const here = sessions.filter((session) => session.boardUuid === boardUuid && !isQuietSession(session));
-  const [first] = here;
-  if (!first || here.some(({ viewerIsMember }) => viewerIsMember)) {
-    return null;
-  }
-  return {
-    count: here.reduce((sum, { participantCount }) => sum + participantCount, 0),
-    session: here.reduce((most, session) => (session.participantCount > most.participantCount ? session : most), first),
-  };
+  return here.some(({ viewerIsMember }) => viewerIsMember)
+    ? 0
+    : here.reduce((sum, { participantCount }) => sum + participantCount, 0);
 }
