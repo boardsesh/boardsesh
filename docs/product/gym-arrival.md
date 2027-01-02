@@ -23,7 +23,8 @@ before the radio starts:
 - the app is on screen. iOS `inactive` (Control Center) holds a start but doesn't
   end a scan;
 - 30 seconds since the last scan nobody asked for, the board picker's included. A
-  quick hop out of the app and back reads the last scan again instead.
+  quick hop out of the app and back reads the last scan again instead, unless the
+  climber signed out or in since;
 
 **It never prompts.** iOS is read with `readBluetoothAuthorization()`, which
 creates no Bluetooth manager, and Android with `PermissionsAndroid.check`. Never
@@ -51,7 +52,8 @@ no [position](#boards-with-no-serial) is being read for a box with no serial, an
 Until then it may show the card, and nothing may act on its `switch` or `ask`. A box
 heard later unsettles it until the lookup answers, and so does the next opening. Two
 cases never settle: a scan cut short before 5 seconds (another scan took the radio),
-and a failed lookup with a serial in range that this phone doesn't know.
+and a serial in range that nobody looked up and this phone doesn't know. The lookup asks
+about the strongest 20, and about none when it fails.
 
 ## Boards with no serial
 

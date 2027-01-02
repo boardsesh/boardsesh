@@ -40,12 +40,13 @@ import type { QuickstartScanDevice } from '../ble/quickstart-scan-device';
 import { useRecognizedBoardDevices, type RecognizedBoardDevices } from '../ble/recognized-board-devices-store';
 import { useBoardScan } from '../ble/use-board-scan';
 import { useActiveBoard } from '../graphql/use-active-board';
+import { getCredentialGeneration } from '../privacy/privacy-cache';
 import { scheduleIdleTask } from '../schedule-idle-task';
 import { decideArrival, type ArrivalWifiGym } from './arrival-decision';
 import { isKnownToBeApart, isSamePlace, placeOfActiveBoard, placeOfBoard, type ArrivalPlace } from './arrival-place';
 import { isOutOfReach } from './arrival-gyms';
 import { gymBySerial, presenceAt } from './arrival-presence';
-import { hasUnknownSerial, isBoardHeard, positionNeed } from './arrival-rows';
+import { hasUnknownSerial, isBoardHeard, notLookedUp, positionNeed } from './arrival-rows';
 import {
   ARRIVAL_MAX_AGE_MS,
   beginArrivalOpening,
@@ -73,7 +74,7 @@ function isEveryBoxNamed(
   devices: readonly QuickstartScanDevice[],
   recognizedDevices: RecognizedBoardDevices,
 ): boolean {
-  return lookup !== 'pending' && (lookup !== 'failed' || !hasUnknownSerial(devices, recognizedDevices));
+  return lookup !== 'pending' && !hasUnknownSerial(notLookedUp(devices, lookup), recognizedDevices);
 }
 
 /** When the scan behind the devices listened, and for which opening it counts. */
@@ -121,12 +122,13 @@ export function useArrivalScan(userId: string): void {
       return;
     }
     const startedAtMs = Date.now();
+    const credential = getCredentialGeneration();
     scannedOpeningRef.current = openingRef.current;
     reopenArrivalsAfterSignIn(userId);
     setRun({ opening: openingRef.current, startedAtMs, endedAtMs: null });
     return () => {
       const endedAtMs = Date.now();
-      noteAppOpenScanEnded({ devices: devicesRef.current, startedAtMs, endedAtMs });
+      noteAppOpenScanEnded({ devices: devicesRef.current, startedAtMs, endedAtMs }, credential);
       setRun((running) => (running === null ? null : { ...running, endedAtMs }));
     };
   }, [isScanning, userId]);
