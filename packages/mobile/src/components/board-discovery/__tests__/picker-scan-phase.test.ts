@@ -92,6 +92,12 @@ describe('resolvePickerScan', () => {
       autoStart: false,
     },
     {
+      name: 'not while Android wants location first, and says nothing about it before a tap',
+      inputs: { permission: 'needs_location' },
+      phase: 'tap_to_scan',
+      autoStart: false,
+    },
+    {
       name: 'not before Android’s permission read is back, though it shows the scan it expects',
       inputs: { permission: 'checking' },
       phase: 'scanning',
@@ -194,6 +200,18 @@ describe('resolvePickerScan', () => {
       autoStart: false,
     },
     {
+      name: 'says a scan needs location once a tap found out (Android without the scan promise)',
+      inputs: { permission: 'needs_location', scanStatus: 'unavailable', unavailableReason: 'location_permission' },
+      phase: 'needs_location',
+      autoStart: false,
+    },
+    {
+      name: 'says so for Location switched off too',
+      inputs: { permission: 'needs_location', scanStatus: 'unavailable', unavailableReason: 'location_off' },
+      phase: 'needs_location',
+      autoStart: false,
+    },
+    {
       name: 'asks again after an iOS alert left unanswered',
       inputs: { scanStatus: 'unavailable', unavailableReason: 'not_asked' },
       phase: 'needs_permission',
@@ -231,6 +249,7 @@ describe('resolvePickerScan', () => {
         'blocked_off',
         'done',
         'hidden',
+        'needs_location',
         'needs_permission',
         'permission_refused',
         'scanning',

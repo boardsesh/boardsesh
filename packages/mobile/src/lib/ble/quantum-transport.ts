@@ -45,6 +45,17 @@ export interface QuantumBluetoothTransport extends QuantumRosterTransport {
 
 export type CreateQuantumBluetoothTransport = (devicePicker: DevicePickerFn) => QuantumBluetoothTransport;
 
+export class QuantumGattTimeoutError extends Error {
+  constructor(readonly operation: string) {
+    super(`Quantum ${operation} timed out`);
+    this.name = 'QuantumGattTimeoutError';
+  }
+}
+
+export function quantumConnectionCancelledError(): Error {
+  return new Error('Quantum connection attempt cancelled');
+}
+
 /** A selected setup and physical controller disagree. Never continue with LED
  * addresses from the selected setup when this is thrown. */
 export class QuantumControllerModelMismatchError extends Error {

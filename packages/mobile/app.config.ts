@@ -540,22 +540,17 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         // before joining (src/lib/wled-installer/hotspot-permission.ts).
         'NEARBY_WIFI_DEVICES',
       ],
-      // BLUETOOTH_SCAN needs `android:usesPermissionFlags="neverForLocation"` on
-      // Android 12+ or the OS silently drops every scan result for a caller
-      // without location permission. It is set in
-      // ./plugins/with-android-bluetooth-feature, NOT here (this list can only
-      // carry bare permission names) and NOT via react-native-ble-plx's
-      // `neverForLocation: true` prop. Verified by running `expo prebuild
-      // --platform android` both ways: the prop caps ACCESS_COARSE/FINE_LOCATION
-      // at maxSdkVersion=30 — which would break expo-location (board/session
-      // discovery) and expo-maps (Google Maps) on Android 12+ — and leaves
-      // BLUETOOTH_SCAN untouched, because Expo's base permissions mod declares
-      // it first and ble-plx's addScanPermissionToManifest early-returns on an
-      // existing element. Our own mod gets the flag without the cap:
-      //   <uses-permission-sdk-23 android:name="android.permission.ACCESS_FINE_LOCATION"/>   <!-- uncapped -->
-      //   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>          <!-- uncapped -->
-      //   <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
-      //       android:usesPermissionFlags="neverForLocation" tools:targetApi="31"/>
+      // BLUETOOTH_SCAN must NOT end up with
+      // `android:usesPermissionFlags="neverForLocation"`: Android drops every
+      // beacon frame for an app that carries it. react-native-ble-plx declares
+      // the flag in its library manifest, so ./plugins/with-android-bluetooth-feature
+      // takes it off with `tools:remove`. Don't use ble-plx's `neverForLocation`
+      // config-plugin prop either way: it caps ACCESS_COARSE/FINE_LOCATION at
+      // maxSdkVersion=30, which would break expo-location (board/session
+      // discovery) and expo-maps (Google Maps) on Android 12+.
+      // Without the flag, a scan on Android 12+ needs precise location and
+      // Location switched on. src/lib/ble/android-scan-access.ts has the way
+      // around for climbers who keep them off.
       // Keep fine location uncapped on purpose.
       blockedPermissions: [
         'android.permission.BLUETOOTH_ADVERTISE',

@@ -536,7 +536,10 @@ names the first build carrying it, and treats an unreadable value as "not there"
 Example: `packages/mobile/src/lib/ble/android-scan-location-gate.ts` treats `BLUETOOTH_SCAN`'s
 `neverForLocation` flag as present only from versionCode 2000761
 (`FIRST_ANDROID_BUILD_WITH_NEVER_FOR_LOCATION`, the first release build containing db21745fe7).
-Older installs keep the "allow Location to see boards" hint they still need. Dev-client APKs take
+Older installs keep the "allow Location to see boards" hint they still need. The flag came off again
+in early 2027; builds from then on carry `modules/companion-pairing`, which reads the flag off the
+installed app itself (`isScanNeverForLocation`), and the version floor only answers for binaries
+without that module. Prefer such a native read over a floor when the same build can ship one. Dev-client APKs take
 the workflow run number as their versionCode, so they read as older: the safe direction. A native
 rebuild from a release anchor older than the flag would read as newer, which is one more reason
 backports to an older fingerprint ship as OTAs only. `src/lib/spray/camera-capability.ts` does the

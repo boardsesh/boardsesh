@@ -1,9 +1,13 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import type { WledBleCapabilities } from '@boardsesh/wled-ble-protocol';
 import type { SprayWallLedSettings } from '../../lib/spray/spray-wall-led-cache';
+import type { AndroidScanBlock } from '../../lib/ble/android-scan-access';
+import type { DiscoveredDevice } from '../../lib/ble/types';
+import { useScanAccess } from '../../lib/ble/use-scan-access';
+import { ScanAccessPanel } from '../ble/ScanAccessPanel';
 import { Button } from '../Button';
 import { Text } from '../Text';
 
@@ -44,6 +48,7 @@ export function WledBluetoothController({
   const { t } = useTranslation('boards');
   const [controllers, setControllers] = useState<WledBleCapabilities[]>([]);
   const [status, setStatus] = useState<'idle' | 'scanning' | 'empty' | 'saved' | 'failed' | 'lit' | 'off'>('idle');
+  const [scanBlock, setScanBlock] = useState<AndroidScanBlock | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
@@ -78,31 +83,57 @@ export function WledBluetoothController({
     ),
     [disabled, status, select],
   );
-  async function scan() {
-    if (disabled || request.current) {
-      return;
-    }
-    const operation = new AbortController();
-    request.current = operation;
-    setStatus('scanning');
-    setControllers([]);
-    try {
-      const found = await (await import('../../lib/spray/wled-ble-native')).discoverWledBluetooth(operation.signal);
-      if (operation.signal.aborted) {
+  const scan = useCallback(
+    async (pickedDeviceId?: string) => {
+      if (disabled || request.current) {
         return;
       }
-      setControllers(found);
-      setStatus(found.length ? 'idle' : 'empty');
-    } catch {
-      if (!operation.signal.aborted) {
-        setStatus('failed');
+      const operation = new AbortController();
+      request.current = operation;
+      setStatus('scanning');
+      setControllers([]);
+      setScanBlock(null);
+      try {
+        const { discoverWledBluetooth } = await import('../../lib/spray/wled-ble-native');
+        const found = await discoverWledBluetooth(operation.signal, pickedDeviceId);
+        if (operation.signal.aborted) {
+          return;
+        }
+        setControllers(found);
+        setStatus(found.length ? 'idle' : 'empty');
+      } catch (error) {
+        if (operation.signal.aborted) {
+          return;
+        }
+        const block = error instanceof Error && 'block' in error ? error.block : null;
+        if (block === 'location_permission' || block === 'location_off') {
+          setScanBlock(block);
+          setStatus('idle');
+        } else {
+          setStatus('failed');
+        }
+      } finally {
+        if (request.current === operation) {
+          request.current = null;
+        }
       }
-    } finally {
-      if (request.current === operation) {
-        request.current = null;
-      }
-    }
-  }
+    },
+    [disabled],
+  );
+  // Android won't let this build scan: location, or Android's own list, whose
+  // pick is probed like anything a scan found.
+  const scanAccess = useScanAccess(
+    useMemo(
+      () =>
+        scanBlock && {
+          target: 'wled' as const,
+          block: scanBlock,
+          onPicked: ({ deviceId }: DiscoveredDevice) => void scan(deviceId),
+          onAccess: () => void scan(),
+        },
+      [scanBlock, scan],
+    ),
+  );
   async function lighting(on: boolean) {
     if (disabled || request.current) {
       return;
@@ -158,6 +189,7 @@ export function WledBluetoothController({
           }}
         />
       ) : null}
+      {scanAccess && !disabled ? <ScanAccessPanel access={scanAccess} align="start" /> : null}
       {status === 'empty' ? <Text variant="footnote">{t('sprayLed.bluetooth.empty')}</Text> : null}
       {status === 'failed' ? <Text variant="footnote">{t('sprayLed.bluetooth.failed')}</Text> : null}
       {status === 'saved' ? <Text variant="footnote">{t('sprayLed.bluetooth.saved')}</Text> : null}

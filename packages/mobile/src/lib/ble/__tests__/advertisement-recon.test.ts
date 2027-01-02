@@ -39,6 +39,12 @@ vi.mock('../board-device-filter', () => ({
   },
 }));
 
+const scanAccess = vi.hoisted(() => ({ needsLocation: false }));
+vi.mock('../android-scan-access', () => ({
+  androidScanNeedsLocation: () => scanAccess.needsLocation,
+  readAndroidScanBlock: async () => 'location_permission',
+}));
+
 import { runBleAdvertisementRecon } from '../advertisement-recon';
 
 type ScanDevice = {
@@ -82,6 +88,16 @@ describe('runBleAdvertisementRecon', () => {
     const count = await runBleAdvertisementRecon('corr-denied');
     expect(count).toBe(0);
     expect(mockBleManager.startDeviceScan).not.toHaveBeenCalled();
+  });
+
+  it('goes without on an Android build that may not scan: a bug report never asks for location', async () => {
+    scanAccess.needsLocation = true;
+    try {
+      expect(await runBleAdvertisementRecon('corr-location')).toBe(0);
+      expect(mockBleManager.startDeviceScan).not.toHaveBeenCalled();
+    } finally {
+      scanAccess.needsLocation = false;
+    }
   });
 
   it('does not scan when Bluetooth is powered off', async () => {

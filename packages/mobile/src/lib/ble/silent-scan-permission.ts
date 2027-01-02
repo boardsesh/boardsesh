@@ -13,8 +13,11 @@ import type { BluetoothAuthorization } from './bluetooth-authorization';
  * - 'blocked': iOS denied or restricted.
  * - 'unreadable': an iOS binary older than the native read. It asked at launch,
  *   so the picker scans there; the app-open scan doesn't, since it can't know.
+ * - 'needs_location': Bluetooth is allowed, but this Android build may not scan
+ *   without precise location and the Location switch (android-scan-access.ts).
+ *   Nothing scans by itself and nothing is asked until a tap.
  */
-export type SilentScanPermission = 'granted' | 'not_asked' | 'blocked' | 'unreadable';
+export type SilentScanPermission = 'granted' | 'not_asked' | 'blocked' | 'unreadable' | 'needs_location';
 
 /**
  * The iOS authorization as a scan nobody asked for reads it. A null from a

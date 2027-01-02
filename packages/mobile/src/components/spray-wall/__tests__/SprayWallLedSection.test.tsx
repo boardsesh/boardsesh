@@ -38,7 +38,7 @@ vi.mock('@shopify/flash-list', () => ({
       ),
     ),
 }));
-
+vi.mock('../../ble/ScanAccessPanel', () => ({ ScanAccessPanel: () => null }));
 vi.mock('expo-router', () => ({ useRouter: () => navigation }));
 
 vi.mock('@boardsesh/led-controller', async (importOriginal) => ({

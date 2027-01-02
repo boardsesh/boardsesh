@@ -288,6 +288,7 @@ function noticeForIdlePhase(
 ): PickerScanNotice | null {
   switch (phase) {
     case 'hidden':
+    case 'needs_location':
       return null;
     case 'needs_permission':
       return bluetoothNotNow ? { kind: 'permission_line' } : { kind: 'permission_card' };
@@ -347,8 +348,7 @@ export function decidePickerTop({
   let lead: PickerTopLead =
     leadFromNamed(named, heard, active, activeGym) ??
     fromActiveBoard ??
-    // The placeholder is for a climber with no board yet: one on a home wall
-    // has Your boards to look at, and the scan may well hear nothing new.
+    // For a climber with no board yet: one on a home wall has Your boards to look at.
     (scanning && active === null ? LOOKING : NONE);
 
   const besideHeardBoards = lead.kind === 'hero' || (lead.kind === 'at_gym' && lead.source === 'scan');

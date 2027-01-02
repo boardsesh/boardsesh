@@ -20,6 +20,7 @@ import type { BoardCardMenuAction, BoardCardMenuCapabilities, BoardCardMenuVia }
 import type { BluetoothOffFix } from './bluetooth-radio';
 import type { DiscoveryBoardItem } from './BoardDiscoveryCardView';
 import { BoardRowList } from './BoardRowList';
+import { LocationHintBlock, type InRangeLocationHint } from './LocationHintBlock';
 import type { DiscoveryBoardArtProps } from './DiscoveryBoardArt';
 import {
   AT_GYM_COLLAPSED_ROW_COUNT,
@@ -30,18 +31,6 @@ import {
 
 /** Side of the hero's art slot, in points: the board fits inside at its own aspect. */
 const HERO_ART_SIZE = 80;
-
-/**
- * What to say when the scan heard nothing and Android is plausibly
- * withholding its results (see `useAndroidScanLocationHint`): grant location
- * on old binaries, or turn Location on on Android 6 to 11. The action rescans
- * when it works.
- */
-export type InRangeLocationHint = {
-  kind: 'grant_location' | 'enable_location_services';
-  busy: boolean;
-  onPress: () => void;
-};
 
 export type InRangeSectionProps = {
   view: PickerTopView<DiscoveryBoardItem>;
@@ -63,7 +52,7 @@ export type InRangeSectionProps = {
   onUseMyLocation: (row: UnnamedInRangeRow) => void;
   onSearchGyms: (row: UnnamedInRangeRow) => void;
   onOwnBoard: (row: UnnamedInRangeRow) => void;
-  /** Shown when the scan heard nothing and Android hides the results; null otherwise. */
+  /** Shown when the scan heard nothing and Android hides the results, or Android won't let it run. */
   locationHint?: InRangeLocationHint | null;
   /** The card menu At {gym}'s rows offer, as Your boards does. Absent: plain rows. */
   atGymMenuCapabilities?: BoardCardMenuCapabilities;
@@ -115,7 +104,8 @@ function hasInRangeSection(view: PickerTopView<DiscoveryBoardItem>): boolean {
  * - the scan's quiet line (Bluetooth not allowed after Not now, off, refused or
  *   unreachable), with no title, so a climber at home is not shown an empty
  *   card;
- * - the Android location hint, when the scan heard nothing because of it;
+ * - the Android location hint, when the scan heard nothing because of it, or
+ *   the ways on when this build may not scan without location;
  * - the one board heard somewhere else (the hero), with Climb here, no title;
  * - "In range": the scan's own card (Continue, Scan, need signal), the box it
  *   cannot name, or one row's worth of placeholder while it looks;
@@ -182,7 +172,7 @@ export function InRangeSection({
           />
         </View>
       ) : null}
-      {heardNothing && locationHint ? (
+      {locationHint && (heardNothing || locationHint.kind === 'scan_access') ? (
         <View style={styles.block}>
           <LocationHintBlock hint={locationHint} />
         </View>
@@ -323,35 +313,6 @@ function QuietNoticeLine({
         />
       );
   }
-}
-
-/**
- * Android is withholding what the scan heard: say why and offer the fix, in
- * the device picker's own words. Literal keys per kind: the i18n lint rejects a
- * computed one.
- */
-function LocationHintBlock({ hint }: { hint: InRangeLocationHint }) {
-  const { t } = useTranslation('settings');
-  const grant = hint.kind === 'grant_location';
-  return (
-    <View style={styles.hintBlock} accessibilityLiveRegion="polite">
-      <Text variant="footnote" tone="secondary">
-        {grant ? t('ble.locationHintTitle') : t('ble.locationServicesHintTitle')}
-      </Text>
-      <Text variant="caption1" tone="secondary">
-        {grant ? t('ble.locationHintBody') : t('ble.locationServicesHintBody')}
-      </Text>
-      <View style={styles.textAction}>
-        <Button
-          title={grant ? t('ble.locationHintGrant') : t('ble.locationServicesHintEnable')}
-          variant="text"
-          size="small"
-          loading={hint.busy}
-          onPress={hint.onPress}
-        />
-      </View>
-    </View>
-  );
 }
 
 /**
@@ -646,10 +607,6 @@ const styles = StyleSheet.create({
   },
   afterList: {
     paddingTop: spacing[2],
-  },
-  hintBlock: {
-    paddingHorizontal: spacing[4],
-    gap: spacing[1],
   },
   inline: {
     flexDirection: 'row',

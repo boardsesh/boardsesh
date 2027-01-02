@@ -58,13 +58,12 @@ export async function requestOptionalNotificationPermission(): Promise<void> {
 }
 
 /**
- * The Android runtime permissions a board scan needs. The API-31+ branch is only
- * *complete* on a binary whose manifest declares BLUETOOTH_SCAN with
- * android:usesPermissionFlags="neverForLocation" (Android versionCode 2000761
- * onward). On older binaries Android silently drops every scan result for a
- * caller without location permission — no error, no callback, just an empty
- * list. See android-scan-location-gate.ts. The API<31 branch genuinely needs
- * fine location; there is no way around it.
+ * The Android Bluetooth permissions a board scan or connect needs. On API 31+ a
+ * connect needs no more, but a scan does wherever the installed manifest doesn't
+ * promise `neverForLocation`: precise location, which is never asked for here.
+ * android-scan-access.ts reads that before a scan and offers the climber ways on
+ * without it; android-scan-location-gate.ts covers binaries older than its read.
+ * The API<31 branch genuinely needs fine location; there is no way around it.
  */
 function androidBleScanPermissions(): AndroidPermission[] {
   return androidApiLevel() >= 31

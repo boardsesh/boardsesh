@@ -11,7 +11,7 @@ import boardsCatalog from '@boardsesh/i18n/locales/en-US/boards.json';
 import settingsCatalog from '@boardsesh/i18n/locales/en-US/settings.json';
 import type { DiscoveryBoardItem } from '../BoardDiscoveryCardView';
 import type { PickerScanNotice, PickerTopContent, UnnamedInRangeRow } from '../picker-top-view';
-import type { InRangeLocationHint } from '../InRangeSection';
+import type { HiddenResultsHint, InRangeLocationHint } from '../LocationHintBlock';
 import type { BluetoothOffFix } from '../bluetooth-radio';
 
 type Children = { children?: ReactNode };
@@ -374,7 +374,7 @@ describe('InRangeSection', () => {
   });
 
   // Android withholding the results: the fix shows where the top would be.
-  it.each<{ hint: InRangeLocationHint['kind']; title: string; action: string }>([
+  it.each<{ hint: HiddenResultsHint['kind']; title: string; action: string }>([
     {
       hint: 'grant_location',
       title: 'Android needs Location to see boards',

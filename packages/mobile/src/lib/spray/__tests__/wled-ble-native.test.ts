@@ -138,7 +138,7 @@ describe('native WLED BLE ownership', () => {
     );
     const pending = timer.connectByName('Rogue Timer');
     await vi.advanceTimersByTimeAsync(0);
-    expect(connecting).toHaveBeenCalledWith('timer-device');
+    expect(connecting).toHaveBeenCalledWith('timer-device', 'Rogue Timer');
     const wall = Symbol('spraywall');
     expect(claimBleScan(wall)).toBe(true);
     const stopped = mocks.stop.mock.calls.length;

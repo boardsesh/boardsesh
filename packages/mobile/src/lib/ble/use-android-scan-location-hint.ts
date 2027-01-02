@@ -10,6 +10,7 @@ import {
   getAndroidLocationPermissionState,
   requestAndroidScanLocationPermission,
 } from './android-location-permission';
+import { androidScanNeedsLocation } from './android-scan-access';
 import { getAndroidLocationServicesState, promptEnableAndroidLocationServices } from './android-location-services';
 import {
   androidBuildHidesScanResultsWithoutLocation,
@@ -72,7 +73,9 @@ export function useAndroidScanLocationHint(active: boolean): AndroidScanLocation
     // APK on this phone doesn't have.
     nativeBuildVersion: Application.nativeBuildVersion,
   };
-  const buildHidesResults = androidBuildHidesScanResultsWithoutLocation(gateInput);
+  // A build that says it needs location asks before the scan (use-scan-access.ts),
+  // so an empty scan of its own hides nothing.
+  const buildHidesResults = !androidScanNeedsLocation() && androidBuildHidesScanResultsWithoutLocation(gateInput);
   const requiresServices = androidScanRequiresLocationServices(gateInput);
 
   useEffect(() => {

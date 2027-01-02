@@ -11,8 +11,12 @@ import {
   type WledBleConnection,
 } from '@boardsesh/wled-ble-protocol';
 import { LedControllerError, createWledBleDriver } from '@boardsesh/led-controller';
+import {
+  clearKnownDeviceAddresses,
+  findKnownDeviceAddress,
+  rememberDeviceAddress,
+} from '../ble/known-device-addresses-store';
 import { getBleManager } from '../ble/ble-manager';
-import { claimBleScan, releaseBleScan } from '../ble/ble-scan-slot';
 import { uint8ArrayToBase64 } from '../ble/base64';
 import { waitForBlePoweredOn } from '../ble/availability';
 import { requestBleRuntimePermissions } from '../ble/use-ble-permissions';
@@ -20,8 +24,12 @@ import { setBackgroundSafeTimeout } from '../ble/background-safe-timeout';
 import { getCredentialGeneration, subscribeToCredentialChanges } from '../privacy/privacy-cache';
 import { subscribeSprayWallLedCacheErased } from './spray-wall-led-cache';
 import { noteWledBleLinkOpened } from './wled-ble-link';
+import { check, readWledScanBlock, scanForWled, WledScanBlockedError } from './wled-ble-scan';
 
-// IDs are phone-specific and intentionally never leave this in-memory cache.
+// IDs are phone-specific. This cache goes with the app's time on screen; on
+// Android the address also stays on the phone (known-device-addresses-store.ts)
+// until sign-out or until the wall's lights are forgotten, for a build that may
+// not scan for the controller again.
 const remembered = new Map<string, string>();
 const active = new Set<AbortController>();
 // Caller deadlines bound the UI wait, not native radio work. Keep late SDK
@@ -44,7 +52,10 @@ function retire(): void {
   }
 }
 subscribeToCredentialChanges(retire);
-subscribeSprayWallLedCacheErased(() => retire());
+subscribeSprayWallLedCacheErased(() => {
+  retire();
+  void clearKnownDeviceAddresses('wled');
+});
 AppState.addEventListener('change', (state) => {
   if (state === 'background') {
     retire();
@@ -56,11 +67,6 @@ function bytesFromBase64(encoded: string | null): Uint8Array {
     throw new LedControllerError('not-wled');
   }
   return Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0));
-}
-function check(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw new LedControllerError('cancelled');
-  }
 }
 function bounded<Result>(operation: Promise<Result>, signal: AbortSignal, timeoutMs = 10000): Promise<Result> {
   return new Promise((resolve, reject) => {
@@ -146,64 +152,11 @@ async function permitted(signal: AbortSignal) {
   }
   check(signal);
 }
-async function scan(signal: AbortSignal): Promise<string[]> {
-  check(signal);
+function scanWhenIdle(signal: AbortSignal): Promise<string[]> {
   if (pendingNative.size > 0) {
     throw new LedControllerError('unavailable');
   }
-  const token = Symbol('wled-ble-scan');
-  if (!claimBleScan(token)) {
-    throw new LedControllerError('unavailable');
-  }
-  const candidates = new Set<string>();
-  try {
-    return await new Promise<string[]>((resolve, reject) => {
-      let settled = false;
-      const finish = (error?: Error) => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        cancelTimeout();
-        signal.removeEventListener('abort', abort);
-        if (releaseBleScan(token)) {
-          void getBleManager().stopDeviceScan();
-        }
-        if (error) {
-          reject(error);
-        } else {
-          resolve([...candidates]);
-        }
-      };
-      const abort = () => finish(new LedControllerError('cancelled'));
-      const cancelTimeout = setBackgroundSafeTimeout(() => finish(), 5000);
-      signal.addEventListener('abort', abort, { once: true });
-      if (signal.aborted) {
-        abort();
-        return;
-      }
-      try {
-        void getBleManager().startDeviceScan([WLED_BLE_SERVICE_UUID], { allowDuplicates: false }, (error, device) => {
-          if (settled) {
-            return;
-          }
-          if (error) {
-            finish(new LedControllerError('unavailable'));
-            return;
-          }
-          if (device && candidates.size < 16) {
-            candidates.add(device.id);
-          }
-        });
-      } catch {
-        finish(new LedControllerError('unavailable'));
-      }
-    });
-  } finally {
-    if (releaseBleScan(token)) {
-      void getBleManager().stopDeviceScan();
-    }
-  }
+  return scanForWled(signal);
 }
 async function open(
   deviceId: string,
@@ -266,13 +219,29 @@ async function open(
   }
 }
 
-/** Owner selection probes capabilities only: it never writes lighting state. */
-export async function discoverWledBluetooth(signal?: AbortSignal): Promise<WledBleCapabilities[]> {
+function rememberController(controllerId: string, deviceId: string): void {
+  remembered.set(controllerId, deviceId);
+  void rememberDeviceAddress({ kind: 'wled', deviceId, key: controllerId });
+}
+
+/**
+ * Owner selection probes capabilities only: it never writes lighting state.
+ * `pickedDeviceId` is the one the owner chose in Android's own list, probed
+ * with no scan.
+ */
+export async function discoverWledBluetooth(
+  signal?: AbortSignal,
+  pickedDeviceId?: string,
+): Promise<WledBleCapabilities[]> {
   const { controller, release } = operationController(signal);
   const generation = getCredentialGeneration();
   try {
     await permitted(controller.signal);
-    const candidates = await scan(controller.signal);
+    const block = pickedDeviceId ? null : await readWledScanBlock();
+    if (block) {
+      throw new WledScanBlockedError(block);
+    }
+    const candidates = pickedDeviceId ? [pickedDeviceId] : await scanWhenIdle(controller.signal);
     const controllers = new Map<string, WledBleCapabilities>();
     for (const deviceId of candidates) {
       check(controller.signal);
@@ -285,7 +254,7 @@ export async function discoverWledBluetooth(signal?: AbortSignal): Promise<WledB
         if (getCredentialGeneration() !== generation) {
           throw new LedControllerError('cancelled');
         }
-        remembered.set(opened.capabilities.controllerId, deviceId);
+        rememberController(opened.capabilities.controllerId, deviceId);
         controllers.set(opened.capabilities.controllerId, opened.capabilities);
       } catch {
         check(controller.signal);
@@ -348,7 +317,11 @@ async function connect(controllerId: string, signal?: AbortSignal): Promise<Wled
   }
   try {
     await permitted(controller.signal);
-    const cached = remembered.get(controllerId);
+    const block = await readWledScanBlock();
+    const cached =
+      remembered.get(controllerId) ??
+      (block ? (await findKnownDeviceAddress('wled', ({ key }) => key === controllerId))?.deviceId : undefined);
+    check(controller.signal);
     let opened: Awaited<ReturnType<typeof open>> | null = null;
     if (cached) {
       try {
@@ -365,8 +338,10 @@ async function connect(controllerId: string, signal?: AbortSignal): Promise<Wled
         remembered.delete(controllerId);
       }
     }
-    if (!opened) {
-      for (const deviceId of await scan(controller.signal)) {
+    // Lighting a climb never asks for anything: with no scan allowed, the
+    // controller is simply not reachable.
+    if (!opened && !block) {
+      for (const deviceId of await scanWhenIdle(controller.signal)) {
         check(controller.signal);
         if (pendingNative.size > 0) {
           throw new LedControllerError('unavailable');
@@ -391,7 +366,7 @@ async function connect(controllerId: string, signal?: AbortSignal): Promise<Wled
     if (getCredentialGeneration() !== generation) {
       throw new LedControllerError('cancelled');
     }
-    remembered.set(controllerId, device.id);
+    rememberController(controllerId, device.id);
     const connectedDevice = device;
     const capabilities = opened.capabilities;
     session = await openWledBleSession(

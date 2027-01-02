@@ -10,8 +10,10 @@ import {
   type RogueTimerCommandCode,
 } from '@boardsesh/ble-protocol/rogue-timer';
 import { SCAN_TIMEOUT_MS } from '@boardsesh/ble-protocol/scan-constants';
+import { androidScanNeedsLocation, readAndroidScanBlock } from './android-scan-access';
 import { getBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
+import { findKnownDeviceAddress, rememberDeviceAddress } from './known-device-addresses-store';
 import { uint8ArrayToBase64 } from './base64';
 import { waitForBlePoweredOn } from './availability';
 import { requestBleRuntimePermissions } from './use-ble-permissions';
@@ -198,7 +200,7 @@ export class RogueTimerController {
    * both automatically; the calls are safe no-ops there). Mirrors the board
    * adapter's connect flow.
    */
-  async connectById(deviceId: string): Promise<RogueTimerConnection> {
+  async connectById(deviceId: string, advertisedName?: string): Promise<RogueTimerConnection> {
     // Tear down any prior connection first: switching the paired timer (A → B)
     // must not leak A's OS link or leave A's disconnect listener registered —
     // that stale listener would otherwise fire later and wipe B's live refs.
@@ -261,6 +263,7 @@ export class RogueTimerController {
         this.disconnectSubscription = null;
       });
 
+      void rememberDeviceAddress({ kind: 'timer', deviceId, name: advertisedName ?? this.connectedDeviceName });
       return { deviceId, deviceName: this.connectedDeviceName };
     } catch (error) {
       await getBleManager()
@@ -288,6 +291,15 @@ export class RogueTimerController {
     const poweredOn = await waitForBlePoweredOn();
     if (!poweredOn) {
       throw new Error('Bluetooth is not powered on');
+    }
+    // An Android build that may not scan goes to the address it last had, and
+    // never asks: this runs by itself once the board connects.
+    if (androidScanNeedsLocation() && (await readAndroidScanBlock())) {
+      const known = await findKnownDeviceAddress('timer', (timer) => timer.name?.trim().toLowerCase() === target);
+      if (!known) {
+        throw new Error(`No Rogue timer matching "${name}" found without a scan`);
+      }
+      return this.connectById(known.deviceId, known.name);
     }
 
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -373,7 +385,7 @@ export class RogueTimerController {
       if (releaseBleScan(this.scanToken)) {
         void getBleManager().stopDeviceScan();
       }
-      return await this.connectById(found.deviceId);
+      return await this.connectById(found.deviceId, found.name);
     } finally {
       // Safety net: idempotent stop for the reject/throw paths too.
       if (scanTimeoutId) {

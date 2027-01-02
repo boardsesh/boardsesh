@@ -16,6 +16,14 @@ import { SCAN_TIMEOUT_MS } from '@boardsesh/ble-protocol/scan-constants';
 import type { DiscoveredDevice } from '../../lib/ble/types';
 import { sortBySignal } from '../../lib/ble/drawn-picker-order';
 import { classifyRssiStrength } from '../../lib/ble/rssi-strength';
+import {
+  androidScanNeedsLocation,
+  isAndroidScanBlock,
+  readAndroidScanBlock,
+  type AndroidScanBlock,
+} from '../../lib/ble/android-scan-access';
+import { rememberDeviceAddress } from '../../lib/ble/known-device-addresses-store';
+import { useScanAccess } from '../../lib/ble/use-scan-access';
 import { RogueTimerController } from '../../lib/ble/rogue-timer-ble';
 import { waitForBlePoweredOn } from '../../lib/ble/availability';
 import { readBluetoothUnavailableReason } from '../../lib/ble/bluetooth-unavailable';
@@ -33,6 +41,7 @@ import { hapticLight } from '../../lib/haptics';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { ScanAccessPanel } from './ScanAccessPanel';
 import { useSteadyScanOrder } from './use-steady-scan-order';
 
 const SNAP_POINTS = MEDIUM_LARGE_SNAP_POINTS;
@@ -40,9 +49,11 @@ const SNAP_POINTS = MEDIUM_LARGE_SNAP_POINTS;
 /**
  * Why the sheet can't look for timers: Bluetooth blocked for the app (only the
  * Settings app can fix it), an Android permission dialog answered no, or the
- * radio off (or missing, as on a simulator).
+ * radio off (or missing, as on a simulator). An `AndroidScanBlock` is a build
+ * Android won't let scan without location: the panel offers that, or Android's
+ * own device list.
  */
-type TimerScanBlock = 'blocked' | 'permissionDenied' | 'bluetoothOff';
+type TimerScanBlock = 'blocked' | 'permissionDenied' | 'bluetoothOff' | AndroidScanBlock;
 
 // How long past the scan's own window the sheet waits for it to say it stopped.
 const QUIET_STOP_SLACK_MS = 3_000;
@@ -61,7 +72,7 @@ async function readTimerScanBlock(): Promise<TimerScanBlock | null> {
     return 'permissionDenied';
   }
   if (permission === 'granted' && (await waitForBlePoweredOn())) {
-    return null;
+    return androidScanNeedsLocation() ? readAndroidScanBlock() : null;
   }
   // iOS reports a refused Bluetooth permission here, as the radio's
   // Unauthorized state, not from the permission request.
@@ -105,7 +116,7 @@ const TimerRow = memo(function TimerRow({
   onSelect,
 }: {
   device: DiscoveredDevice;
-  onSelect: (timerName: string) => void;
+  onSelect: (timer: DiscoveredDevice) => void;
 }) {
   const { systemColors } = useTheme();
   const { bars, color } = classifyRssi(device.rssi, systemColors.error);
@@ -113,8 +124,8 @@ const TimerRow = memo(function TimerRow({
 
   const handlePress = useCallback(() => {
     hapticLight();
-    onSelect(name);
-  }, [name, onSelect]);
+    onSelect(device);
+  }, [device, onSelect]);
 
   return (
     <PressableSurface
@@ -157,6 +168,8 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
   const [devices, setDevices] = useState<DiscoveredDevice[]>([]);
   const [isScanning, setIsScanning] = useState(true);
   const [scanBlock, setScanBlock] = useState<TimerScanBlock | null>(null);
+  // Bumped to look again once Android allows the scan.
+  const [scanAttempt, setScanAttempt] = useState(0);
 
   // The radio has one scan slot, and the Rogue provider's reconnect scan uses it
   // too. Inside the provider the scan waits its turn; outside it (a story, a
@@ -217,7 +230,31 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
     return () => {
       stopScan();
     };
-  }, [schedulePairingScan]);
+  }, [schedulePairingScan, scanAttempt]);
+
+  // Pairing keeps the name; its address goes with it, for a phone that may
+  // never scan for this timer.
+  const handleSelect = useCallback(
+    (timer: DiscoveredDevice) => {
+      void rememberDeviceAddress({ kind: 'timer', deviceId: timer.deviceId, name: timer.name });
+      onSelect(timer.name ?? '');
+    },
+    [onSelect],
+  );
+  const androidBlock = isAndroidScanBlock(scanBlock) ? scanBlock : null;
+  const scanAccess = useScanAccess(
+    useMemo(
+      () =>
+        androidBlock && {
+          target: 'timer' as const,
+          block: androidBlock,
+          // Listed like a scanned timer, so its name is read before it is paired.
+          onPicked: (timer: DiscoveredDevice) => setDevices([timer]),
+          onAccess: () => setScanAttempt((attempt) => attempt + 1),
+        },
+      [androidBlock],
+    ),
+  );
 
   const handleOpenSettings = useCallback(() => {
     void openAppSettings();
@@ -227,8 +264,8 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
   const listedDevices = useSteadyScanOrder(devicesByRssi, true);
 
   const renderItem = useCallback(
-    ({ item }: { item: DiscoveredDevice }) => <TimerRow device={item} onSelect={onSelect} />,
-    [onSelect],
+    ({ item }: { item: DiscoveredDevice }) => <TimerRow device={item} onSelect={handleSelect} />,
+    [handleSelect],
   );
   const keyExtractor = useCallback((item: DiscoveredDevice) => item.deviceId, []);
 
@@ -283,6 +320,12 @@ export function TimerPairingSheet({ onSelect, onDismiss }: TimerPairingSheetProp
           {canOpenAppSettings() && (
             <Button title={tSettings('ble.openSettings')} onPress={handleOpenSettings} variant="tonal" size="medium" />
           )}
+        </View>
+      )}
+
+      {devices.length === 0 && scanAccess && (
+        <View style={styles.centerState}>
+          <ScanAccessPanel access={scanAccess} />
         </View>
       )}
 
