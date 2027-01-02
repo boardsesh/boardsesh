@@ -74,7 +74,7 @@ describe('Home board', () => {
     const { rerender } = render(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'kilter', layoutId: 8, enabled: true });
 
-    // A switch on the board card moves the home board, and Fresh beta with it.
+    // A switch in the bar moves the home board, and Fresh beta with it.
     homeBoardState.board = tension;
     rerender(createElement(HomeScreen));
     expect(recorded.betaProps.at(-1)).toEqual({ boardType: 'tension', layoutId: 10, enabled: true });

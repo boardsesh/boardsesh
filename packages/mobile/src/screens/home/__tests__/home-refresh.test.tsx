@@ -34,7 +34,7 @@ describe('Home pull to refresh', () => {
   });
 
   it('keeps the spinner up while the cards refetch when the feed is hidden', async () => {
-    // The board card's sends and the project tile's mark.
+    // The Session tile's sends and the project tile's mark.
     const settles: Array<() => void> = [];
     refresh.invalidateQueries.mockImplementation(
       () =>

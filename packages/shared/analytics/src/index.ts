@@ -414,6 +414,9 @@ export {
 // Gym arrival (mobile). Out of SHARED_EVENTS: www has no Bluetooth.
 export * from './gym-arrival-events';
 
+// The board in Home's top bar (mobile). Out of SHARED_EVENTS: www has no Home.
+export * from './home-board-pill-events';
+
 // Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.
 export {
   COMPARE_EVENTS,

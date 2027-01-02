@@ -152,6 +152,42 @@ describe('BoardThumbnail', () => {
     expect(border.position).toBe('absolute');
   });
 
+  it.each([
+    ['square', 1000, 1000],
+    ['tall', 600, 1000],
+    ['wide', 1000, 700],
+  ])('is a round window full of a %s board, with no edge of it in sight', (_shape, boardWidth, boardHeight) => {
+    ctrl.renderData = { boardWidth, boardHeight, backgroundImageKeys: ['kilter/original.png'] };
+    const { container } = render(<BoardThumbnail board={KILTER} size={36} shape="circle" />);
+    const frame = styleOf(container.firstElementChild);
+    expect(frame).toMatchObject({ width: 36, height: 36, borderRadius: 18, overflow: 'hidden' });
+    const { width, height } = styleOf(artBox()) as { width: number; height: number };
+    expect(Math.min(width, height)).toBeCloseTo(72);
+    expect(width / height).toBeCloseTo(boardWidth / boardHeight);
+  });
+
+  it('is as round without art', () => {
+    ctrl.renderData = null;
+    const { container } = render(<BoardThumbnail board={KILTER} size={36} shape="circle" />);
+    expect(styleOf(container.querySelector('[data-icon="boards"]')?.parentElement).borderRadius).toBe(18);
+  });
+
+  it.each([
+    ['tall', 700, 1000, 111, 111 / 0.7],
+    ['wide', 1000, 700, 122 / 0.7, 122],
+  ])('fills a cover with a %s board and crops the rest', (_shape, boardWidth, boardHeight, width, height) => {
+    ctrl.renderData = { boardWidth, boardHeight, backgroundImageKeys: ['kilter/original.png'] };
+    const { container } = render(<BoardThumbnail board={KILTER} size={{ width: 111, height: 122 }} shape="cover" />);
+    expect(styleOf(container.firstElementChild)).toMatchObject({
+      width: 111,
+      height: 122,
+      borderRadius: 12,
+      overflow: 'hidden',
+    });
+    expect(styleOf(artBox()).width).toBeCloseTo(width);
+    expect(styleOf(artBox()).height).toBeCloseTo(height);
+  });
+
   it('renders at 400px wide whatever the slot, so the raster cache is shared', () => {
     render(<BoardThumbnail board={KILTER} size={96} />);
     expect(screen.getByTestId('board-art').getAttribute('data-width')).toBe('400');

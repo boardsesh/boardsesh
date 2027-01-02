@@ -5,13 +5,19 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
+import { StoryHomeBoardPill } from '../../dev/fixtures/home-board-pill';
 import { SessionFeedStoryCard } from '../../dev/fixtures/session-feed';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
+import { useNativeRootBarItems } from '../../hooks/use-native-root-bar-items';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
+import { useVerticalTabBar } from '../../hooks/use-vertical-tab-bar';
 import { useTheme } from '../../providers/theme-provider';
 import { NotificationsToolbarActionView } from '../chrome/NotificationsToolbarActionView';
+import { accountRailItem, symbolBarItem } from '../chrome/root-bar-items';
+import { HomeNativeBarView } from '../feed/HomeNativeBarView';
 import { HomeTopChromeView } from '../feed/HomeTopChromeView';
+import { iconMap } from '../icon-map';
 import { STORY_FEED_SESSION } from '../session/workout/workout-story-fixtures';
 import { UserAvatarToolbarActionView } from '../user-drawer/UserAvatarToolbarActionView';
 import { HomeHeaderView } from './HomeHeaderView';
@@ -47,18 +53,31 @@ const ITEMS: CrewFeedItem[] = [0, 1, 2].map((index) => ({
   },
 }));
 const NO_ITEMS: CrewFeedItem[] = [];
+/** One element for good, as the live pill: a new one is a new native title view. */
+const BOARD_PILL = <StoryHomeBoardPill />;
+const ACCOUNT_ITEM = accountRailItem({ label: 'Alex', onPress: noop });
+const BELL_ITEM = symbolBarItem({
+  label: 'Notifications',
+  symbol: iconMap.notification.ios,
+  onPress: noop,
+  visibilityPriority: 'high',
+  identifier: 'root.notifications',
+});
 type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error' | 'signedOut';
 /** Home with the crew feed; `notices` and `sections` draw above it, as on the live screen. */
 export function HomeStory({
   state = 'ready',
+  boardPill = BOARD_PILL,
   notices,
   sections,
   onReady = noop,
   onError = noop,
-}: { state?: State; notices?: ReactNode; sections?: ReactNode } & Partial<StoryRenderControls>) {
+}: { state?: State; boardPill?: ReactNode; notices?: ReactNode; sections?: ReactNode } & Partial<StoryRenderControls>) {
   const { t } = useTranslation('feed');
   const { variant } = useTheme();
   const nativeRootHeader = useNativeRootHeader();
+  const nativeBarItems = useNativeRootBarItems();
+  const onRail = useVerticalTabBar();
   const { onDisplayed: markReady, onViewableItemsChanged } = useVisibleArtReadiness(feedAssetId, onReady);
   const insets = useSafeAreaInsets();
   const bottomInset = useStoryBottomInset();
@@ -87,7 +106,22 @@ export function HomeStory({
   const chrome = (
     <HomeTopChromeView
       avatar={avatar}
+      boardPill={boardPill}
       notifications={notifications}
+      nativeRailHeader={
+        nativeBarItems ? (
+          <HomeNativeBarView
+            onRail={onRail}
+            avatar={avatar}
+            accountItem={ACCOUNT_ITEM}
+            boardPill={boardPill}
+            notificationsItem={BELL_ITEM}
+            onOpenSearch={noop}
+            searchAccessibilityLabel={t('mobile.home.searchAction')}
+            onHeightChange={setChromeHeight}
+          />
+        ) : undefined
+      }
       onOpenSearch={noop}
       searchAccessibilityLabel={t('mobile.home.searchAction')}
       onHeightChange={setChromeHeight}
@@ -107,6 +141,7 @@ export function HomeStory({
       handleFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
+      boardControl={boardPill}
       feedVisible
       refreshing={false}
       feedReady

@@ -14,9 +14,18 @@
         "withClimber": "avec {{name}}",
         "climbingHere_one": "{{count}} en train de grimper ici",
         "climbingHere_other": "{{count}} en train de grimper ici",
+        "climbingHereShort_one": "{{count}} grimpe ici",
+        "climbingHereShort_other": "{{count}} grimpent ici",
         "switchHint": "Ouvre tes boards pour en changer",
         "findTitle": "Trouve ta board",
         "findBody": "Choisis la board sur laquelle tu grimpes pour voir les blocs, la beta et ton crew."
+      },
+      "boardSwitcher": {
+        "title": "Boards",
+        "otherBoards": "Tes autres boards",
+        "search": "Chercher des boards",
+        "onlyOne": "Juste celle-ci pour l’instant. Appuie sur + pour en ajouter une autre, ou cherches-en une près de toi.",
+        "offline": "Tes autres boards s’afficheront dès que tu seras de nouveau en ligne."
       },
       "betaOpenError": "Impossible d'ouvrir cette vidéo beta.",
       "betaCardLabel": "Ouvrir la vidéo beta",

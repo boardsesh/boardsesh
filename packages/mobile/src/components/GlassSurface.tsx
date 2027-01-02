@@ -11,6 +11,12 @@ import { useButtonSurface } from './Button.surface';
 
 type GlassSurfaceProps = {
   children?: ReactNode;
+  /**
+   * Mount `children` in UIKit's own glass view instead of over it, so the two are one thing to UIKit. In a navigation
+   * bar a picture beside the glass shades the page under the bar. Native glass only: elsewhere they lie over the
+   * surface, as they do without it.
+   */
+  childrenInGlass?: boolean;
   style?: StyleProp<ViewStyle>;
   /** 'regular' = legible chrome; 'clear' = highly translucent controls over visually rich media. */
   glassEffectStyle?: GlassStyle;
@@ -78,6 +84,7 @@ type GlassSurfaceProps = {
  */
 export function GlassSurface({
   children,
+  childrenInGlass = false,
   style,
   glassEffectStyle = 'regular',
   tintColor,
@@ -182,8 +189,10 @@ export function GlassSurface({
           isInteractive={isInteractive}
           colorScheme={isDark ? 'dark' : 'light'}
           style={[StyleSheet.absoluteFill, radius]}
-        />
-        {children}
+        >
+          {childrenInGlass ? children : null}
+        </GlassView>
+        {childrenInGlass ? null : children}
       </View>
     );
   }

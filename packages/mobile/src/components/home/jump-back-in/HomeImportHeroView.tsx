@@ -28,8 +28,8 @@ export type HomeImportHeroViewProps = {
 };
 
 /**
- * Never filled: the board card right above has the one filled button of the first screen. `tonal` is violet on Android,
- * so the neutral one is `outlined`. The safe area as on the board card.
+ * Never filled: Climb right above is the one filled button of the first screen. `tonal` is violet on Android,
+ * so the neutral one is `outlined`. The safe area as on the board prompt.
  */
 const QUIET = { variant: 'outlined', ignoreContainerSafeArea: true } as const;
 

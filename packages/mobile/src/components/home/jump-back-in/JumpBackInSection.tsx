@@ -2,26 +2,26 @@ import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
 import { SHELF_SECTION_GAP } from '../../ShelfHeader';
-import { HomeBoardCard, type HomeBoardCardProps } from './HomeBoardCard';
+import { HomeClimbTiles, type HomeClimbTilesProps } from './HomeClimbTiles';
 import { HomeImportHero } from './HomeImportHero';
 import { HomeQuickTiles } from './HomeQuickTiles';
 
 /**
- * Jump back in, top to bottom: the board card, then the import card while a
- * video import waits, then the quick tiles (#9611). The board card stays first:
- * nothing sits above the way to climbing. No shelf title, as the card says
- * itself where you are.
+ * Jump back in, top to bottom: Climb and Session, then the import card while a
+ * video import waits, then the quick tiles (#9611), which read as one grid with
+ * the first two. Climb stays first: nothing sits above the way to climbing. No
+ * shelf title, as the bar says where you are.
  */
 export const JumpBackInSection = memo(function JumpBackInSection({
   crewIsAsked,
   projectsShow,
-}: HomeBoardCardProps & {
+}: HomeClimbTilesProps & {
   /** Back to your projects is on Home too. */
   projectsShow: boolean;
 }) {
   return (
     <JumpBackInColumn>
-      <HomeBoardCard crewIsAsked={crewIsAsked} />
+      <HomeClimbTiles crewIsAsked={crewIsAsked} />
       <HomeImportHero />
       <HomeQuickTiles projectsShow={projectsShow} />
     </JumpBackInColumn>
@@ -39,7 +39,8 @@ export function JumpBackInColumn({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing[3],
+    // The gap between two rows of tiles.
+    gap: spacing[2],
     paddingHorizontal: spacing[4],
     paddingBottom: SHELF_SECTION_GAP,
   },

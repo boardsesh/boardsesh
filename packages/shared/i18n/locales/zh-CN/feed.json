@@ -14,9 +14,18 @@
         "withClimber": "和 {{name}} 一起",
         "climbingHere_one": "{{count}} 人正在这里攀爬",
         "climbingHere_other": "{{count}} 人正在这里攀爬",
+        "climbingHereShort_one": "{{count}} 人在这里攀爬",
+        "climbingHereShort_other": "{{count}} 人在这里攀爬",
         "switchHint": "打开你的训练板进行切换",
         "findTitle": "找到你的训练板",
         "findBody": "选择你平时爬的训练板，查看线路、Beta 和岩友动态。"
+      },
+      "boardSwitcher": {
+        "title": "训练板",
+        "otherBoards": "你的其他训练板",
+        "search": "搜索训练板",
+        "onlyOne": "目前只有这一块。点按 + 再添加一块，或搜索附近的训练板。",
+        "offline": "恢复联网后会显示你的其他训练板。"
       },
       "betaOpenError": "无法打开该 Beta 视频。",
       "betaCardLabel": "打开 Beta 视频",

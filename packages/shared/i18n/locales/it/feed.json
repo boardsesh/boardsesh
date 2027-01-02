@@ -14,9 +14,18 @@
         "withClimber": "con {{name}}",
         "climbingHere_one": "{{count}} in arrampicata qui ora",
         "climbingHere_other": "{{count}} in arrampicata qui ora",
+        "climbingHereShort_one": "{{count}} arrampica qui",
+        "climbingHereShort_other": "{{count}} arrampicano qui",
         "switchHint": "Apre i tuoi pannelli per cambiare",
         "findTitle": "Trova il tuo pannello",
         "findBody": "Scegli il pannello su cui arrampichi per vedere blocchi, beta e la tua crew."
+      },
+      "boardSwitcher": {
+        "title": "Pannelli",
+        "otherBoards": "Gli altri tuoi pannelli",
+        "search": "Cerca pannelli",
+        "onlyOne": "Per ora solo questo. Tocca + per aggiungerne un altro, o cercane uno vicino a te.",
+        "offline": "Gli altri tuoi pannelli compaiono quando torni online."
       },
       "betaOpenError": "Impossibile aprire quel video della beta.",
       "betaCardLabel": "Apri video della beta",

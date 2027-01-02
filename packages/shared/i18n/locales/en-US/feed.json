@@ -14,9 +14,18 @@
         "withClimber": "with {{name}}",
         "climbingHere_one": "{{count}} climbing here now",
         "climbingHere_other": "{{count}} climbing here now",
+        "climbingHereShort_one": "{{count}} climbing here",
+        "climbingHereShort_other": "{{count}} climbing here",
         "switchHint": "Opens your boards to switch",
         "findTitle": "Find your board",
         "findBody": "Pick the board you climb on to see climbs, beta and your crew."
+      },
+      "boardSwitcher": {
+        "title": "Boards",
+        "otherBoards": "Your other boards",
+        "search": "Search boards",
+        "onlyOne": "Only this one so far. Tap + to add another, or search for one near you.",
+        "offline": "Your other boards show up when you're back online."
       },
       "betaOpenError": "Couldn't open that beta video.",
       "betaCardLabel": "Open beta video",

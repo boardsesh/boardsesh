@@ -7,7 +7,7 @@ const ctrl = vi.hoisted(() => ({ isFocused: true }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('expo-router', () => ({ useIsFocused: () => ctrl.isFocused }));
 
-import { HEADER_SETTLE_MS, useSettledHeaderValue } from '../use-settled-header-value';
+import { HEADER_SETTLE_MS, useHeldHeaderValue, useSettledHeaderValue } from '../use-settled-header-value';
 
 describe('useSettledHeaderValue', () => {
   beforeEach(() => {
@@ -92,4 +92,16 @@ describe('useSettledHeaderValue', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(result.current).toBe('b');
   });
+});
+
+it('useHeldHeaderValue keeps the value from before, and takes the newest once it lets go', () => {
+  const { result, rerender } = renderHook(({ value, isHeld }) => useHeldHeaderValue(value, isHeld), {
+    initialProps: { value: 'a', isHeld: false },
+  });
+  rerender({ value: 'b', isHeld: false });
+  rerender({ value: 'b', isHeld: true });
+  rerender({ value: 'c', isHeld: true });
+  expect(result.current).toBe('b');
+  rerender({ value: 'c', isHeld: false });
+  expect(result.current).toBe('c');
 });

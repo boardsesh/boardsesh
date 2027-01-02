@@ -83,7 +83,10 @@ fi
 #    island) is mounted only from ProfileTopChrome's Liquid Glass branch and, in the
 #    stories, from a selectByVariant whose Material side is MaterialLogbookAction, the
 #    bare app-bar glyph from the same file.
-GLASS_CHROME_ALLOWLIST='playlist/PlaylistOwnerToolbar\.tsx|you/ProfileTrailingActions\.tsx'
+#  - HomeNativeBarView: Home's iOS 26 bar. Its callers hand it to HomeTopChromeView as
+#    `nativeRailHeader`, and only that view's Liquid Glass branch draws it; the Material
+#    branch is a MaterialTopAppBar.
+GLASS_CHROME_ALLOWLIST='playlist/PlaylistOwnerToolbar\.tsx|you/ProfileTrailingActions\.tsx|feed/HomeNativeBarView\.tsx'
 
 glass_chrome_unbranched=''
 while IFS= read -r file; do

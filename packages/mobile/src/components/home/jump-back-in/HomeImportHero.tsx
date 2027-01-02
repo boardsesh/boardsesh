@@ -20,7 +20,7 @@ const DoneHero = lazy(async () => ({
   default: (await import('../../import-wizard/HomeRunHero')).DoneHero,
 }));
 
-/** The way back into a video import, under the board card. Nothing without one. */
+/** The way back into a video import, under Climb and Session. Nothing without one. */
 export const HomeImportHero = memo(function HomeImportHero() {
   const archive = useArchive();
   if (!archive) {
