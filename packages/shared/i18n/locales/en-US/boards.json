@@ -1107,6 +1107,8 @@
       "boardGone": "Its board isn’t listed at your gym now. Move it or remove it.",
       "beacon": "Beacon {{end}}",
       "common": "Other devices can have the same name, so it only counts when the climber’s phone also knows it’s at your gym.",
+      "notAlone": "Doesn’t count alone",
+      "notAloneNote": "Other devices can have the same name as the ones marked “Doesn’t count alone”. They only count when the climber’s phone also knows it’s at your gym.",
       "options": "Options for {{device}}",
       "move": "Move",
       "remove": "Remove",

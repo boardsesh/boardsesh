@@ -1107,6 +1107,8 @@
       "boardGone": "Su plafón ya no figura en tu rocódromo. Muévela o quítala.",
       "beacon": "Baliza {{end}}",
       "common": "Otros dispositivos pueden tener el mismo nombre, así que solo cuenta cuando el teléfono también sabe por otra señal que está en tu rocódromo.",
+      "notAlone": "No cuenta por sí solo",
+      "notAloneNote": "Otros dispositivos pueden tener el mismo nombre que los marcados como «No cuenta por sí solo». Solo cuentan cuando el teléfono también sabe por otra señal que está en tu rocódromo.",
       "options": "Opciones de {{device}}",
       "move": "Mover",
       "remove": "Quitar",

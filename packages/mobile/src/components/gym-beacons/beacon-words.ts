@@ -4,6 +4,7 @@ import type { GymBeacon } from '../../lib/gym-beacons/gym-beacon-requests';
 import type { GymBeaconTrouble } from '../../lib/gym-beacons/gym-beacon-trouble';
 import type { HeardDevice } from '../../lib/gym-beacons/heard-devices';
 import type { RssiStrength } from '../../lib/ble/rssi-strength';
+import type { IconName } from '../icon-map';
 
 /** What staff read when a change did not go through. `offline`: nothing was sent. */
 export type BeaconChangeTrouble = GymBeaconTrouble | 'offline';
@@ -32,6 +33,9 @@ export function useStrengthWords(): Record<RssiStrength, string> {
     weak: t('mobile.gymBeacons.strength.weak'),
   };
 }
+
+/** Any kind of device can be known by its name, so only one that says it is a TV looks like one. */
+export const deviceIcon = (title: string): IconName => (/\btv\b/i.test(title) ? 'tv' : 'bluetooth');
 
 /** What a device is called on screen. A beacon without a name goes by the end of its ID, which is the part that differs. */
 export function useDeviceTitle(): (device: GymBeacon | HeardDevice) => string {

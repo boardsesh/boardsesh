@@ -1107,6 +1107,8 @@
       "boardGone": "Das Board dazu ist nicht mehr bei deiner Halle gelistet. Verschieb das Gerät oder entfern es.",
       "beacon": "Beacon {{end}}",
       "common": "Andere Geräte können genauso heißen. Deshalb zählt es nur, wenn das Handy auch anders erkennt, dass es in deiner Halle ist.",
+      "notAlone": "Zählt nicht allein",
+      "notAloneNote": "Andere Geräte können genauso heißen wie die mit „Zählt nicht allein“. Sie zählen nur, wenn das Handy auch anders erkennt, dass es in deiner Halle ist.",
       "options": "Optionen für {{device}}",
       "move": "Verschieben",
       "remove": "Entfernen",

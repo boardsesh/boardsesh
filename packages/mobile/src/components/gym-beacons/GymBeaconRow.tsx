@@ -11,7 +11,7 @@ import { BOARD_MENU_BUTTON_SIZE } from '../board-discovery/board-menu-metrics';
 import { Icon } from '../Icon';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
-import { useDeviceTitle } from './beacon-words';
+import { deviceIcon, useDeviceTitle } from './beacon-words';
 
 /** What the last check said about a device. Null before one, and while it is still listening for it. */
 export type BeaconCheck = 'heard' | 'notHeard' | null;
@@ -33,9 +33,10 @@ export const GymBeaconRow = memo(function GymBeaconRow({
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
   const title = useDeviceTitle()(beacon);
+  const icon = deviceIcon(title);
   const art = useMemo(
-    () => <Icon name={beacon.kind === 'NAME' ? 'tv' : 'bluetooth'} size={22} color={systemColors.secondaryLabel} />,
-    [beacon.kind, systemColors.secondaryLabel],
+    () => <Icon name={icon} size={22} color={systemColors.secondaryLabel} />,
+    [icon, systemColors.secondaryLabel],
   );
   const lostItsBoard = beacon.place === 'BOARD' && !beacon.board;
   const place = beacon.board
@@ -70,7 +71,7 @@ export const GymBeaconRow = memo(function GymBeaconRow({
           )}
           {beacon.needsSecondSign ? (
             <Text variant="footnote" tone="secondary">
-              {t('mobile.gymBeacons.common')}
+              {t('mobile.gymBeacons.notAlone')}
             </Text>
           ) : null}
         </View>

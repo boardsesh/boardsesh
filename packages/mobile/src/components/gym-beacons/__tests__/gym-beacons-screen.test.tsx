@@ -22,6 +22,8 @@ import {
 import { BOARDSESH_BEACON_NAMESPACE } from '@boardsesh/gym-beacons';
 import { onItsWay, refused, settled, sheet, tap, text } from '../../moderation/__tests__/queue-on-screen';
 
+const ALONE = 'Doesn’t count alone';
+
 describe('who gets in', () => {
   it.each([
     ['the flag is off', { isOn: false }],
@@ -55,9 +57,10 @@ describe('the gym’s devices', () => {
   it('say where they stand, and which ones need a second sign', async () => {
     await open(SAVED_BEACON, SAVED_TV);
     expect(row('Beacon e5f6').textContent).toContain('Next to The Kilter');
-    expect(row('Beacon e5f6').textContent).not.toContain(COMMON);
+    expect(row('Beacon e5f6').textContent).not.toContain(ALONE);
     expect(row(TV).textContent).toContain('At reception');
-    expect(row(TV).textContent).toContain(COMMON);
+    expect(row(TV).textContent).toContain(ALONE);
+    expect(text()).toContain(COMMON);
   });
 
   it('say so when their board is gone', async () => {

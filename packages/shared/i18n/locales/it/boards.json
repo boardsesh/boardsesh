@@ -1107,6 +1107,8 @@
       "boardGone": "Il suo pannello non risulta più nella tua palestra. Spostalo o rimuovilo.",
       "beacon": "Beacon {{end}}",
       "common": "Altri dispositivi possono avere lo stesso nome, quindi conta solo se il telefono capisce anche in un altro modo di essere nella tua palestra.",
+      "notAlone": "Da solo non conta",
+      "notAloneNote": "Altri dispositivi possono avere lo stesso nome di quelli con «Da solo non conta». Contano solo se il telefono capisce anche in un altro modo di essere nella tua palestra.",
       "options": "Opzioni per {{device}}",
       "move": "Sposta",
       "remove": "Rimuovi",

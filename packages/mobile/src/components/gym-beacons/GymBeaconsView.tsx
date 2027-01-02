@@ -85,6 +85,9 @@ export function GymBeaconsView({
           ))}
         </InsetGroupedList>
       </PostHogMaskView>
+      {beacons.some(({ needsSecondSign }) => needsSecondSign) ? (
+        <CompFootnote>{t('mobile.gymBeacons.notAloneNote')}</CompFootnote>
+      ) : null}
       {isListeningBlock(status) ? (
         <ListeningBlockNotice block={status} onRetry={onCheck} />
       ) : (

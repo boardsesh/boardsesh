@@ -18,7 +18,7 @@ import { groupedCellPosition, type GroupedCellPosition } from '../gym-page/gym-p
 import { Icon } from '../Icon';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
-import { useDeviceTitle, useStrengthWords } from './beacon-words';
+import { deviceIcon, useDeviceTitle, useStrengthWords } from './beacon-words';
 import { isListeningBlock } from './GymBeaconsView';
 import { ListeningBlockNotice } from './ListeningBlockNotice';
 
@@ -81,40 +81,44 @@ export const BeaconListenStep = memo(function BeaconListenStep({
                 {t('mobile.gymBeacons.listen.android')}
               </Text>
             ) : null}
+            <View style={styles.actions}>
+              {status === 'listening' ? (
+                <View style={styles.listening}>
+                  <ActivityIndicator />
+                  <Text variant="subheadline" tone="secondary">
+                    {t('mobile.gymBeacons.listen.listening')}
+                  </Text>
+                </View>
+              ) : null}
+              {status === 'over' || status === 'stopped' ? (
+                <Button
+                  title={t('mobile.gymBeacons.listen.again')}
+                  variant="tonal"
+                  size="small"
+                  onPress={onListen}
+                  testID="gym-beacon-listen-again"
+                />
+              ) : null}
+              <View style={styles.newBeacon}>
+                <Button
+                  title={t('mobile.gymBeacons.newId.start')}
+                  variant="text"
+                  size="small"
+                  onPress={onNewBeacon}
+                  testID="gym-beacon-new-id"
+                />
+              </View>
+            </View>
           </View>
         }
         ListFooterComponent={
           <View style={styles.footer}>
             {isListeningBlock(status) ? <ListeningBlockNotice block={status} onRetry={onListen} /> : null}
-            {status === 'listening' ? (
-              <View style={styles.listening}>
-                <ActivityIndicator />
-                <Text variant="subheadline" tone="secondary">
-                  {t('mobile.gymBeacons.listen.listening')}
-                </Text>
-              </View>
-            ) : null}
             {status === 'over' && devices.length === 0 ? (
               <Text variant="subheadline" tone="secondary" style={styles.centered}>
                 {t('mobile.gymBeacons.listen.none')}
               </Text>
             ) : null}
-            {status === 'over' || status === 'stopped' ? (
-              <Button
-                title={t('mobile.gymBeacons.listen.again')}
-                variant="tonal"
-                size="medium"
-                onPress={onListen}
-                testID="gym-beacon-listen-again"
-              />
-            ) : null}
-            <Button
-              title={t('mobile.gymBeacons.newId.start')}
-              variant="text"
-              size="medium"
-              onPress={onNewBeacon}
-              testID="gym-beacon-new-id"
-            />
           </View>
         }
       />
@@ -138,10 +142,10 @@ const HeardDeviceRow = memo(function HeardDeviceRow({ device, position, isAdded,
   const { systemColors } = useTheme();
   const title = useDeviceTitle()(device);
   const strength = useStrengthWords()[classifyRssiStrength(device.rssi)];
-  const { kind } = device;
+  const icon = deviceIcon(title);
   const art = useMemo(
-    () => <Icon name={kind === 'name' ? 'tv' : 'bluetooth'} size={22} color={systemColors.secondaryLabel} />,
-    [kind, systemColors.secondaryLabel],
+    () => <Icon name={icon} size={22} color={systemColors.secondaryLabel} />,
+    [icon, systemColors.secondaryLabel],
   );
   const pick = () => {
     hapticLight();
@@ -167,6 +171,9 @@ const HeardDeviceRow = memo(function HeardDeviceRow({ device, position, isAdded,
 const styles = StyleSheet.create({
   list: { flex: 1 },
   header: { gap: spacing[2], paddingHorizontal: spacing[4], paddingVertical: spacing[3] },
+  // In the header: a gym can have more devices around than fit on the screen.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
+  newBeacon: { marginStart: 'auto' },
   footer: { alignItems: 'center', gap: spacing[3], padding: spacing[4] },
   listening: { flexDirection: 'row', alignItems: 'center', gap: spacing[2] },
   centered: { textAlign: 'center' },

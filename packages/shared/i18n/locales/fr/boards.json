@@ -1107,6 +1107,8 @@
       "boardGone": "Sa board ne figure plus dans ta salle. Déplace-la ou retire-la.",
       "beacon": "Balise {{end}}",
       "common": "D’autres appareils peuvent porter le même nom. Celui-ci ne compte donc que si un autre signe montre au téléphone qu’il est dans ta salle.",
+      "notAlone": "Ne compte pas seul",
+      "notAloneNote": "D’autres appareils peuvent porter le même nom que ceux marqués « Ne compte pas seul ». Ils ne comptent que si un autre signe montre au téléphone qu’il est dans ta salle.",
       "options": "Options pour {{device}}",
       "move": "Déplacer",
       "remove": "Retirer",
