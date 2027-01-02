@@ -541,7 +541,8 @@ switch with native ↑/↓ buttons (the toggle row's Android-only `actions`). It
 
 Home's board sheet (`HomeBoardSwitcher`) is opened from UIKit's title view, out of reach of any
 context on the screen, so its phase (open, closing, closed) is a module store. Search, + and Sign in
-in it open a route, each from `onFullyDismissed`.
+in it open a route, each from `onFullyDismissed`. A native sheet stays on top when a link opens another screen under
+it, so this one closes itself when the route in sight changes.
 
 ## The decision tree
 

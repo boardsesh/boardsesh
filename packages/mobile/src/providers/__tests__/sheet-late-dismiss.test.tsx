@@ -129,3 +129,18 @@ it('says a sheet is on the screen until a slow dismiss is over', () => {
   sheets.notifyFullyDismissed('only');
   expect(publishSheetVisibility).toHaveBeenLastCalledWith(false);
 });
+
+it('opens the next sheet also when what waited for this one throws', () => {
+  const first = sheet('first');
+  first.onFullyDismissed.mockImplementation(() =>
+    sheets.whenGone(() => {
+      throw new Error('broken');
+    }),
+  );
+  const next = sheet('next');
+  open('first');
+  sheets.setDesiredOpen('next', true);
+  vi.advanceTimersByTime(SHEET_SETTLE_MS);
+  expect(() => vi.advanceTimersByTime(LATE_DISMISS_HOLD_MS)).toThrow('broken');
+  expect(next.present).toHaveBeenCalledOnce();
+});

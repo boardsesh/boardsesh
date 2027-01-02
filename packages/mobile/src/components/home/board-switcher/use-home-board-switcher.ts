@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { gymArrivalDismissed, gymArrivalSwitched } from '@boardsesh/analytics';
@@ -189,6 +189,8 @@ export function useHomeBoardSwitcher(anchor: UserBoard, question: SwitcherQuesti
     afterClose.current = () => afterTitleDraws(go);
     closeHomeBoardSwitcher();
   }, []);
+  // Gone before iOS was done with the sheet, as on a sign-out: then nothing opens.
+  useEffect(() => () => void (afterClose.current = null), []);
   const closeAfterPick = useCallback(
     (board: UserBoard) => {
       if (found === null) {

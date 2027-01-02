@@ -33,3 +33,11 @@ export type GroupState = {
 /** A sheet of this group may still be on the screen. */
 export const isOnScreen = ({ presentedId, inFlight, lateDismiss }: GroupState) =>
   presentedId !== null || inFlight !== null || lateDismiss !== null;
+
+/** Ends the wait for a late dismiss. Returns what waited for it, for the caller to run. */
+export function takeLateDismiss(state: GroupState): (() => void)[] {
+  const late = state.lateDismiss;
+  clearTimeout(late?.timer);
+  state.lateDismiss = null;
+  return late?.whenGone ?? [];
+}
