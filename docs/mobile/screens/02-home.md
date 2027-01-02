@@ -87,15 +87,18 @@ The pill and the tiles under it read the board from one hook, `useHomeBoardState
 
 ### The board sheet
 
-`components/home/board-switcher/` is the sheet under the pill: **Boards**, with ✕ leading, and search and + trailing. Both open the board picker (`/boards`, back to Home), once the sheet is gone. `HomeBoardSwitcherSheetView` draws every state from props, `useHomeBoardSwitcher` fills them, and the stories are `dev/stories/home-board-switcher--*`. The pill opens it through a small store (`home-board-switcher-store.ts`), as no context reaches UIKit's title view. Nothing is mounted or asked for before the first tap.
+`components/home/board-switcher/` is the sheet under the pill: **Boards**, with ✕ leading, and search and + trailing. Both open the board picker (`/boards`, back to Home), once the sheet is gone and the bar has drawn the board it held (#6619). `HomeBoardSwitcherSheetView` draws every state from props, `useHomeBoardSwitcher` fills them, and the stories are `dev/stories/home-board-switcher--*`. The pill opens it through a small store (`home-board-switcher-store.ts`), as no context reaches UIKit's title view. Nothing is mounted or asked for before the first tap.
 
 - **This gym's boards** come first, as covers under the gym's name, with the board you're on first. It has a ring, a check and the selected state. Only with two boards or more at the gym. The list is `useGymBoards`, which the drawer host already keeps warm.
-- **Your other boards** are rows: the climber's own (`useMyBoards`, the first 20), without the ones above. Without the gym's row it is one list, "Your boards", and the board you're on leads it.
+- **Your other boards** are rows: the climber's own (`useMyBoards`, the first 20), without the ones above. With more than that, **See all your boards** ends the list and opens the picker. Without the gym's row it is one list, "Your boards", and the board you're on leads it.
 - **A row says** the name as the pill does, then the gym, the location on its record or the size, and the angle a switch lands on (what the board was last set to on this phone). Two boards that would read the same get their size. The angle is never cut.
-- **A tap** switches (`useSwitchBoard`, `source: 'home_switcher'`) and closes the sheet. On the board you're on it only closes. Nothing in the sheet moves but the mark, also while it closes. A session keeps running and the crew is not told, as with a pick in the board picker.
-- **When it fails** the sheet stays open and says so under the bar. A toast would be behind it.
+- **A tap** switches (`useSwitchBoard`, `source: 'home_switcher'`) and closes the sheet. On the board you're on it only closes. Nothing in the sheet moves but the mark, also while it closes. A switch lets go of a board that a climb was opened on, and a screen reader says the new board once the sheet is gone.
+- **In a session** a move to another board at the same gym tells the crew, as the board presence sheet does (`useSessionBoardBroadcast`). A move to another place doesn't: the climber has left the crew's room. The session keeps running in both.
+- **When it fails** the sheet stays open and says so under the bar. A toast would be behind it. A switch that a sign-out dropped says nothing.
 - **Without a signal** it lists what it has read before. When it never read the climber's boards, it lists the ones downloaded to this phone and says why, or says that the others come back with the signal.
 - **Large text:** from AX1 this gym's boards are rows too.
+- **Height** (`switcher-sheet-height.ts`): it opens at 57% of the screen, or taller where a small phone needs it for this gym's boards and two others. On iOS it drags to the large height. Material has only half and full height, so on Android the sheet follows its list up to that 57%, and a longer list scrolls in it.
+- **Closing:** the store goes `closing` → `closed` when the sheet has left the screen, whoever closed it. A sheet closed from outside (`dismissAllAndWait`, for a video opened from a push) skips `closing`. The pill holds the last board until `closed`, so every way out has to end there.
 
 ### Jump back in
 

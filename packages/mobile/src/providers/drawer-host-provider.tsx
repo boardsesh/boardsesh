@@ -86,6 +86,7 @@ import {
   resolveSplitRouteClose,
 } from '../lib/phone-split-player';
 import { usePhoneSplitPaneTaken } from '../components/navigation/phone-split-pane-slot';
+import { useSessionBoardBroadcast } from './use-session-board-broadcast';
 import { useQueueSnackbar } from './queue-snackbar-provider';
 import { useBoardPresenceControls, type ResolveBoardUuidArgs } from './board-presence-provider';
 import { boardUuidOrNull } from '../lib/boards/board-identity';
@@ -262,6 +263,9 @@ type DrawerHostValue = {
    *  platter. `climbUuid` asks for that climb's grade per angle; leave it out
    *  for a climb drawn on another board. No-op on a fixed-angle board. */
   openAnglePicker: (climbUuid?: string) => void;
+  /** Lets go of the board a climb was opened on. For a switch made outside the
+   *  host: left pinned, every drawer surface keeps drawing the board they left. */
+  clearBoardOverride: () => void;
   /** Props for the tablet shell's right-column PlayDrawer pane (regular width) and
    *  the iPhone Duo's split pane; null while no board is resolved. Consumed by
    *  `IpadPlayPane`. Where that pane is up, `openPlayDrawer` drives it instead of
@@ -1140,16 +1144,12 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     dismissQueueSheetAndWait,
   });
 
-  const sessionIdRef = useRef(sessionId);
-  sessionIdRef.current = sessionId;
-  const broadcastSwitchedBoardPath = useCallback(
-    (board: UserBoard) => {
-      if (sessionIdRef.current === null) {
-        return;
-      }
-      void setSessionBoardPath(buildSessionBoardPath(board));
-    },
-    [setSessionBoardPath],
+  const broadcastSwitchedBoardPath = useSessionBoardBroadcast();
+  const sharedIdRef = useRef(sharedId);
+  sharedIdRef.current = sharedId;
+  const clearBoardOverride = useCallback(
+    () => setOverrideState((current) => (current?.sharedId === sharedIdRef.current ? null : current)),
+    [],
   );
 
   // Hop to another board. The sheet's own list of the gym's walls, the player's
@@ -1164,16 +1164,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
     source: 'presence_sheet_sibling',
     // A deliberate hop outranks a pinned foreign climb. Left live, every drawer
     // surface would keep rendering the board they just walked away from.
-    onSwitched: () => setOverrideState((current) => (current?.sharedId === sharedId ? null : current)),
-    // Peers keep whatever board the session was created on unless told
-    // otherwise, so a silent hop leaves the crew lighting an empty wall. The
-    // NAMED path, never the positional tuple: the tuple mints every later
-    // joiner a private board row.
-    //
-    // Reads the session through a ref rather than closing over it, so this keeps
-    // one identity — and so does `switchBoard`. An inline arrow here would mint a
-    // new `switchBoard` every render, which is exactly how a handler that lists
-    // it as a dependency ends up holding a stale one.
+    onSwitched: clearBoardOverride,
     broadcastBoardPath: broadcastSwitchedBoardPath,
     inSession: sessionId !== null,
     // Reported, not inferred: a hop made with a live link is a different event
@@ -1412,6 +1403,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       openQueueSheet,
       openBoardSheet,
       openAnglePicker,
+      clearBoardOverride,
       playDrawerPaneProps,
       boardPanelProps,
       usesDetailPane,
@@ -1427,6 +1419,7 @@ export function DrawerHostProvider({ children }: { children: ReactNode }) {
       openQueueSheet,
       openBoardSheet,
       openAnglePicker,
+      clearBoardOverride,
       playDrawerPaneProps,
       boardPanelProps,
       usesDetailPane,

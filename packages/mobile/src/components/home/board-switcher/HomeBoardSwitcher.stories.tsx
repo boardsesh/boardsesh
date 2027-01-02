@@ -10,6 +10,7 @@ import {
   STORY_SWITCHER_OWN,
 } from '../../../dev/fixtures/home-board-switcher';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../../dev/stories/types';
+import { useStorySheetVisible } from '../../../dev/stories/use-story-sheet-visible';
 import { homeBoardSummary } from '../board-pill/home-board-summary';
 import { HomeStory } from '../Home.stories';
 import { homeSwitcherBoards } from './home-switcher-boards';
@@ -34,6 +35,7 @@ type Shown = {
   isGymLoading?: boolean;
   ownBoards?: UserBoard[];
   isLoadingOwn?: boolean;
+  hasMoreOwn?: boolean;
   note?: SwitcherNote;
   error?: string;
   isSignedOut?: boolean;
@@ -46,12 +48,14 @@ function SwitcherStory({
   isGymLoading = false,
   ownBoards = STORY_SWITCHER_OWN,
   isLoadingOwn = false,
+  hasMoreOwn = false,
   note,
   error,
   isSignedOut = false,
   onReady,
   onError,
 }: Shown & StoryRenderControls) {
+  const isPageStill = useStorySheetVisible();
   const [isVisible, setIsVisible] = useState(true);
   const [current, setCurrent] = useState(anchor);
   const boards = useMemo(
@@ -76,9 +80,10 @@ function SwitcherStory({
         onError={onError}
       />
       <HomeBoardSwitcherSheetView
-        visible={isVisible}
+        visible={isVisible && isPageStill}
         boards={boards}
         isLoadingOwn={isLoadingOwn}
+        hasMoreOwn={hasMoreOwn}
         note={note ?? null}
         error={error ?? null}
         onSelect={setCurrent}
@@ -111,7 +116,10 @@ const stories: StoryModule = {
       anchor: STORY_SWITCHER_GARAGE,
       gymBoards: NONE,
     }),
-    manyBoards: sheet('Twenty boards elsewhere, and a long gym name', { ownBoards: STORY_SWITCHER_MANY }),
+    manyBoards: sheet('Twenty boards elsewhere and more behind a tap, and a long gym name', {
+      ownBoards: STORY_SWITCHER_MANY,
+      hasMoreOwn: true,
+    }),
     gymOnly: sheet('No boards outside the gym', { ownBoards: NONE }),
     onlyOne: sheet('One board and nothing else', {
       anchor: STORY_SWITCHER_GARAGE,

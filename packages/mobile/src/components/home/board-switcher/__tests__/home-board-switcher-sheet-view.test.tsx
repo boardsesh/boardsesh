@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
-const look = vi.hoisted(() => ({ fontScale: 1, variant: 'liquidGlass' }));
+const look = vi.hoisted(() => ({ fontScale: 1, variant: 'liquidGlass', os: 'ios', sheet: null as unknown }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', async () => {
@@ -14,19 +14,25 @@ vi.mock('react-native', async () => {
     renderItem: (info: { item: unknown }) => ReactNode;
     keyExtractor: (item: unknown) => string;
     ListFooterComponent?: ReactNode;
+    style?: unknown;
+    testID?: string;
   };
   return {
-    Platform: { OS: 'ios' },
+    Platform: {
+      get OS() {
+        return look.os;
+      },
+    },
     PlatformColor: (name: string) => name,
     DynamicColorIOS: (appearances: { light: string }) => appearances.light,
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
     useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: look.fontScale }),
     View: ({ children, testID, style }: { children?: ReactNode; testID?: string; style?: unknown }) =>
       createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(flattenStyle(style)) }, children),
-    FlatList: ({ data, renderItem, keyExtractor, ListFooterComponent }: ListProps) =>
+    FlatList: ({ data, renderItem, keyExtractor, ListFooterComponent, style, testID }: ListProps) =>
       createElement(
         'div',
-        null,
+        { 'data-testid': testID, 'data-style': JSON.stringify(flattenStyle(style)) },
         data.map((item) => createElement(Fragment, { key: keyExtractor(item) }, renderItem({ item }))),
         ListFooterComponent,
       ),
@@ -35,10 +41,13 @@ vi.mock('react-native', async () => {
 vi.mock('../../../../providers/theme-provider', () => ({
   useTheme: () => ({ variant: look.variant, systemColors: { accent: 'accent', label: 'label', fill: 'fill' } }),
 }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
 vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 34 }));
 vi.mock('../../../ModalSheet', () => ({
-  ModalSheet: ({ header, children }: { header: ReactNode; children: ReactNode }) =>
-    createElement('div', null, header, children),
+  ModalSheet: ({ header, children, ...props }: { header: ReactNode; children: ReactNode }) => {
+    look.sheet = props;
+    return createElement('div', null, header, children);
+  },
 }));
 vi.mock('../../../sheet-presentation', async () => ({
   BottomSheetFlatList: (await import('react-native')).FlatList,
@@ -105,6 +114,7 @@ vi.mock('../../../boards/BoardThumbnail', () => ({ BoardThumbnail: () => null })
 import { homeSwitcherBoards } from '../home-switcher-boards';
 import { HomeBoardSwitcherSheetView } from '../HomeBoardSwitcherSheetView';
 import { coverWidthFor } from '../SwitcherCovers';
+import { switcherDetent, switcherListMaxHeight } from '../switcher-sheet-height';
 
 const board = (uuid: string, name: string, gymName: string | null, angle: number) =>
   ({
@@ -137,6 +147,7 @@ const show = (more: Partial<ComponentProps<typeof HomeBoardSwitcherSheetView>> =
         rememberedAngles: {},
       }),
       isLoadingOwn: false,
+      hasMoreOwn: false,
       note: null,
       error: null,
       onSelect: taps.select,
@@ -153,6 +164,7 @@ const rows = () => screen.queryAllByTestId('home-board-switcher-row');
 
 beforeEach(() => {
   look.fontScale = 1;
+  look.os = 'ios';
 });
 afterEach(() => {
   cleanup();
@@ -211,6 +223,37 @@ it('says why boards are missing, and what to do', () => {
   cleanup();
   show({ note: { kind: 'downloaded', notice: 'pickerNoticeOfflineMode' } });
   expect(screen.getByText('mobile.offline.pickerNoticeOfflineMode')).toBeTruthy();
+});
+
+it('ends with the way to all their boards when there are more than it lists', () => {
+  show();
+  expect(screen.queryByText('mobile.home.boardSwitcher.allBoards')).toBeNull();
+  cleanup();
+  show({ hasMoreOwn: true });
+  const more = screen.getByText('mobile.home.boardSwitcher.allBoards');
+  expect(rows()[0].compareDocumentPosition(more)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  fireEvent.click(more);
+  expect(taps.picker).toHaveBeenCalledOnce();
+});
+
+it('opens on the gym’s boards and two others, and drags to the large height', () => {
+  show();
+  // 57% of 844, and iOS adds the 34 under it.
+  expect(look.sheet).toMatchObject({ snapPoints: [447, '90%'], androidContentSized: true });
+  expect(screen.getByTestId('home-board-switcher').dataset.style).toBe('{}');
+  cleanup();
+  look.os = 'android';
+  show();
+  // Without the drag handle and the top bar.
+  expect(screen.getByTestId('home-board-switcher').dataset.style).toBe(JSON.stringify({ maxHeight: 481 - 48 - 56 }));
+});
+
+it('opens as tall as two boards need on a small phone, and large on a phone on its side', () => {
+  const small = switcherDetent({ width: 375, height: 667 }, 0) ?? 0;
+  expect(small / 667).toBeGreaterThan(0.6);
+  expect(small / 667).toBeLessThan(0.75);
+  expect(switcherDetent({ width: 874, height: 402 }, 21)).toBeNull();
+  expect(switcherListMaxHeight({ width: 915, height: 412 })).toBeLessThan(412 * 0.8);
 });
 
 it('shows a failed switch', () => {

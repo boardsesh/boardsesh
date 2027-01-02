@@ -14,9 +14,12 @@ export type HomeBoardSwitcherState =
 
 const CLOSED = { phase: 'closed', anchor: null } as const;
 let current: HomeBoardSwitcherState = CLOSED as HomeBoardSwitcherState;
+/** Opened again on its way out. The end of that first close is not the end of this sheet. */
+let isReopened = false;
 const listeners = new Set<() => void>();
 
 function set(next: HomeBoardSwitcherState): void {
+  isReopened = current.phase === 'closing' && next.phase === 'open';
   current = next;
   for (const listener of listeners) {
     listener();
@@ -34,18 +37,20 @@ export function closeHomeBoardSwitcher(): void {
   }
 }
 
-/** The sheet is off screen. False when it was opened again on its way out, so it stays. */
+/**
+ * The sheet is off screen. False when it was opened again on its way out, so it stays. Otherwise an open sheet was
+ * closed from outside (`dismissAllAndWait`, for a page that opens over the app), which says so only after this.
+ */
 export function settleHomeBoardSwitcher(): boolean {
-  if (current.phase === 'open') {
+  if (isReopened) {
+    isReopened = false;
     return false;
   }
-  if (current.phase === 'closing') {
-    set(CLOSED);
-  }
+  resetHomeBoardSwitcher();
   return true;
 }
 
-/** Its screen is gone, and the sheet with it. */
+/** The sheet is gone, or its screen with it. */
 export function resetHomeBoardSwitcher(): void {
   if (current.phase !== 'closed') {
     set(CLOSED);
