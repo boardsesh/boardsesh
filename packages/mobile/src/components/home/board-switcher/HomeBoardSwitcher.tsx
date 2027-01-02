@@ -1,7 +1,9 @@
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ArrivalAskHost } from '../../../lib/gym-arrival/arrival-actions';
+import { useSegmentsInSight } from '../../../lib/see-through-screen';
 import {
+  closeHomeBoardSwitcher,
   getHomeBoardSwitcher,
   resetHomeBoardSwitcher,
   useHomeBoardSwitcherState,
@@ -42,5 +44,15 @@ function OpenSwitcher({
   question: SwitcherQuestion | null;
   isOpen: boolean;
 }) {
+  // A link can open another screen under it. Its own screen stays mounted then, and a native sheet stays on top
+  // of everything. This is no answer, so unlike the sheet's own ways out it leaves the visit alone.
+  const route = useSegmentsInSight().join('/');
+  const openedOn = useRef(route);
+  useEffect(() => {
+    if (openedOn.current !== route) {
+      openedOn.current = route;
+      closeHomeBoardSwitcher();
+    }
+  }, [route]);
   return <HomeBoardSwitcherSheetView visible={isOpen} {...useHomeBoardSwitcher(anchor, question)} />;
 }

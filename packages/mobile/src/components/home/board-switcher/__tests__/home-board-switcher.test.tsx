@@ -18,6 +18,7 @@ const phone = vi.hoisted(() => ({
   sessionId: null as string | null,
   accepted: true as boolean | Promise<boolean>,
   hidden: '',
+  segments: ['(tabs)', 'home'],
 }));
 const calls = vi.hoisted(() => ({
   setActiveBoard: vi.fn(),
@@ -37,6 +38,7 @@ const sheet = vi.hoisted(() => ({ props: null as unknown }));
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: calls.push, navigate: calls.navigate, dismissTo: vi.fn() }),
 }));
+vi.mock('../../../../lib/see-through-screen', () => ({ useSegmentsInSight: () => phone.segments }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string, values?: { board: string }) => (values ? `${key} ${values.board}` : key) }),
 }));
@@ -102,6 +104,7 @@ vi.mock('../../../../lib/haptics', () => ({ hapticSelection: calls.haptic }));
 vi.mock('../../../../lib/error-reporting', () => ({ reportError: vi.fn() }));
 
 import {
+  closeHomeBoardSwitcher,
   getHomeBoardSwitcher,
   openHomeBoardSwitcher,
   resetHomeBoardSwitcher,
@@ -147,6 +150,7 @@ beforeEach(() => {
     sessionId: null,
     accepted: true,
     hidden: '',
+    segments: ['(tabs)', 'home'],
   });
   sheet.props = null;
 });
@@ -321,6 +325,32 @@ describe('when the app asks which board they are at', () => {
     close();
     expect(calls.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/climbs' } }]]);
     expect(calls.dismissArrival).not.toHaveBeenCalled();
+  });
+
+  it('closes when a link opens another screen, which is no answer', async () => {
+    const view = render(createElement(HomeBoardSwitcher, { host: 'home' }));
+    act(() => openHomeBoardSwitcher(KILTER, { arrival, host: 'home' } as unknown as SwitcherQuestion));
+    expect(phase()).toBe('open');
+    phone.segments = ['(tabs)', 'climbs', '[climbUuid]'];
+    // The same host in other words, so that it draws again.
+    view.rerender(createElement(HomeBoardSwitcher));
+    expect(shown().visible).toBe(false);
+    close();
+    expect(phase()).toBe('closed');
+    expect(calls.dismissArrival).not.toHaveBeenCalled();
+    expect(calls.track).not.toHaveBeenCalled();
+    expect(calls.navigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves them on that screen when a pick was still on its way', async () => {
+    let accept = (_accepted: boolean): void => {};
+    phone.accepted = new Promise((resolve) => (accept = resolve));
+    await ask();
+    await tap(FITS[1]);
+    act(() => closeHomeBoardSwitcher());
+    await act(async () => accept(true));
+    act(() => shown().onFullyDismissed());
+    expect(calls.navigate).not.toHaveBeenCalled();
   });
 
   it('is drawn by the screen that asked, and the other one leaves it alone as it goes', async () => {

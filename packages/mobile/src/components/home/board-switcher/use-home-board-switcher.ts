@@ -165,8 +165,11 @@ export function useHomeBoardSwitcher(anchor: UserBoard, question: SwitcherQuesti
         const event = gymArrivalSwitched({ evidence: found.evidence, surface: 'sheet' });
         track(event.name, event.properties);
       }
-      // Where they were going. From the sheet on Climbs itself this changes nothing.
-      closeThen(() => router.navigate('/(tabs)/climbs'));
+      // Where they were going, unless they closed it or a link took them elsewhere meanwhile. From the sheet on
+      // Climbs itself this changes nothing.
+      if (getHomeBoardSwitcher().phase === 'open') {
+        closeThen(() => router.navigate('/(tabs)/climbs'));
+      }
     },
     [found, closeThen, router],
   );
