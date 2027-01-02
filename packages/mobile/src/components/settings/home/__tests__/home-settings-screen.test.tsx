@@ -379,14 +379,14 @@ describe('HomeSettingsScreen', () => {
     expect(settings.values.get('homeSectionsV2')).toBeNull();
   });
 
-  it('shows Climbs for an unknown stored start-up tab, and saves a new one once, reporting it once', () => {
+  it('shows Home for an unknown stored start-up tab, and saves a new one once, reporting it once', () => {
     settings.values.set('startupScreen', 'profile');
     render(createElement(HomeSettingsScreen));
-    expect(segmented('startupScreen').selectedKey).toBe('climbs');
-    act(() => segmented('startupScreen').onSelect('home'));
-    expect(settings.values.get('startupScreen')).toBe('home');
     expect(segmented('startupScreen').selectedKey).toBe('home');
-    act(() => segmented('startupScreen').onSelect('home'));
-    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'startupScreen', value: 'home' }]);
+    act(() => segmented('startupScreen').onSelect('climbs'));
+    expect(settings.values.get('startupScreen')).toBe('climbs');
+    expect(segmented('startupScreen').selectedKey).toBe('climbs');
+    act(() => segmented('startupScreen').onSelect('climbs'));
+    expect(settingChangedCalls()).toEqual([{ page: 'homeScreen', key: 'startupScreen', value: 'climbs' }]);
   });
 });

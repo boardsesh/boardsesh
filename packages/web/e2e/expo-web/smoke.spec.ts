@@ -192,8 +192,7 @@ test.describe('expo-web smoke', () => {
   test('home feed renders WASM board thumbnails; climbs tab shows the follow-your-wall state', async ({ page }) => {
     const fatalErrors = collectFatalConsoleErrors(page);
     await ensureSignedIn(page);
-    // The app opens on Climbs (`getAppEntryTab`), so the feed needs a tap.
-    await tabButton(page, 'Home').click();
+    // The app opens on Home (`getAppEntryTab`), so the feed needs no tap.
     // WASM overlay renders resolve to blob: object URLs inside expo-image
     // <img>s — the Home feed's session cards carry them without any board
     // context.
