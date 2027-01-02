@@ -431,6 +431,9 @@ export type SessionDetail = {
   voteScore: number;
   commentCount: number;
   healthKitWorkoutId?: string | null;
+  /** Only on the session screen of the app, and not from an older backend. So is the gym. */
+  videos?: ClimbVideo[];
+  gymName?: string | null;
 };
 
 export type SessionLiveStats = {
