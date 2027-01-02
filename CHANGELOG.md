@@ -8,6 +8,10 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- The app now opens on Home, with your board, your week and your projects up front. Prefer Climbs? Pick it in Settings › Home. ([#9747](https://github.com/boardsesh/boardsesh/pull/9747))
+- Home has more colour: every shelf of climbs now has its own look ([#9757](https://github.com/boardsesh/boardsesh/pull/9757))
+  Back to your projects is a shelf you can swipe, with your tries and the last day you were on it
+  Trending, New, Climb later and New Verified climbs show up to ten climbs each
 - Your board now sits at the top of Home. Tap it to change boards, and get to your week and your projects with less scrolling. ([#9750](https://github.com/boardsesh/boardsesh/pull/9750))
 
 ## 2027-01-01
