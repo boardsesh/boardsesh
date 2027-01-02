@@ -173,9 +173,10 @@ describe('BoardThumbnail', () => {
   });
 
   it.each([
-    ['tall', 700, 1000, 111, 111 / 0.7],
-    ['wide', 1000, 700, 122 / 0.7, 122],
-  ])('fills a cover with a %s board and crops the rest', (_shape, boardWidth, boardHeight, width, height) => {
+    ['tall', 700, 1000, 122 * 0.7, 122],
+    ['wide', 1000, 700, 111, 111 * 0.7],
+    ['10x12 home wall', 1080, 1350, 122 * 0.8, 122],
+  ])('shows the whole of a %s board in a cover', (_shape, boardWidth, boardHeight, width, height) => {
     ctrl.renderData = { boardWidth, boardHeight, backgroundImageKeys: ['kilter/original.png'] };
     const { container } = render(<BoardThumbnail board={KILTER} size={{ width: 111, height: 122 }} shape="cover" />);
     expect(styleOf(container.firstElementChild)).toMatchObject({

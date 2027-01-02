@@ -38,6 +38,17 @@ export const STORY_SWITCHER_KILTER = storyUserBoard('kilter-original-12x12', {
   angle: 40,
   ...SHARMA,
 });
+/** A tall wall, a wide one and the 10x12 home wall: a cover shows each of them whole. */
+export const STORY_SWITCHER_SHAPES: UserBoard[] = [
+  storyUserBoard('kilter-homewall-10x12', {
+    uuid: 'story-shape-homewall',
+    name: 'Homewall 10x12',
+    angle: 40,
+    ...SHARMA,
+  }),
+  storyUserBoard('moonboard-2016', { uuid: 'story-shape-moon', name: 'MoonBoard 2016', angle: 40, ...SHARMA }),
+  storyUserBoard('kilter-homewall-7x10', { uuid: 'story-shape-small', name: 'Homewall 7x10', angle: 30, ...SHARMA }),
+];
 /** The boards at the gym of `STORY_SWITCHER_KILTER`. */
 export const STORY_SWITCHER_GYM: UserBoard[] = [
   STORY_SWITCHER_KILTER,

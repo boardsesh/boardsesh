@@ -8,6 +8,7 @@ import {
   STORY_SWITCHER_KILTER,
   STORY_SWITCHER_MANY,
   STORY_SWITCHER_OWN,
+  STORY_SWITCHER_SHAPES,
 } from '../../../dev/fixtures/home-board-switcher';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../../dev/stories/types';
 import { useStorySheetVisible } from '../../../dev/stories/use-story-sheet-visible';
@@ -112,6 +113,11 @@ const stories: StoryModule = {
   stories: {
     default: sheet('Three boards at the gym, two elsewhere'),
     bigGym: sheet('More boards at the gym than fit, and long names', { gymBoards: STORY_SWITCHER_BIG_GYM }),
+    shapes: sheet('Boards of different shapes, each shown whole', {
+      anchor: STORY_SWITCHER_SHAPES[0],
+      gymBoards: STORY_SWITCHER_SHAPES,
+      ownBoards: STORY_SWITCHER_SHAPES,
+    }),
     homeWall: sheet('On a board with no others at its gym: one list', {
       anchor: STORY_SWITCHER_GARAGE,
       gymBoards: NONE,

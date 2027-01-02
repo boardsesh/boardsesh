@@ -29,13 +29,13 @@ export type BoardThumbnailBoard = {
 /**
  * `slot` fits the whole board inside the slot. `circle` is a round window onto
  * the middle of it, for a square `size`: small enough that a whole board would
- * be a smudge, so it shows holds and no edge. `cover` fills a rounded tile with
- * the board and crops what sticks out, for a row of boards that should be the
- * same size.
+ * be a smudge, so it shows holds and no edge. `cover` is a rounded tile with the
+ * whole board in the middle, for a row of boards that should be the same size:
+ * nothing is cropped, and the hairline goes round the tile.
  */
 export type BoardThumbnailShape = 'slot' | 'circle' | 'cover';
-/** How far each window looks in: 1 fits the board's short side to it. */
-const WINDOW_ZOOM = { circle: 2, cover: 1 } as const;
+/** How far the circle looks in: 1 fits the board's short side to it. */
+const CIRCLE_ZOOM = 2;
 
 /** What the slot shows when there is no art: a camera for a spray wall, the boards glyph otherwise. */
 export type BoardThumbnailPlaceholder = 'camera' | 'boards';
@@ -99,14 +99,14 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
     if (aspectRatio === null || !(aspectRatio > 0)) {
       return null;
     }
-    if (shape !== 'slot') {
-      const width = WINDOW_ZOOM[shape] * Math.max(slotWidth, slotHeight * aspectRatio);
+    if (shape === 'circle') {
+      const width = CIRCLE_ZOOM * Math.max(slotWidth, slotHeight * aspectRatio);
       return { width, height: width / aspectRatio, flexShrink: 0 };
     }
     // Each side clamped on its own, so the side that fills the slot is exact.
     const width = Math.min(slotWidth, slotHeight * aspectRatio);
     const height = Math.min(slotHeight, slotWidth / aspectRatio);
-    return { width, height, ...corner };
+    return shape === 'cover' ? { width, height } : { width, height, ...corner };
   }, [aspectRatio, slotWidth, slotHeight, corner, shape]);
   const borderStyle = useMemo(
     () => [styles.hairline, corner, { borderColor: systemColors.separator }],
