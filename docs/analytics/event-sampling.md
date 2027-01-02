@@ -1,12 +1,14 @@
 # Product event sampling
 
 The mobile app, including its Expo browser target, keeps a deterministic 10%
-sample of PostHog sessions for two high-volume impression events:
+sample of PostHog sessions for two high-volume impression events and one scan
+nobody asked for:
 
 | Event | Collection rate | Purpose |
 | --- | --- | --- |
 | `Play Drawer Actions Shown` | 10% of sessions | Which drawer actions were visible |
 | `Wall Control Shown` | The same 10% of sessions | Which wall-control offer was visible |
+| `Board Quickstart Scan Finished`, only with `trigger = 'app_open'` | The same 10% of sessions | How the silent scan when the app opens ended ([gym arrival](../product/gym-arrival.md)). Scans from the board picker stay at full rate |
 
 All other events keep their existing collection rules. In particular, ticks,
 successful board sends, signups, purchases and errors are not sampled by this
@@ -14,14 +16,14 @@ policy. `$screen` keeps its existing once-per-screen-per-session gate. GPU
 diagnostics keep their separate sampling contract in
 [Board render analytics](board-render-analytics.md).
 
-The policy targets roughly 90% fewer events of these two types, not 90% fewer
+The policy targets roughly 90% fewer events of these types, not 90% fewer
 events across the project. The exact volume depends on how active the selected
 sessions are. It takes effect only on clients running the new JavaScript.
 
 ## How the decision works
 
 `createSessionEventSampler` in `@boardsesh/analytics` hashes the existing SDK
-session ID with a versioned namespace. Both impressions use the same decision
+session ID with a versioned namespace. All of them use the same decision
 for the entire session. It does not draw a new random number on each render,
 capture attempt or module reload. Session rotation or the SDK reset creates a
 new decision; no extra identifier, storage or feature-flag request is needed.
@@ -31,7 +33,7 @@ Mobile injects the sampler into the shared `createAnalytics` wrapper. It runs
 only after the existing consent gate supplies a client, before the event is
 queued in the SDK. A denied or unresolved grant neither emits an event nor
 reads the sampling session ID. www does not opt into this policy; it does not
-emit these two impressions.
+emit any of them.
 
 An intentionally omitted impression returns `true` from `capture`: the event
 was handled. The exposure hook can then mark that transition as handled rather
@@ -77,6 +79,9 @@ to version `1` and cohort `included`, match them by the SDK `$session_id`, and
 count sessions with an actual observed qualifying exposure. Preserve the
 existing visible-action, layout, source and surface filters. An action earlier
 than its qualifying exposure must not count as an exposed conversion.
+
+`trigger` decides whether a `Board Quickstart Scan Finished` was sampled, so sum
+its weight rather than counting rows whenever `app_open` is in the series.
 
 Report exposed and converted session counts alongside the conversion rate.
 Never divide full-traffic actions by sampled exposures. Cohort filtering alone

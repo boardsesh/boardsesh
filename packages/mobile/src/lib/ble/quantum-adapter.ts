@@ -26,6 +26,7 @@ import {
   nextQuantumTransactionId,
   type QuantumPhysicalOwnership,
 } from './quantum-physical-ownership';
+import { claimQuantumScan, type QuantumScanOwnership } from './quantum-scan-ownership';
 import { base64ToUint8Array, uint8ArrayToBase64 } from './base64';
 import { waitForBlePoweredOn } from './availability';
 import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
@@ -130,7 +131,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
   private negotiatedMtu = DEFAULT_ATT_MTU;
   private gattTail: Promise<void> = Promise.resolve();
   private physicalOwnership: QuantumPhysicalOwnership | null = null;
-  private scanOwnership: QuantumPhysicalOwnership | null = null;
+  private scanOwnership: QuantumScanOwnership | null = null;
   private readonly activeTransactionIds = new Set<string>();
   private stateReadsEnabled = true;
   private acknowledgedWrites = true;
@@ -225,22 +226,15 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
     let pickerFallbackId: ReturnType<typeof setTimeout> | undefined;
     let scanTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let selectedDeviceId: string;
-    const scanOwnership = claimQuantumPhysicalOwnership(manager, 'scan', () =>
-      cancelSelection(quantumConnectionCancelledError()),
-    );
+    const scanOwnership = claimQuantumScan(manager, () => cancelSelection(quantumConnectionCancelledError()));
     this.scanOwnership = scanOwnership;
-    const stopOwnedScan = () => {
-      if (scanOwnership.isCurrent()) {
-        void manager.stopDeviceScan();
-      }
-    };
     try {
       void manager.startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (scanError, scannedDevice) => {
         if (this.connectionAttemptGeneration !== connectionAttemptGeneration || !scanOwnership.isCurrent()) {
           return;
         }
         if (scanError) {
-          stopOwnedScan();
+          scanOwnership.stop();
           cancelSelection(new Error(`BLE scan failed: ${scanError.message}`));
           return;
         }
@@ -281,7 +275,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
             }, SERIAL_RECONNECT_GRACE_MS)
           : undefined;
       scanTimeoutId = setTimeout(() => {
-        stopOwnedScan();
+        scanOwnership.stop();
         if (autoSelecting) {
           openPicker();
         }
@@ -303,7 +297,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
       if (scanTimeoutId) {
         clearTimeout(scanTimeoutId);
       }
-      stopOwnedScan();
+      scanOwnership.stop();
       scanOwnership.detachSupersededListener();
       if (this.scanOwnership === scanOwnership) {
         this.scanOwnership = null;
@@ -493,9 +487,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
     cancelPendingSelection?.(quantumConnectionCancelledError());
     const scanOwnership = this.scanOwnership;
     this.scanOwnership = null;
-    if (scanOwnership?.isCurrent()) {
-      void getBleManager().stopDeviceScan();
-    }
+    scanOwnership?.stop();
     scanOwnership?.detachSupersededListener();
     const physicalOwnership = this.physicalOwnership;
     const deviceIds = new Set<string>();

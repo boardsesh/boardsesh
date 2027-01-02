@@ -238,6 +238,31 @@ the server reveals and why is in
 [privacy](../../product/privacy.md#what-a-serial-tells-a-climber-nearby). The scan
 itself is unchanged.
 
+**The scan on app open.** When the app opens or returns, a signed-in climber's
+phone listens for up to 15 s and works out which gym they are at
+([gym-arrival](../../product/gym-arrival.md)). Nothing on screen shows it. It is
+`useBoardScan` with the trigger `app_open`, which never asks for Bluetooth
+(`read-silent-scan-permission.ts`) and never says Bluetooth is off. On Android it
+listens in balanced mode, a quarter of the time, where a scan somebody waits on
+listens all of it (`scan-options.ts`).
+
+**Who gets the radio** (`ble-scan-slot.ts`). ble-plx runs one scan at a time, and
+the slot says whose it is:
+
+| Scan | Takes the radio from |
+| --- | --- |
+| Android connect, Quantum connect (`quantum-scan-ownership.ts`) | everything |
+| iOS connect (`native-ios-adapter.ts`, on a radio stack of its own) | the picker and the app-open scan; it runs beside the rest |
+| Rest timer, WLED, recon | the picker and the app-open scan; fails as busy behind the others |
+| Board picker's In range slot | the app-open scan only |
+| App open | nothing |
+
+The picker and the app-open scan share one 30 s cooldown (`recent-board-scan.ts`),
+under Android's 5 scan starts per 30 s. The app-open scan waits out both. The
+picker waits out only its own: opened within 30 s of an app-open scan that heard
+a board and listened at least 5 s, it shows that scan's boards as if its own scan had just ended;
+otherwise it scans as on any open.
+
 **Remembered boards.** A connect remembers the box for the board in view: by
 serial for Aurora boxes, by BLE device id for a MoonBoard or a serial-less
 Kilter-built box named for that board type (`Kilter Board`, `isKilterBuiltBox`).

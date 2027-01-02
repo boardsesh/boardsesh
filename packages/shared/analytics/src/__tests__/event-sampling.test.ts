@@ -38,6 +38,19 @@ describe('session event sampling', () => {
     }
   });
 
+  it('samples the board scan on app open with them, and never one a climber asked for', () => {
+    const scan = (trigger: string) => [SHARED_EVENTS.BoardQuickstartScanFinished, { trigger }] as const;
+    const excluded = createSessionEventSampler(() => excludedSessionId);
+    expect(excluded(...scan('app_open')).included).toBe(false);
+    expect(excluded(...scan('picker_auto')).included).toBe(true);
+    expect(excluded(...scan('picker_tap')).properties?.analytics_sample_rate).toBe(1);
+    const included = createSessionEventSampler(() => includedSessionId);
+    expect(included(...scan('app_open'))).toMatchObject({
+      included: true,
+      properties: { trigger: 'app_open', analytics_sample_rate: 0.1, analytics_sample_weight: 10 },
+    });
+  });
+
   it('uses the current SDK session without remembering an earlier decision', () => {
     let sessionId = excludedSessionId;
     const sampler = createSessionEventSampler(() => sessionId);

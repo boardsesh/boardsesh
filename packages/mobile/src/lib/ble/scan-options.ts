@@ -28,3 +28,15 @@ export const HIGH_POWER_BOARD_SCAN_OPTIONS: ScanOptions = {
   scanMode: 2 as ScanOptions['scanMode'],
   allowDuplicates: true, // iOS
 };
+
+/**
+ * For the scan on app open (`use-board-scan.ts`, trigger 'app_open'), which
+ * nobody asked for and nobody waits on: Android's SCAN_MODE_BALANCED (`1`)
+ * listens about a quarter of the time. It runs on most opens, and boxes
+ * advertise several times a second, so its 15 seconds still hear them.
+ */
+export const SILENT_BOARD_SCAN_OPTIONS: ScanOptions = {
+  ...HIGH_POWER_BOARD_SCAN_OPTIONS,
+  // Android ScanSettings.SCAN_MODE_BALANCED / ble-plx ScanMode.Balanced.
+  scanMode: 1 as ScanOptions['scanMode'],
+};

@@ -7,8 +7,12 @@
  * advertisement recon never fail as "busy" behind it. The pre-empted owner
  * hears about it through `onPreempted`, synchronously and before the new owner
  * starts its own scan.
+ *
+ * The scan on app open (lib/gym-arrival) is one rank lower still: nobody is
+ * looking at it, so it claims in the `background` and the picker's own scan
+ * takes the slot from it as well.
  */
-type BleScanOwner = { token: symbol; onPreempted: (() => void) | null };
+type BleScanOwner = { token: symbol; onPreempted: (() => void) | null; background: boolean };
 
 let owner: BleScanOwner | null = null;
 
@@ -16,6 +20,11 @@ export const currentBleScanOwner = (): symbol | null => owner?.token ?? null;
 
 export type PreemptibleBleScanClaim = {
   preemptible: true;
+  /**
+   * No screen is waiting on this scan (the one on app open), so another
+   * pre-emptible claim, the picker's, takes the slot from it too.
+   */
+  background?: boolean;
   /**
    * Another scan has taken the slot and is about to start. Stop this owner's
    * own ble-plx scan here (`getBleManager().stopDeviceScan()`): the slot is
@@ -25,9 +34,9 @@ export type PreemptibleBleScanClaim = {
   onPreempted: () => void;
 };
 
-function takeSlot(token: symbol, onPreempted: (() => void) | null): void {
+function takeSlot(token: symbol, onPreempted: (() => void) | null, background = false): void {
   const previous = owner;
-  owner = { token, onPreempted };
+  owner = { token, onPreempted, background };
   if (!previous || previous.token === token || !previous.onPreempted) {
     return;
   }
@@ -44,15 +53,34 @@ export function noteBleScanStarted(token: symbol): void {
 }
 
 /**
+ * A scan for a connect has started on a radio stack of its own: the iOS native
+ * connect, which has its own CBCentralManager. It ends a pre-emptible scan, and
+ * while it runs no pre-emptible scan may start. It is not ble-plx's scan, so it
+ * never takes the slot from a scan the climber asked for (that owner could then
+ * no longer stop its own radio), and any such scan may take the slot from it:
+ * the two ran side by side before, and still do.
+ */
+export function noteNativeBleScanStarted(token: symbol): void {
+  if (owner !== null && owner.token !== token && !owner.onPreempted) {
+    return;
+  }
+  takeSlot(token, () => {});
+}
+
+/**
  * Take the slot if it is free or held by a pre-emptible owner (which is told).
- * A pre-emptible claim takes only a free slot: two scans nobody asked for never
- * take it from each other.
+ * A pre-emptible claim takes a free slot, or a `background` owner's when it is
+ * not itself in the background: otherwise two scans nobody asked for never take
+ * it from each other.
  */
 export function claimBleScan(token: symbol, preemptible?: PreemptibleBleScanClaim): boolean {
-  if (owner !== null && owner.token !== token && (!owner.onPreempted || preemptible)) {
-    return false;
+  if (owner !== null && owner.token !== token) {
+    const yieldsToPreemptible = owner.background && !preemptible?.background;
+    if (!owner.onPreempted || (preemptible && !yieldsToPreemptible)) {
+      return false;
+    }
   }
-  takeSlot(token, preemptible?.onPreempted ?? null);
+  takeSlot(token, preemptible?.onPreempted ?? null, preemptible?.background ?? false);
   return true;
 }
 

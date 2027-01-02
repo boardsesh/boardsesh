@@ -239,6 +239,12 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "Emergency kill switch for the board picker's In range slot scanning over Bluetooth on open. With it on, the slot waits for a tap on its Scan button instead; nothing else changes, and the Bluetooth question is still only asked from a tap. Unresolved reads as enabled.",
   },
   {
+    key: 'gym-arrival-kill',
+    label: 'Stop the app looking for boards when it opens',
+    description:
+      'Emergency kill switch for gym arrival: the Bluetooth scan when the app opens or returns, and everything it leads to. With it on, no scan starts by itself outside the board picker. The scan never asks for Bluetooth either way. picker-auto-scan-kill stops this scan too. Unresolved reads as enabled, but the scan waits for flags to resolve.',
+  },
+  {
     key: 'no-board-preview-kill',
     label: 'Disable the no-board climbs preview',
     description:

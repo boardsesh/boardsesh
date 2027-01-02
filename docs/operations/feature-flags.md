@@ -409,7 +409,13 @@ diagnostic) applies on native. The whole surface lives in three files:
   range slot scanning over Bluetooth by itself when the picker opens
   (`use-picker-board-scan.ts`). On, the slot shows a "Look for the board in front
   of you" card and scans only when the climber taps Scan. The Bluetooth question
-  is never asked on open either way: only the slot's Continue button asks.
+  is never asked on open either way: only the slot's Continue button asks. It
+  also stops the scan on app open.
+  `gym-arrival-kill` is a kill switch (read through `useGymArrivalEnabled`,
+  unresolved = enabled, but nothing starts before the flags resolve) for gym
+  arrival ([gym-arrival](../product/gym-arrival.md)): the Bluetooth scan when the
+  app opens or returns, and everything it leads to. On, a running scan stops at
+  once and what it found is taken down. It never asks for Bluetooth either way.
   Three more kill switches cover the launch surfaces #5654 woke up. From 2.2.0
   until that fix, all of them sat behind a `ready` prop frozen at `false` under
   `DatabaseProvider` (expo-sqlite's memo'd provider never re-renders its

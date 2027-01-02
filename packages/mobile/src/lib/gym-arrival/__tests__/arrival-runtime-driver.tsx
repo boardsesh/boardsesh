@@ -1,0 +1,201 @@
+// Opens ArrivalRuntime over the fakes of arrival-runtime-harness.ts, and does to
+// it what a climber would. Import this before anything from the app: the mocks
+// are set as it loads.
+
+import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { act, render } from '@testing-library/react';
+import { reactNativePermissionHarness } from '../../ble/__tests__/react-native-permissions-test-harness';
+
+vi.mock('react-native', async () => {
+  const { appState } = await import('./arrival-runtime-harness');
+  const { reactNativePermissionHarness: harness } =
+    await import('../../ble/__tests__/react-native-permissions-test-harness');
+  return {
+    Platform: harness.platform,
+    PermissionsAndroid: harness.permissionsAndroid,
+    TurboModuleRegistry: { get: () => null },
+    AppState: {
+      get currentState() {
+        return appState.currentState;
+      },
+      addEventListener: (_event: string, handler: (state: string) => void) => {
+        appState.handlers.add(handler);
+        return { remove: () => appState.handlers.delete(handler) };
+      },
+    },
+  };
+});
+vi.mock('react-native-ble-plx', () => ({ State: { PoweredOn: 'PoweredOn', PoweredOff: 'PoweredOff' } }));
+vi.mock('react-native-mmkv', () => ({
+  createMMKV: () => {
+    throw new Error('no native storage');
+  },
+}));
+vi.mock('../../ble/ble-manager', async () => {
+  const { radio } = await import('./arrival-runtime-harness');
+  return { getBleManager: () => radio };
+});
+vi.mock('../../../../modules/live-activity/src/index', () => ({ boardBleNative: null, sessionPresenceNative: null }));
+vi.mock('../../analytics', async () => {
+  const { track } = await import('./arrival-runtime-harness');
+  return { track, capture: track };
+});
+vi.mock('../../ble/bluetooth-status-store', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useBluetoothConnectedStatus: () => world.connected };
+});
+vi.mock('../../ble/recognized-board-devices-store', async (importOriginal) => {
+  const { world } = await import('./arrival-runtime-harness');
+  return {
+    ...(await importOriginal<typeof import('../../ble/recognized-board-devices-store')>()),
+    useRecognizedBoardDevices: () => world.recognizedDevices,
+  };
+});
+vi.mock('../../ble/use-my-board-serial-configs', () => {
+  const noConfigs = { data: [], isResolving: false };
+  return { useMyBoardSerialConfigs: () => noConfigs };
+});
+vi.mock('../../graphql/hooks', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return {
+    useBoardsBySerialNumbers: (serials: string[], _types: unknown, options: unknown) => {
+      if (serials.length > 0 && world.lookups.at(-1)?.serials !== serials) {
+        world.lookups.push({ serials, options });
+      }
+      const { boards, failed } = world.lookup;
+      return {
+        data: serials.length > 0 ? boards : undefined,
+        isError: failed,
+        fetchStatus: 'idle',
+        isLoading: boards === undefined && !failed,
+      };
+    },
+  };
+});
+vi.mock('../../graphql/use-active-board', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useActiveBoard: () => ({ data: world.activeBoard }) };
+});
+vi.mock('../../../hooks/use-climber-boards', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useClimberBoards: () => ({ viewerUserId: world.viewerUserId, boards: world.myBoards }) };
+});
+vi.mock('../../../hooks/use-viewer-user-id', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useViewerUserId: () => world.viewerUserId };
+});
+vi.mock('../../../hooks/use-board-visibility', () => {
+  const isVisible = () => true;
+  return { useIsBoardConfigVisible: () => isVisible };
+});
+vi.mock('../../../providers/auth-provider', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useAuth: () => ({ isAuthenticated: world.isAuthenticated }) };
+});
+vi.mock('../../../providers/bluetooth-provider', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return {
+    useOptionalBluetoothContext: () => ({ loading: world.connecting, virtualWallHeld: world.virtualWallHeld }),
+  };
+});
+vi.mock('../../../providers/quantum-bluetooth-context', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useOptionalQuantumBluetoothState: () => ({ status: world.quantumStatus }) };
+});
+vi.mock('../../../providers/queue-provider', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return {
+    useQueueSessionId: () => ({ sessionId: world.sessionId, sessionAuthorityReady: world.sessionAuthorityReady }),
+  };
+});
+vi.mock('../../../providers/launch-ready-context', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useLaunchReady: () => world.launchReady };
+});
+vi.mock('../../../providers/feature-flags-provider', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useFeatureFlagsResolved: () => world.flagsResolved };
+});
+vi.mock('../../../providers/feature-flag-context', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useFeatureFlag: (key: string) => world.flags[key] };
+});
+vi.mock('../../schedule-idle-task', () => ({
+  scheduleIdleTask: (callback: () => void) => {
+    const timer = setTimeout(callback, 50);
+    return { cancel: () => clearTimeout(timer) };
+  },
+}));
+
+import { ArrivalRuntime } from '../ArrivalRuntime';
+import { getArrival, resetArrivalStoreForTests } from '../arrival-store';
+import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
+import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
+import { currentBleScanOwner, releaseBleScan } from '../../ble/ble-scan-slot';
+import { resetRecentBoardScansForTests } from '../../ble/recent-board-scan';
+import { appState, radio, resetWorld, world } from './arrival-runtime-harness';
+import { GYM_A, GYM_B, testBoard } from './arrival-test-boards';
+
+export const mine = testBoard('mine', GYM_A, { serialNumber: '111' });
+export const boardAtB = testBoard('b1', GYM_B, { serialNumber: '222' });
+export const secondAtB = testBoard('b2', GYM_B, { serialNumber: '333' });
+
+let view: ReturnType<typeof render>;
+
+export async function wait(ms: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+export async function open() {
+  view = render(<ArrivalRuntime />);
+  await wait(100);
+}
+
+export async function change(next: Partial<typeof world>) {
+  Object.assign(world, next);
+  view.rerender(<ArrivalRuntime />);
+  await wait(0);
+}
+
+export async function goTo(state: 'active' | 'inactive' | 'background') {
+  appState.currentState = state;
+  act(() => appState.handlers.forEach((handler) => handler(state)));
+  await wait(0);
+}
+
+export function hear(serial: string) {
+  const onDevice = radio.startDeviceScan.mock.calls.at(-1)?.[2] as (error: unknown, device: unknown) => void;
+  act(() => onDevice(null, { id: `box-${serial}`, name: `Kilter Board#${serial}@3`, rssi: -50, serviceUUIDs: null }));
+}
+
+export const found = () => getArrival('me');
+export const scans = () => radio.startDeviceScan.mock.calls.length;
+export const SCAN_MS = 15_000;
+export const TO_FIRST_ANSWER_MS = FIRST_ANSWER_HOLD_MS + SERIAL_SETTLE_MS;
+
+/** Call once at the top of a test file. */
+export function setUpArrivalRuntimeWorld(): void {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    const { permissionsAndroid, platform } = reactNativePermissionHarness;
+    platform.OS = 'android';
+    platform.Version = 34;
+    permissionsAndroid.check.mockReset().mockResolvedValue(true);
+    permissionsAndroid.requestMultiple.mockReset();
+    resetWorld({ activeBoard: mine, myBoards: [mine], lookup: { boards: [boardAtB], failed: false } });
+    resetArrivalStoreForTests(null);
+    resetRecentBoardScansForTests();
+    const owner = currentBleScanOwner();
+    if (owner) {
+      releaseBleScan(owner);
+    }
+  });
+
+  afterEach(() => {
+    view.unmount();
+    expect(reactNativePermissionHarness.permissionsAndroid.requestMultiple).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+}

@@ -22,10 +22,14 @@ vi.mock('../../boards/pending-board-recognition', () => ({
   clearPendingBoardRecognition: pendingRecognition.clear,
 }));
 
+const gymArrival = vi.hoisted(() => ({ clear: vi.fn() }));
+vi.mock('../../gym-arrival/arrival-store', () => ({ clearArrival: gymArrival.clear }));
+
 import { forgetRememberedBoardsOnSignOut, subscribeRememberedBoardsSignOut } from '../remembered-boards-sign-out';
 
 beforeEach(() => {
   pendingRecognition.clear.mockClear();
+  gymArrival.clear.mockClear();
   mockStores.clearStoredLastConnectedBoard.mockReset().mockResolvedValue(undefined);
   mockStores.setStoredKnownBoardDevices.mockReset().mockResolvedValue(undefined);
   mockStores.clearRecognizedBoardDevices.mockReset().mockResolvedValue(undefined);
@@ -40,6 +44,8 @@ describe('forgetRememberedBoardsOnSignOut', () => {
     expect(mockStores.clearRecognizedBoardDevices).toHaveBeenCalledOnce();
     // A box still waiting for its board must not be named by the next account.
     expect(pendingRecognition.clear).toHaveBeenCalledOnce();
+    // Nor is the gym this climber was last found at anybody else's.
+    expect(gymArrival.clear).toHaveBeenCalledOnce();
   });
 
   it('tells every listener, even after one throws, and stops telling one that left', async () => {

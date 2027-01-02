@@ -411,7 +411,8 @@ export {
   type GymPickOpenedProps,
 } from './gym-pick-events';
 
-// The board in Home's top bar (mobile). Out of SHARED_EVENTS: www has no Home.
+// Gym arrival and Home's board pill (mobile). Out of SHARED_EVENTS: www has neither.
+export * from './gym-arrival-events';
 export * from './home-board-pill-events';
 
 // Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.

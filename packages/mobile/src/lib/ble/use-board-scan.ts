@@ -27,6 +27,7 @@ import { advertisedBoardTypesBySerial, type AdvertisedBoardTypes } from './adver
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { capture, track } from '../analytics';
 import { Platform } from 'react-native';
+import { isIosRadioKnownOff } from './bluetooth-authorization';
 import { BleEvidenceCollector, blePlxEvidencePacket, bleEvidenceProperties } from './controller-evidence';
 import { getBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
@@ -37,7 +38,9 @@ import {
   type QuickstartScanDevice,
   type QuickstartSerialDevice,
 } from './quickstart-scan-device';
-import { HIGH_POWER_BOARD_SCAN_OPTIONS } from './scan-options';
+import { HIGH_POWER_BOARD_SCAN_OPTIONS, SILENT_BOARD_SCAN_OPTIONS } from './scan-options';
+import { readSilentScanPermission } from './read-silent-scan-permission';
+import type { HeardBoardScan } from './recent-board-scan';
 import { requestBleRuntimePermissionStatus } from './use-ble-permissions';
 import { describeBlePermissionDenial } from './android-location-permission';
 import {
@@ -64,8 +67,13 @@ export type BoardScanStatus = 'idle' | 'scanning' | 'done' | 'unavailable' | 'bu
  * 'picker_auto' is the In range slot scanning by itself, 'picker_tap' its
  * Continue, Scan and Scan again buttons. Events before 2026-11 can also carry
  * 'sheet', the retired Bluetooth quickstart sheet.
+ *
+ * 'app_open' (from 2027-01) is the scan when the app opens or returns
+ * (lib/gym-arrival). Nobody sees it, so it never asks: without a permission
+ * already given, or with Bluetooth off, its start ends with no status and no
+ * event. Every other scan, the picker's too, takes the radio from it.
  */
-export type BoardScanTrigger = 'picker_auto' | 'picker_tap';
+export type BoardScanTrigger = 'picker_auto' | 'picker_tap' | 'app_open';
 
 /**
  * Why a scan is 'unavailable', so the slot can say something the climber can
@@ -94,6 +102,8 @@ export type BoardScan = {
   devices: readonly QuickstartScanDevice[];
   /** Start a scan, reported under `trigger`. */
   start: (trigger: BoardScanTrigger) => Promise<void>;
+  /** Show what another scan heard as if this one had: 'done', with no radio and no event. */
+  adopt: (heard: Pick<HeardBoardScan, 'devices'>) => void;
   /** Stop any in-flight scan and return to idle, dropping what it heard. */
   reset: () => void;
   /**
@@ -132,6 +142,8 @@ export function useBoardScan({
   const seriallessCountRef = useRef(0);
   const moonboardCountRef = useRef(0);
   const scanAttemptRef = useRef(0);
+  // Null for a scan on app open: nobody asked for it, so its event says how it
+  // ended and how much it heard, never which devices were around.
   const evidenceCollectorRef = useRef<BleEvidenceCollector | null>(null);
   // Who started the running scan, for its Board Quickstart Scan Finished, which
   // can fire from the timeout, `finish`, an error or unmount. Set when the radio
@@ -155,8 +167,9 @@ export function useBoardScan({
         void getBleManager().stopDeviceScan();
       }
       scanningRef.current = false;
+      const evidenceCollector = evidenceCollectorRef.current;
       capture(SHARED_EVENTS.BoardQuickstartScanFinished, {
-        ...bleEvidenceProperties(evidenceCollectorRef.current?.snapshot(undefined, true)),
+        ...(evidenceCollector ? bleEvidenceProperties(evidenceCollector.snapshot(undefined, true)) : undefined),
         outcome,
         found_count: foundCountRef.current,
         serialless_count: seriallessCountRef.current,
@@ -185,7 +198,15 @@ export function useBoardScan({
       scanAttemptRef.current = scanAttempt;
       const isCurrentScanAttempt = () => mountedRef.current && scanAttemptRef.current === scanAttempt;
 
-      const permissionStatus = await requestBleRuntimePermissionStatus();
+      const isSilent = trigger === 'app_open';
+      if (isSilent && (await readSilentScanPermission()) !== 'granted') {
+        return;
+      }
+      // Before anything creates the ble-plx manager, which waitForBlePoweredOn does.
+      if (isSilent && (await isIosRadioKnownOff())) {
+        return;
+      }
+      const permissionStatus = isSilent ? 'granted' : await requestBleRuntimePermissionStatus();
       if (!isCurrentScanAttempt()) {
         return;
       }
@@ -219,6 +240,9 @@ export function useBoardScan({
       }
 
       if (!bluetoothPoweredOn) {
+        if (isSilent) {
+          return;
+        }
         // iOS reports a denied Bluetooth permission here, not from the permission
         // request above: waitForBlePoweredOn is where iOS asks (at this first scan,
         // on binaries that no longer ask at launch) and hears the answer.
@@ -248,14 +272,14 @@ export function useBoardScan({
         stop('preempted');
         setStatus('done');
       };
-      if (!claimBleScan(scanToken.current, { preemptible: true, onPreempted: giveWay })) {
+      if (!claimBleScan(scanToken.current, { preemptible: true, background: isSilent, onPreempted: giveWay })) {
         setStatus('busy');
         return;
       }
 
       // Keyed by `QuickstartScanDevice.key`: a serial box once per serial, as the
       // lookup has always counted them, a serial-less board once per device id.
-      const evidenceCollector = new BleEvidenceCollector('board_picker', Platform.OS);
+      const evidenceCollector = isSilent ? null : new BleEvidenceCollector('board_picker', Platform.OS);
       evidenceCollectorRef.current = evidenceCollector;
       const found = new Map<string, QuickstartScanDevice>();
       // Which entry each BLE device is listed under, so a device that turns out
@@ -277,13 +301,19 @@ export function useBoardScan({
       // A hardware service-UUID ScanFilter drops boards on Android when the UUID
       // rides the scan-response PDU, leaving an empty quickstart list — same root
       // cause as the picker scan in adapter.ts.
-      // High-power scan options (LowLatency on Android) — see scan-options.ts.
-      void getBleManager().startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (error, device) => {
+      // High-power scan options (LowLatency on Android), or balanced ones when
+      // nobody is waiting — see scan-options.ts.
+      const scanOptions = isSilent ? SILENT_BOARD_SCAN_OPTIONS : HIGH_POWER_BOARD_SCAN_OPTIONS;
+      void getBleManager().startDeviceScan(null, scanOptions, (error, device) => {
         if (!isCurrentScanAttempt()) {
           return;
         }
         if (error) {
           stop('error');
+          if (isSilent) {
+            setStatus('done');
+            return;
+          }
           // Radio switched off or permission pulled mid-scan: work out which before
           // showing anything, so the slot goes straight to the right copy instead
           // of "Turn on Bluetooth" flipping to "blocked" a tick later. The read
@@ -301,7 +331,7 @@ export function useBoardScan({
         if (!device) {
           return;
         }
-        evidenceCollector.observe(blePlxEvidencePacket(device));
+        evidenceCollector?.observe(blePlxEvidencePacket(device));
         // The unfiltered scan surfaces every nearby peripheral. The classifier
         // gates Aurora names on the same board/service check the picker uses
         // before treating a "#serial" as a board serial, so a stray "Printer
@@ -371,6 +401,20 @@ export function useBoardScan({
     [stop, showUnavailable],
   );
 
+  const adopt = useCallback(
+    (heard: Pick<HeardBoardScan, 'devices'>) => {
+      scanAttemptRef.current += 1;
+      stop('stopped');
+      const serialDevices = heard.devices.filter((device) => device.kind === 'serial');
+      setSerials(serialDevices.map((device) => device.serial));
+      setAdvertisedTypes(advertisedBoardTypesBySerial(serialDevices.map((device) => ({ name: device.name }))));
+      setDevices(heard.devices);
+      setUnavailableReason(null);
+      setStatus('done');
+    },
+    [stop],
+  );
+
   // Back to idle, dropping what was heard: the picker's fresh start after an
   // Android grant made in Settings.
   const reset = useCallback(() => {
@@ -402,5 +446,5 @@ export function useBoardScan({
     };
   }, [stop]);
 
-  return { status, unavailableReason, serials, advertisedTypes, devices, start, reset, finish };
+  return { status, unavailableReason, serials, advertisedTypes, devices, start, adopt, reset, finish };
 }

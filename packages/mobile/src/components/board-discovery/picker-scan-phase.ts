@@ -17,6 +17,12 @@
 
 import type { BoardScanStatus, BoardScanUnavailableReason } from '../../lib/ble/use-board-scan';
 import type { BluetoothAuthorization } from '../../lib/ble/bluetooth-authorization';
+import {
+  BOARD_SCAN_COOLDOWN_MS,
+  isWithinBoardScanCooldown,
+  MIN_TRUSTED_LISTEN_MS,
+} from '../../lib/ble/recent-board-scan';
+import { silentScanPermissionFromAuthorization, type SilentScanPermission } from '../../lib/ble/silent-scan-permission';
 import type { QuickstartLookupState } from './quickstart-scan-rows';
 
 export type PickerScanPhase =
@@ -44,18 +50,13 @@ export type PickerScanPhase =
   | 'done';
 
 /**
- * Bluetooth permission as read WITHOUT asking:
- * - 'checking': not read yet (Android's check is async; iOS reads at once).
- * - 'granted': a scan would run without a prompt.
- * - 'not_asked': a scan would ask first. Every Android "not granted" lands
- *   here: Android cannot tell never-asked from blocked without asking, and
- *   the request is what learns "blocked" (the scan then ends 'unauthorized').
- * - 'blocked': iOS denied or restricted.
+ * Bluetooth permission as read WITHOUT asking (`SilentScanPermission`), plus
+ * 'checking': not read yet (Android's check is async; iOS reads at once).
  */
-export type PickerScanPermission = 'checking' | 'granted' | 'not_asked' | 'blocked';
+export type PickerScanPermission = 'checking' | Exclude<SilentScanPermission, 'unreadable'>;
 
 /** How long after a picker scan ends the next picker open waits for a tap. */
-export const PICKER_SCAN_COOLDOWN_MS = 30_000;
+export const PICKER_SCAN_COOLDOWN_MS = BOARD_SCAN_COOLDOWN_MS;
 
 export type PickerScanInputs = {
   /** False in a browser (Expo web) or behind an installed test transport. */
@@ -90,32 +91,23 @@ export type PickerScanResolution = {
 };
 
 /**
- * iOS authorization as the slot reads it. A null read is 'granted' only on a
- * binary with no native read (`hasNativeRead` false), which asked at launch, so
- * a scan never prompts there. A null from a binary that has the read is a read
- * that threw or answered something unknown: the question may still be open,
- * and scanning by itself would show the alert, so the button asks instead.
+ * The silent read as the slot uses it. 'unreadable' is a binary with no native
+ * read, which asked at launch, so a scan never prompts there.
  */
+export function pickerScanPermission(permission: SilentScanPermission): Exclude<SilentScanPermission, 'unreadable'> {
+  return permission === 'unreadable' ? 'granted' : permission;
+}
+
+/** iOS authorization as the slot reads it (`silentScanPermissionFromAuthorization`). */
 export function pickerScanPermissionFromAuthorization(
   authorization: BluetoothAuthorization | null,
   hasNativeRead: boolean,
 ): PickerScanPermission {
-  if (authorization === null) {
-    return hasNativeRead ? 'not_asked' : 'granted';
-  }
-  if (authorization === 'notDetermined') {
-    return 'not_asked';
-  }
-  if (authorization === 'denied' || authorization === 'restricted') {
-    return 'blocked';
-  }
-  return 'granted';
+  return pickerScanPermission(silentScanPermissionFromAuthorization(authorization, hasNativeRead));
 }
 
 /** Whether a picker scan that ended at `lastEndedAtMs` is under PICKER_SCAN_COOLDOWN_MS old. */
-export function isWithinPickerScanCooldown(lastEndedAtMs: number | null, nowMs: number): boolean {
-  return lastEndedAtMs !== null && nowMs - lastEndedAtMs < PICKER_SCAN_COOLDOWN_MS;
-}
+export const isWithinPickerScanCooldown = isWithinBoardScanCooldown;
 
 /** Every rule for scanning by itself except the permission and the scan state. */
 function wouldScanByItself(inputs: PickerScanInputs): boolean {
@@ -161,7 +153,7 @@ function phaseForUnavailable(reason: BoardScanUnavailableReason | null): PickerS
  * may simply not have been heard yet. A scan that ran to its end (15 s) always
  * qualifies; one the climber's tap cut short at 2 s does not.
  */
-export const SOLE_BOX_MIN_LISTEN_MS = 5_000;
+export const SOLE_BOX_MIN_LISTEN_MS = MIN_TRUSTED_LISTEN_MS;
 
 /**
  * Whether the scan behind the rows listened long enough for "one box" to mean

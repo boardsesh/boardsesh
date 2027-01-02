@@ -21,8 +21,17 @@ const SAMPLING_PROPERTIES = [
   'analytics_sample_weight',
 ] as const;
 
-function isSampledImpression(name: string): boolean {
-  return name === SHARED_EVENTS.PlayDrawerActionsShown || name === SHARED_EVENTS.WallControlShown;
+/** The board scan when the app opens, which nobody asked for, runs on most opens. */
+function isAppOpenScan(name: string, properties?: AnalyticsEventProperties): boolean {
+  return name === SHARED_EVENTS.BoardQuickstartScanFinished && properties?.trigger === 'app_open';
+}
+
+function isSampled(name: string, properties?: AnalyticsEventProperties): boolean {
+  return (
+    name === SHARED_EVENTS.PlayDrawerActionsShown ||
+    name === SHARED_EVENTS.WallControlShown ||
+    isAppOpenScan(name, properties)
+  );
 }
 
 /** Stable unsigned hash; the final mix spreads similar session keys across the range. */
@@ -39,7 +48,8 @@ function sessionIsIncluded(sessionId: string): boolean {
 }
 
 /**
- * Keep both low-value impression events for the same 10% of SDK sessions.
+ * Keep both low-value impression events, and the board scan on app open, for the
+ * same 10% of SDK sessions.
  * No identity or decision is stored: an existing session keeps its cohort
  * across relaunches, and a rotated SDK session gets its own decision.
  *
@@ -49,7 +59,7 @@ function sessionIsIncluded(sessionId: string): boolean {
  */
 export function createSessionEventSampler(readSessionId: () => string | null | undefined): AnalyticsEventSampler {
   return (name, properties) => {
-    const impression = isSampledImpression(name);
+    const isSampledEvent = isSampled(name, properties);
     let sessionId: string | null | undefined;
     try {
       sessionId = readSessionId();
@@ -60,7 +70,7 @@ export function createSessionEventSampler(readSessionId: () => string | null | u
       // Leave unrelated payloads alone unless they claim our reserved fields.
       const carriesSamplingProperties =
         properties !== undefined && SAMPLING_PROPERTIES.some((property) => Object.hasOwn(properties, property));
-      if (!impression && !carriesSamplingProperties) {
+      if (!isSampledEvent && !carriesSamplingProperties) {
         return { included: true, properties };
       }
       return {
@@ -76,9 +86,9 @@ export function createSessionEventSampler(readSessionId: () => string | null | u
     }
 
     const sessionIncluded = sessionIsIncluded(sessionId);
-    const sampleRate = impression ? IMPRESSION_SAMPLE_RATE : 1;
+    const sampleRate = isSampledEvent ? IMPRESSION_SAMPLE_RATE : 1;
     return {
-      included: !impression || sessionIncluded,
+      included: !isSampledEvent || sessionIncluded,
       properties: {
         ...properties,
         analytics_sampling_version: SAMPLING_VERSION,
