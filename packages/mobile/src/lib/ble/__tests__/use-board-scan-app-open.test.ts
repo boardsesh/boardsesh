@@ -17,8 +17,6 @@ import {
 
 const manager = vi.hoisted(() => ({
   created: 0,
-  existsAlready: false,
-  needsExisting: false,
   state: vi.fn(),
   onStateChange: vi.fn(),
   startDeviceScan: vi.fn(),
@@ -39,12 +37,6 @@ vi.mock('../ble-manager', () => ({
   getBleManager: () => {
     manager.created += 1;
     return manager;
-  },
-  hasBleManager: () => manager.existsAlready,
-}));
-vi.mock('../ios-silent-scan-gate', () => ({
-  get IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER() {
-    return manager.needsExisting;
   },
 }));
 vi.mock('../../../../modules/live-activity/src/index', async () => {
@@ -73,6 +65,15 @@ async function startAppOpenScan(options?: Parameters<typeof useBoardScan>[0]) {
   return hook;
 }
 
+/** Bluetooth allowed on iOS, and how its native manager answers for the radio. */
+function allowOnIos(isAvailable: () => Promise<{ available: boolean }>) {
+  installIosBluetoothAuthorization('allowedAlways');
+  nativeBluetoothAuthorizationHarness.nativeModule = {
+    ...nativeBluetoothAuthorizationHarness.nativeModule,
+    isAvailable,
+  };
+}
+
 function expectNothingAsked() {
   expect(permissionsAndroid.requestMultiple).not.toHaveBeenCalled();
   expect(permissionsAndroid.request).not.toHaveBeenCalled();
@@ -96,8 +97,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
   manager.created = 0;
-  manager.existsAlready = false;
-  manager.needsExisting = false;
   manager.state.mockResolvedValue('PoweredOn');
   manager.onStateChange.mockReturnValue({ remove: vi.fn() });
   resetReactNativePermissionHarness();
@@ -147,41 +146,59 @@ describe('never prompts on iOS', () => {
   });
 
   it('scans once it is allowed', async () => {
-    installIosBluetoothAuthorization('allowedAlways');
+    allowOnIos(async () => ({ available: true }));
     const { result } = await startAppOpenScan();
     expectNothingAsked();
     expect(result.current.status).toBe('scanning');
   });
 });
 
-describe('the fallback for iOS’s “Turn On Bluetooth” alert (ios-silent-scan-gate.ts)', () => {
+describe('with the iOS radio off', () => {
+  const nativeRadio = vi.fn<() => Promise<{ available: boolean }>>();
   beforeEach(() => {
     platform.OS = 'ios';
-    installIosBluetoothAuthorization('allowedAlways');
-    manager.needsExisting = true;
+    allowOnIos(nativeRadio);
   });
 
-  it('never creates the Bluetooth manager itself', async () => {
-    expectNoScan(await startAppOpenScan());
+  function expectBlePlxUntouched() {
+    // Creating it is what could show iOS's "Turn On Bluetooth" alert.
     expect(manager.created).toBe(0);
+    expect(manager.state).not.toHaveBeenCalled();
+    expect(manager.onStateChange).not.toHaveBeenCalled();
+  }
+
+  it('asks the native manager and never touches ble-plx', async () => {
+    nativeRadio.mockResolvedValue({ available: false });
+    expectNoScan(await startAppOpenScan());
+    expect(nativeRadio).toHaveBeenCalledOnce();
+    expectBlePlxUntouched();
   });
 
-  it('scans once something else has created it', async () => {
-    manager.existsAlready = true;
-    const { result } = await startAppOpenScan();
+  it('does the same when that read fails', async () => {
+    nativeRadio.mockRejectedValue(new Error('native'));
+    expectNoScan(await startAppOpenScan());
+    expectBlePlxUntouched();
+  });
+
+  it('drops a start whose screen went away during the read', async () => {
+    let answer: (radio: { available: boolean }) => void = () => {};
+    nativeRadio.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result, unmount } = renderHook(() => useBoardScan());
+    const starting = result.current.start('app_open');
+    unmount();
+    answer({ available: true });
+    await starting;
+    expectBlePlxUntouched();
+  });
+
+  it('leaves a scan somebody asked for as it was', async () => {
+    nativeRadio.mockResolvedValue({ available: false });
+    const { result } = renderHook(() => useBoardScan());
+    await act(async () => {
+      await result.current.start('picker_tap');
+    });
+    expect(nativeRadio).not.toHaveBeenCalled();
     expect(result.current.status).toBe('scanning');
-  });
-
-  it('leaves Android alone', async () => {
-    platform.OS = 'android';
-    permissionsAndroid.check.mockResolvedValue(true);
-    const { result } = await startAppOpenScan();
-    expect(result.current.status).toBe('scanning');
-  });
-
-  it('is off', async () => {
-    const shipped = await vi.importActual<typeof import('../ios-silent-scan-gate')>('../ios-silent-scan-gate');
-    expect(shipped.IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER).toBe(false);
   });
 });
 

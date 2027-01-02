@@ -11,6 +11,7 @@ import {
   mine,
   open,
   SCAN_MS,
+  scans,
   secondAtB,
   TO_FIRST_ANSWER_MS,
   setUpArrivalRuntimeWorld,
@@ -20,6 +21,7 @@ import { clearArrival, getArrival, getArrivalVisit } from '../arrival-store';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, noteBleScanStarted } from '../../ble/ble-scan-slot';
 import { MIN_TRUSTED_LISTEN_MS } from '../../ble/recent-board-scan';
+import { invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
 import { radio, world } from './arrival-runtime-harness';
 
@@ -56,6 +58,44 @@ describe('sign-out', () => {
     await change({ isAuthenticated: false, viewerUserId: null });
     expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
     expect(found()).toBeNull();
+  });
+
+  /** Past the cooldown, so the app listens again. */
+  async function openAgain() {
+    await goTo('background');
+    await wait(60_000);
+    await goTo('active');
+    await wait(100);
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+  }
+
+  it('looks again after a new sign-in overtook it and nothing unmounted', async () => {
+    await open();
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    act(() => clearArrival());
+    // storeTokens, for the next sign-in.
+    act(() => invalidateCredentialSnapshots());
+    // The scan that was running belongs to the account that left.
+    world.lookup.boards = [boardAtB, secondAtB];
+    hear('333');
+    await wait(SCAN_MS);
+    expect(found()).toBeNull();
+    expect(getArrivalVisit('me')).toBeNull();
+    world.lookup.boards = [boardAtB];
+    await openAgain();
+    expect(found()).toMatchObject({ outcome: 'switch' });
+  });
+
+  it('stays closed to a scan that starts before the sign-out has finished', async () => {
+    await open();
+    await wait(SCAN_MS);
+    act(() => clearArrival());
+    await openAgain();
+    expect(scans()).toBe(2);
+    expect(found()).toBeNull();
+    expect(getArrivalVisit('me')).toBeNull();
   });
 
   it('shows the next account nothing of the last one, and looks again for it', async () => {

@@ -104,3 +104,23 @@ export async function requestBluetoothAuthorization(): Promise<BluetoothAuthoriz
     return readBluetoothAuthorization();
   }
 }
+
+/**
+ * Whether the iOS radio is off, as the native BoardBle manager says. That one
+ * exists since launch, so asking creates nothing, where asking ble-plx would
+ * create a second manager and could show iOS's own "Turn On Bluetooth" alert.
+ *
+ * A read that fails counts as off: a scan nobody asked for can wait. A radio that
+ * hasn't reported yet, or is resetting, counts as on, as it does for a connect.
+ * False on Android, which has no such module and no such alert.
+ */
+export async function isIosRadioKnownOff(): Promise<boolean> {
+  if (boardBleNative === null) {
+    return false;
+  }
+  try {
+    return !(await boardBleNative.isAvailable()).available;
+  } catch {
+    return true;
+  }
+}

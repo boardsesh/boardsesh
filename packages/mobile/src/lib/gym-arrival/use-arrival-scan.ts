@@ -47,6 +47,7 @@ import {
   hasPickedThisOpening,
   openArrivalsFor,
   publishArrival,
+  reopenArrivalsAfterSignIn,
   unsettleArrival,
   withdrawArrival,
 } from './arrival-store';
@@ -111,13 +112,14 @@ export function useArrivalScan(userId: string): void {
     }
     const startedAtMs = Date.now();
     scannedOpeningRef.current = openingRef.current;
+    reopenArrivalsAfterSignIn(userId);
     setRun({ opening: openingRef.current, startedAtMs, endedAtMs: null });
     return () => {
       const endedAtMs = Date.now();
       noteAppOpenScanEnded({ devices: devicesRef.current, startedAtMs, endedAtMs });
       setRun((running) => (running === null ? null : { ...running, endedAtMs }));
     };
-  }, [isScanning]);
+  }, [isScanning, userId]);
 
   useEffect(() => {
     if (!mayStart || scannedOpeningRef.current === opening) {

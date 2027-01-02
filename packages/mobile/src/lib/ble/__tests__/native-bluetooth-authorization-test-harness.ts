@@ -4,6 +4,7 @@ import type { NativeBluetoothAuthorization } from '../../../../modules/live-acti
 type NativeAuthorizationSurface = {
   getBluetoothAuthorization?: () => string;
   requestBluetoothAuthorization?: () => Promise<string>;
+  isAvailable?: () => Promise<{ available: boolean }>;
 };
 
 /**

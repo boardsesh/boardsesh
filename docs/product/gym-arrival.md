@@ -29,8 +29,11 @@ before the radio starts:
 **It never prompts.** iOS is read with `readBluetoothAuthorization()`, which
 creates no Bluetooth manager, and Android with `PermissionsAndroid.check`. Never
 asked, denied, a failed read, and an old iOS binary that can't read it all mean no
-scan. With Bluetooth off it ends without a word or an event from the app; iOS may
-have one of its own (see [below](#what-only-a-real-phone-can-show)).
+scan. With Bluetooth off it ends without a word or an event from the app. On iOS the
+radio is read first, from the manager the app already has at launch
+(`boardBleNative.isAvailable()`), and ble-plx isn't touched when it is off or the
+read fails. That should keep iOS's own "Turn On Bluetooth" alert away, and is still
+[to be checked on a phone](#what-only-a-real-phone-can-show).
 
 Every other scan takes the radio from it; see "Who gets the radio" in
 [12-bluetooth](../mobile/screens/12-bluetooth.md). It ends when it hears the
@@ -111,9 +114,12 @@ climber's id (`useViewerUserId()`) and get `null` for anybody else's finding.
 A finding goes when a board connects, a session starts, the active board becomes
 the one found, or a later scan listens for 5 seconds and finds nothing. It goes
 when the runtime unmounts: sign-out, another account, a kill switch. And nobody is
-given one over 5 minutes old, counted from the scan. `clearArrival()` at sign-out
-also closes the store until the runtime mounts again, because a scan can still be
-finishing then.
+given one over 5 minutes old, counted from the scan.
+
+`clearArrival()` at sign-out also closes the store, because a scan can still be
+finishing, or starting, until the sign-out is done. It opens again when the runtime
+mounts, or, if the runtime never went away, with the first scan that starts after a
+new sign-in.
 
 ## Privacy and analytics
 
@@ -135,12 +141,12 @@ scan the climber starts in the board picker does send Bluetooth evidence.
   off. An app opts out with `CBCentralManagerOptionShowPowerAlertKey`, and neither
   of ours sets it. One manager is created at every launch already, once Bluetooth
   has been allowed or denied: `BoardBleModule`'s `OnCreate` touches
-  `BoardBleManager.shared`, which needs it for state restoration. The scan on app
-  open adds the second, ble-plx's, which until now only a scan or a connect
-  created. So an alert at launch is not new, but a second one may be. If it shows,
-  turn on `IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER`
-  (`src/lib/ble/ios-silent-scan-gate.ts`): the scan then waits until something else
-  has created the ble-plx manager.
+  `BoardBleManager.shared`, which needs it for state restoration. So an alert at
+  launch is not new. The scan must not add a second one: it asks that first manager
+  whether the radio is on, and creates ble-plx's only then. But a radio that hasn't
+  reported yet, or is resetting, reads as on, so right after launch the scan may
+  still create ble-plx's manager with Bluetooth off. Check a cold start and a
+  return to the app, both with Bluetooth off.
 - A tap on the lightbulb in the middle of the scan, on both platforms. On iOS the
   connect uses a second Bluetooth manager beside ble-plx's.
 - Whether a MoonBoard box keeps advertising while somebody uses it. If not, a busy

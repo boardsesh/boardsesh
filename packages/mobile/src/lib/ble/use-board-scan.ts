@@ -27,8 +27,9 @@ import { advertisedBoardTypesBySerial, type AdvertisedBoardTypes } from './adver
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { capture, track } from '../analytics';
 import { Platform } from 'react-native';
+import { isIosRadioKnownOff } from './bluetooth-authorization';
 import { BleEvidenceCollector, blePlxEvidencePacket, bleEvidenceProperties } from './controller-evidence';
-import { getBleManager, hasBleManager } from './ble-manager';
+import { getBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
 import { waitForBlePoweredOn } from './availability';
 import {
@@ -37,7 +38,6 @@ import {
   type QuickstartScanDevice,
   type QuickstartSerialDevice,
 } from './quickstart-scan-device';
-import { IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER } from './ios-silent-scan-gate';
 import { HIGH_POWER_BOARD_SCAN_OPTIONS, SILENT_BOARD_SCAN_OPTIONS } from './scan-options';
 import { readSilentScanPermission } from './read-silent-scan-permission';
 import type { HeardBoardScan } from './recent-board-scan';
@@ -202,7 +202,8 @@ export function useBoardScan({
       if (isSilent && (await readSilentScanPermission()) !== 'granted') {
         return;
       }
-      if (isSilent && Platform.OS === 'ios' && IOS_SILENT_SCAN_NEEDS_EXISTING_MANAGER && !hasBleManager()) {
+      // Before anything creates the ble-plx manager, which waitForBlePoweredOn does.
+      if (isSilent && (await isIosRadioKnownOff())) {
         return;
       }
       const permissionStatus = isSilent ? 'granted' : await requestBleRuntimePermissionStatus();

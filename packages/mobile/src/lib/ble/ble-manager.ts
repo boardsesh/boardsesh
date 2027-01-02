@@ -31,8 +31,3 @@ export function getBleManager(): BleManager {
   }
   return createdBleManager;
 }
-
-/** Whether something in this process has created it yet. Asking never does. */
-export function hasBleManager(): boolean {
-  return createdBleManager !== null;
-}

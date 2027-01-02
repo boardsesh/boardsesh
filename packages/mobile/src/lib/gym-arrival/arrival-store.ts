@@ -5,8 +5,9 @@
 // Nothing here changes a board.
 //
 // All of it belongs to one account. Whoever reads says for whom, and gets
-// nothing of anybody else's. A sign-out closes the store until the runtime opens
-// it for the next one, since it can overtake a scan that is still finishing.
+// nothing of anybody else's. A sign-out closes the store, since it can overtake a
+// scan that is still finishing. The runtime opens it again when it mounts, or
+// with the first scan after a new sign-in if it never went away.
 //
 // The visit and the undone switches are kept in MMKV (arrival-record.ts), so a ✕
 // outlives the app being closed. They hold a gym's or a board's id and the
@@ -18,6 +19,7 @@ import { createMMKV } from 'react-native-mmkv';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { gymArrivalFound } from '@boardsesh/analytics';
 import { track } from '../analytics';
+import { getCredentialGeneration } from '../privacy/privacy-cache';
 import type { ArrivalDecision } from './arrival-decision';
 import type { ArrivalPlace } from './arrival-place';
 import {
@@ -59,8 +61,10 @@ let storage: ArrivalStorage | null | undefined;
 // Undefined until read. Kept in memory too, so a visit works without storage.
 let record: ArrivalRecord | null | undefined;
 let arrival: Arrival | null = null;
-// The account that may write. Null from a sign-out until ArrivalRuntime mounts again.
+// The account that may write. Null from a sign-out until ArrivalRuntime opens the store again.
 let openFor: string | null = null;
+// The credential that sign-out left behind. Null while no sign-out holds the store closed.
+let closedAtCredential: number | null = null;
 let pickedThisOpening = false;
 const listeners = new Set<() => void>();
 
@@ -186,6 +190,19 @@ const isSameArrival = (first: Arrival, second: Arrival): boolean =>
 /** ArrivalRuntime only, on mount: this climber is signed in, and what is found from now on is theirs. */
 export function openArrivalsFor(userId: string): void {
   openFor = userId;
+  closedAtCredential = null;
+}
+
+/**
+ * ArrivalRuntime only, as a new scan starts: open again after a sign-out that a
+ * new sign-in overtook, so the runtime never went away. Without a new sign-in it
+ * stays closed: `isAuthenticated` holds until the sign-out has finished, and a
+ * scan can still start meanwhile. A scan already running never calls this.
+ */
+export function reopenArrivalsAfterSignIn(userId: string): void {
+  if (closedAtCredential !== null && closedAtCredential !== getCredentialGeneration()) {
+    openArrivalsFor(userId);
+  }
 }
 
 /** ArrivalRuntime only: what the evidence says now. Carries the visit on, and reports a finding once a visit. */
@@ -315,6 +332,7 @@ export function noteExplicitBoardPick(board: Pick<UserBoard, 'uuid' | 'gymUuid'>
 /** Sign-out: nothing found, and nothing said at a gym, belongs to the next account. */
 export function clearArrival(): void {
   openFor = null;
+  closedAtCredential = getCredentialGeneration();
   pickedThisOpening = false;
   // Also when it couldn't be read: whatever is stored goes.
   record = undefined;
@@ -328,6 +346,7 @@ export function resetArrivalStoreForTests(testStorage?: ArrivalStorage | null): 
   record = undefined;
   arrival = null;
   openFor = null;
+  closedAtCredential = null;
   pickedThisOpening = false;
   listeners.clear();
 }
