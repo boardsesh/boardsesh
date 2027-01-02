@@ -12,6 +12,7 @@ import { createInstance } from 'i18next';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { DEFAULT_NAMESPACE, MOBILE_NAMESPACES, isSupportedLocale } from '@boardsesh/i18n';
 import { isThemeOverride, isUiVariantPreference } from '@boardsesh/key-value-storage';
+import { WindowInsetPublisher } from '../../hooks/use-window-bottom-inset';
 import { NavigationEntryProvider } from '../../providers/navigation-entry-provider';
 import { ThemedNavigation } from '../../providers/navigation-theme-provider';
 import { setRelativeTimeLocale } from '@boardsesh/profile-stats';
@@ -117,6 +118,8 @@ export default function StoryRoot() {
                     <DialogProvider>
                       <SheetPresentationProvider>
                         <BottomSheetModalProvider>
+                          {/* As in the app. In a tab the local inset has the tab bar in it, which a sheet covers. */}
+                          <WindowInsetPublisher />
                           <StoryBottomChromeMetricsProvider>
                             <ThemedNavigation>
                               <NavigationEntryProvider href="/dev/stories">

@@ -970,6 +970,9 @@ Typed in `packages/shared/analytics/src/home-events.ts` (`Home Section Tapped`, 
 `home-board-pill-events.ts` (`Home Board Pill Tapped`), and sent through the app's consent-gated `track`. None carries an
 id, a name or a climb.
 
+A switch from the sheet under the pill is the app-wide `Board Swap Completed` or `Board Swap Failed`, with
+`source: 'home_switcher'`.
+
 | Event | Properties | When |
 | --- | --- | --- |
 | `Home Climb Tapped` | `board_name` (the board type), `has_session` | The Climb or Keep climbing tile, once the board is picked |

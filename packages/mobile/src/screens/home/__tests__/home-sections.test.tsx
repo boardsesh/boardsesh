@@ -108,6 +108,7 @@ describe('Home sections', () => {
     account.isAuthenticated = false;
     render(createElement(HomeScreen));
     expect(screen.getByTestId('board-pill')).toBeTruthy();
+    expect(screen.getByTestId('board-switcher')).toBeTruthy();
     cleanup();
     account.isAuthenticated = true;
     render(createElement(HomeScreen));

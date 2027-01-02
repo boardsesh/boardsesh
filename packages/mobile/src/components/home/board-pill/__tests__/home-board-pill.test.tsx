@@ -51,16 +51,23 @@ vi.mock('../../../../lib/graphql/use-active-board', () => ({
   }),
 }));
 vi.mock('../HomeBoardPillView', () => ({
-  HomeBoardPillView: ({ state, board, onPress }: HomeBoardPillViewProps) =>
+  HomeBoardPillView: ({ state, board, isExpanded, onPress }: HomeBoardPillViewProps) =>
     createElement(
       'button',
-      { onClick: onPress, 'data-drawn': String(!!board) },
+      { onClick: onPress, 'data-drawn': String(!!board), 'aria-expanded': isExpanded },
       JSON.stringify(state.kind === 'board' ? state.summary : state.kind),
     ),
 }));
 
 import { NativeHeaderActionContext } from '../../../chrome/native-header-action-context';
 import { HEADER_SETTLE_MS } from '../../../chrome/use-settled-header-value';
+import {
+  closeHomeBoardSwitcher,
+  getHomeBoardSwitcher,
+  openHomeBoardSwitcher,
+  resetHomeBoardSwitcher,
+  settleHomeBoardSwitcher,
+} from '../../board-switcher/home-board-switcher-store';
 import { HomeBoardPill } from '../HomeBoardPill';
 
 const pill = () => screen.getByRole('button');
@@ -77,24 +84,28 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
+  resetHomeBoardSwitcher();
   vi.clearAllMocks();
 });
 
-it('opens the boards, and a new pick comes back to Home', () => {
+it('opens the board sheet on the board it shows', () => {
   show();
   expect(pill().textContent).toBe('{"name":"Kilter 12×12","place":"Blochaus","angle":"40°"}');
   expect(pill().dataset.drawn).toBe('true');
   fireEvent.click(pill());
-  expect(taps.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/home' } }]]);
+  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER });
+  expect(pill().getAttribute('aria-expanded')).toBe('true');
+  expect(taps.push).not.toHaveBeenCalled();
   expect(taps.haptic).toHaveBeenCalledOnce();
   expect(taps.track.mock.calls).toEqual([['Home Board Pill Tapped', { action: 'switch', board_name: 'kilter' }]]);
 });
 
-it('comes back to Home from a board Home worked out by itself too', () => {
+it('opens it on a board Home worked out by itself too', () => {
   phone.activeBoard = null;
   show();
   fireEvent.click(pill());
-  expect(taps.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/home' } }]]);
+  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER });
+  expect(taps.push).not.toHaveBeenCalled();
 });
 
 it('goes on to Climbs after the very first pick', () => {
@@ -166,6 +177,43 @@ describe('a pick while the board list slides away', () => {
     showIn(true);
     change({ isResolving: false, isFocused: true });
     expect(pill().textContent).toContain('The steep one');
+  });
+
+  describe('in the sheet under the pill', () => {
+    const pickIn = (isNativeHeader: boolean) => {
+      render(
+        createElement(NativeHeaderActionContext.Provider, { value: isNativeHeader }, createElement(HomeBoardPill)),
+      );
+      act(() => openHomeBoardSwitcher(KILTER as never));
+      change({ homeBoard: PICKED, activeBoard: PICKED });
+      act(() => closeHomeBoardSwitcher());
+    };
+
+    it('waits in UIKit’s bar until the sheet is gone. The caret turns back at once', () => {
+      pickIn(true);
+      expect(pill().textContent).toContain('Kilter 12×12');
+      expect(pill().getAttribute('aria-expanded')).toBe('false');
+      act(() => void settleHomeBoardSwitcher());
+      expect(pill().textContent).toContain('The steep one');
+    });
+
+    it('shows at once in the other bars', () => {
+      pickIn(false);
+      expect(pill().textContent).toContain('The steep one');
+    });
+
+    it('waits too on a Home that had only just come up from behind another tab', () => {
+      Object.assign(phone, { homeBoard: null, activeBoard: null, isResolving: true, isFocused: false });
+      vi.useFakeTimers();
+      render(createElement(NativeHeaderActionContext.Provider, { value: true }, createElement(HomeBoardPill)));
+      change({ homeBoard: KILTER, activeBoard: KILTER, isResolving: false, isFocused: true });
+      act(() => openHomeBoardSwitcher(KILTER as never));
+      change({ homeBoard: PICKED, activeBoard: PICKED });
+      act(() => closeHomeBoardSwitcher());
+      expect(pill().textContent).toContain('Kilter 12×12');
+      act(() => void settleHomeBoardSwitcher());
+      expect(pill().textContent).toContain('The steep one');
+    });
   });
 
   it('shows at once in the other bars', () => {

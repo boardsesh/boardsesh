@@ -172,6 +172,22 @@ describe('BoardThumbnail', () => {
     expect(styleOf(container.querySelector('[data-icon="boards"]')?.parentElement).borderRadius).toBe(18);
   });
 
+  it.each([
+    ['tall', 700, 1000, 111, 111 / 0.7],
+    ['wide', 1000, 700, 122 / 0.7, 122],
+  ])('fills a cover with a %s board and crops the rest', (_shape, boardWidth, boardHeight, width, height) => {
+    ctrl.renderData = { boardWidth, boardHeight, backgroundImageKeys: ['kilter/original.png'] };
+    const { container } = render(<BoardThumbnail board={KILTER} size={{ width: 111, height: 122 }} shape="cover" />);
+    expect(styleOf(container.firstElementChild)).toMatchObject({
+      width: 111,
+      height: 122,
+      borderRadius: 12,
+      overflow: 'hidden',
+    });
+    expect(styleOf(artBox()).width).toBeCloseTo(width);
+    expect(styleOf(artBox()).height).toBeCloseTo(height);
+  });
+
   it('renders at 400px wide whatever the slot, so the raster cache is shared', () => {
     render(<BoardThumbnail board={KILTER} size={96} />);
     expect(screen.getByTestId('board-art').getAttribute('data-width')).toBe('400');
