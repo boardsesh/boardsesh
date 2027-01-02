@@ -5,7 +5,9 @@ import { cleanup, render } from '@testing-library/react';
 // UIKit drops a present that starts while another sheet is still on its way out, and nothing asks again.
 
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('../../lib/sheet-visibility-store', () => ({ publishSheetVisibility: vi.fn() }));
 
+import { publishSheetVisibility } from '../../lib/sheet-visibility-store';
 import { SheetPresentationProvider, useSheetPresentation, type SheetCoordinator } from '../sheet-presentation-provider';
 import { LATE_DISMISS_HOLD_MS, SHEET_SETTLE_MS } from '../sheet-settle';
 
@@ -89,4 +91,41 @@ it('does not wait when the dismiss was on time', () => {
   sheets.setDesiredOpen('next', true);
   sheets.notifyFullyDismissed('first');
   expect(next.present).toHaveBeenCalledOnce();
+});
+
+it('runs what has to wait for the sheet when it is gone, before the next one opens', () => {
+  const steps: string[] = [];
+  const first = sheet('first');
+  first.onFullyDismissed.mockImplementation(() => {
+    steps.push('settled');
+    sheets.whenGone(() => steps.push('gone'));
+  });
+  const next = sheet('next');
+  next.present.mockImplementation(() => steps.push('next'));
+  open('first');
+  sheets.setDesiredOpen('next', true);
+  vi.advanceTimersByTime(SHEET_SETTLE_MS);
+  expect(steps).toEqual(['settled']);
+  vi.advanceTimersByTime(LATE_DISMISS_HOLD_MS);
+  expect(steps).toEqual(['settled', 'gone', 'next']);
+});
+
+it('runs it at once when the dismiss was on time', () => {
+  const gone = vi.fn();
+  const first = sheet('first');
+  first.onFullyDismissed.mockImplementation(() => sheets.whenGone(gone));
+  open('first');
+  sheets.setDesiredOpen('first', false);
+  sheets.notifyFullyDismissed('first');
+  expect(gone).toHaveBeenCalledOnce();
+});
+
+it('says a sheet is on the screen until a slow dismiss is over', () => {
+  sheet('only');
+  open('only');
+  sheets.setDesiredOpen('only', false);
+  vi.advanceTimersByTime(SHEET_SETTLE_MS);
+  expect(publishSheetVisibility).toHaveBeenLastCalledWith(true);
+  sheets.notifyFullyDismissed('only');
+  expect(publishSheetVisibility).toHaveBeenLastCalledWith(false);
 });

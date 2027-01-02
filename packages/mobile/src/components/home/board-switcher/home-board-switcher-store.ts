@@ -19,7 +19,7 @@ let isReopened = false;
 const listeners = new Set<() => void>();
 
 function set(next: HomeBoardSwitcherState): void {
-  isReopened = current.phase === 'closing' && next.phase === 'open';
+  isReopened = next.phase === 'open' && (isReopened || current.phase === 'closing');
   current = next;
   for (const listener of listeners) {
     listener();

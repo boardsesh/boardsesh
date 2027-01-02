@@ -1,40 +1,56 @@
+import { Platform } from 'react-native';
 import { SHEET_TOP_BAR_HEIGHT } from '../../SheetTopBarLayout';
 import { ANDROID_SHEET_HANDLE_HEIGHT } from '../../use-sheet-column-style';
 import { coversHeightFor } from './SwitcherCovers';
 import { SWITCHER_ROW_HEIGHT } from './SwitcherBoardRow';
 
+type Window = { width: number; height: number };
+
 /**
- * The sheet opens taller than the standard medium height: at 50% the climber's other boards were under its edge, on
- * Android with their heading. This much of the window, or what the first two of them need on a small phone.
+ * From the sheet's top edge to the bottom of the screen. Taller than the standard medium height: at 50% the climber's
+ * other boards were under its edge, on Android with their heading.
  */
 const SHARE_OF_WINDOW = 0.57;
-const ROWS_IN_VIEW = 2;
+/** As far as it opens where that is too little: a phone on its side, or half of a split screen. */
+const MOST_OF_WINDOW = 0.9;
+/** The gym's name and "Your other boards": a line of 22 each, with their padding. */
+const HEADINGS_HEIGHT = 46 + 54;
 /** What @expo/ui puts above the content on iOS. */
 const IOS_HANDLE_HEIGHT = 16;
-/** The two headings: 22 a line, with their padding. */
-export const SWITCHER_HEADINGS_HEIGHT = 46 + 54;
-/** Over this it is as good as the large height. A phone on its side. */
-const MOST_OF_WINDOW = 0.8;
+/** From iOS 26 a sheet below its large height floats this far from the screen's edges, drawn smaller to fit. */
+const IOS_FLOATING_MARGIN = 8;
 
-/** How tall the sheet opens, its handle and the room under the home indicator with it. One height for every state. */
-export function switcherSheetHeight(window: { width: number; height: number }): number {
-  const contents =
-    IOS_HANDLE_HEIGHT +
-    SHEET_TOP_BAR_HEIGHT +
-    SWITCHER_HEADINGS_HEIGHT +
-    coversHeightFor(window.width) +
-    ROWS_IN_VIEW * SWITCHER_ROW_HEIGHT;
-  return Math.round(Math.max(window.height * SHARE_OF_WINDOW, contents));
+function opensAt(window: Window, handleHeight: number, bottomInset: number): number {
+  const toTheOtherBoards =
+    handleHeight + SHEET_TOP_BAR_HEIGHT + HEADINGS_HEIGHT + coversHeightFor(window.width) + bottomInset;
+  return Math.min(Math.max(window.height * SHARE_OF_WINDOW, toTheOtherBoards), window.height * MOST_OF_WINDOW);
 }
 
-/** The height iOS is asked for, without the bottom inset it adds. Null where only the large height will do. */
-export function switcherDetent(window: { width: number; height: number }, bottomInset: number): number | null {
-  const height = switcherSheetHeight(window);
-  return height > window.height * MOST_OF_WINDOW ? null : height - bottomInset;
+/**
+ * The detent iOS is asked for, or null where only the large height will do.
+ *
+ * UIKit adds the window's bottom inset to a detent. A floating sheet is laid out at the window's width and then scaled
+ * to fit between the margins. Measured on iOS 26 at 402x874: a 415pt detent is drawn (415 + 34) x 386/402 = 431pt
+ * tall, 8pt above the bottom edge.
+ */
+export function switcherDetent(window: Window, bottomInset: number): number | null {
+  const height = opensAt(window, IOS_HANDLE_HEIGHT, bottomInset);
+  if (height >= window.height * MOST_OF_WINDOW) {
+    return null;
+  }
+  const isFloating = Platform.OS === 'ios' && parseInt(String(Platform.Version), 10) >= 26;
+  const margin = isFloating ? IOS_FLOATING_MARGIN : 0;
+  const scale = (window.width - 2 * margin) / window.width;
+  return Math.round((height - margin) / scale - bottomInset);
 }
 
-/** Material knows only half and full height, so there the sheet follows its list, up to this. */
-export function switcherListMaxHeight(window: { width: number; height: number }): number {
-  const height = Math.min(switcherSheetHeight(window), window.height * MOST_OF_WINDOW);
-  return Math.round(height - ANDROID_SHEET_HANDLE_HEIGHT - SHEET_TOP_BAR_HEIGHT);
+/**
+ * The most the list may take on Android. Material knows only half and full height, so there the sheet follows its
+ * list. Above the list are the drag handle and the header (`headerHeight`, with an error and at any text size), and
+ * Material keeps the navigation bar free under it. A short window never leaves less than two rows.
+ */
+export function switcherListMaxHeight(window: Window, bottomInset: number, headerHeight: number): number {
+  const sheetHeight = opensAt(window, ANDROID_SHEET_HANDLE_HEIGHT, bottomInset);
+  const listHeight = sheetHeight - ANDROID_SHEET_HANDLE_HEIGHT - headerHeight - bottomInset;
+  return Math.round(Math.max(listHeight, 2 * SWITCHER_ROW_HEIGHT));
 }

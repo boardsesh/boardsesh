@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { createElement, Fragment, type ComponentProps, type ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
-const look = vi.hoisted(() => ({ fontScale: 1, variant: 'liquidGlass', os: 'ios', sheet: null as unknown }));
+const look = vi.hoisted(() => ({
+  fontScale: 1,
+  variant: 'liquidGlass',
+  os: 'ios',
+  version: '26.1',
+  sheet: null as unknown,
+}));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', async () => {
@@ -21,6 +27,9 @@ vi.mock('react-native', async () => {
     Platform: {
       get OS() {
         return look.os;
+      },
+      get Version() {
+        return look.version;
       },
     },
     PlatformColor: (name: string) => name,
@@ -165,6 +174,7 @@ const rows = () => screen.queryAllByTestId('home-board-switcher-row');
 beforeEach(() => {
   look.fontScale = 1;
   look.os = 'ios';
+  look.version = '26.1';
 });
 afterEach(() => {
   cleanup();
@@ -236,24 +246,40 @@ it('ends with the way to all their boards when there are more than it lists', ()
   expect(taps.picker).toHaveBeenCalledOnce();
 });
 
-it('opens on the gym’s boards and two others, and drags to the large height', () => {
+it('opens over a bit more than half of the screen, and drags to the large height', () => {
   show();
-  // 57% of 844, and iOS adds the 34 under it.
-  expect(look.sheet).toMatchObject({ snapPoints: [447, '90%'], androidContentSized: true });
+  const { snapPoints } = look.sheet as { snapPoints: [number, string] };
+  expect(look.sheet).toMatchObject({ snapPoints: [expect.any(Number), '90%'], androidContentSized: true });
+  // iOS 26 adds the inset of 34, scales the sheet to the card between its margins, and floats it 8 off the bottom.
+  const card = (snapPoints[0] + 34) * ((390 - 16) / 390);
+  expect((card + 8) / 844).toBeCloseTo(0.57, 2);
   expect(screen.getByTestId('home-board-switcher').dataset.style).toBe('{}');
   cleanup();
-  look.os = 'android';
+  look.version = '18.5';
   show();
-  // Without the drag handle and the top bar.
-  expect(screen.getByTestId('home-board-switcher').dataset.style).toBe(JSON.stringify({ maxHeight: 481 - 48 - 56 }));
+  expect(look.sheet).toMatchObject({ snapPoints: [Math.round(844 * 0.57 - 34), '90%'] });
 });
 
-it('opens as tall as two boards need on a small phone, and large on a phone on its side', () => {
-  const small = switcherDetent({ width: 375, height: 667 }, 0) ?? 0;
-  expect(small / 667).toBeGreaterThan(0.6);
-  expect(small / 667).toBeLessThan(0.75);
+it('is as tall on Android with all around its list, also once a switch failed', () => {
+  look.os = 'android';
+  show();
+  const listHeight = () => screen.getByTestId('home-board-switcher').dataset.style;
+  // Around it: the drag handle, the header, and the navigation bar that Material keeps free.
+  expect(listHeight()).toBe(JSON.stringify({ maxHeight: 481 - 48 - 56 - 34 }));
+  const { onHeaderLayout } = look.sheet as { onHeaderLayout: (height: number) => void };
+  act(() => onHeaderLayout(56 + 40));
+  expect(listHeight()).toBe(JSON.stringify({ maxHeight: 481 - 48 - 96 - 34 }));
+});
+
+it('opens higher in a short window, where the climber’s other boards would be out of sight', () => {
+  // A phone on its side only has room for the large height.
   expect(switcherDetent({ width: 874, height: 402 }, 21)).toBeNull();
-  expect(switcherListMaxHeight({ width: 915, height: 412 })).toBeLessThan(412 * 0.8);
+  const listIn = (width: number, height: number) => switcherListMaxHeight({ width, height }, 24, 56);
+  expect(listIn(411, 731) + 48 + 56 + 24).toBe(Math.round(731 * 0.57));
+  // On its side, half of a split screen, and a strip that has no room for more than two rows.
+  expect(listIn(915, 412)).toBeGreaterThan(226);
+  expect(listIn(411, 300)).toBeGreaterThanOrEqual(136);
+  expect(listIn(411, 200)).toBe(136);
 });
 
 it('shows a failed switch', () => {

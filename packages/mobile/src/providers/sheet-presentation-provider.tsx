@@ -40,7 +40,8 @@ import { publishSheetVisibility } from '../lib/sheet-visibility-store';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { getOpeningInput } from '../lib/opening-input';
-import { beginDiagnosticOperation, type DiagnosticOperation } from '../lib/mobile-diagnostics';
+import { beginDiagnosticOperation } from '../lib/mobile-diagnostics';
+import { isOnScreen, type GroupState } from './sheet-group-state';
 import { LATE_DISMISS_HOLD_MS, SHEET_SETTLE_MS } from './sheet-settle';
 import type {
   DismissAndWaitResult,
@@ -63,31 +64,6 @@ const PRESENTATION_ABORTED_RESULT: WaitForPresentationResult = { status: 'aborte
 
 export { SHEET_SETTLE_MS } from './sheet-settle';
 const SETTLE_MS = SHEET_SETTLE_MS;
-
-type InFlight = {
-  diagnostic: DiagnosticOperation;
-  op: 'present' | 'dismiss';
-  id: string;
-  timer: ReturnType<typeof setTimeout>;
-  /** True when an accurate native `onDismiss` is expected to resolve this settle
-   * (an iOS coordinator- or user-driven dismiss of a still-registered sheet). If
-   * the ceiling timer fires first for one of these, the animation genuinely
-   * outran the ceiling — the one case the __DEV__ warning is meant to catch.
-   * False on Android (no native signal) and for unmount teardowns (the
-   * registration is gone, so notifyFullyDismissed can never match). */
-  expectNative: boolean;
-  /** Native teardown finished, but dependent children still guard the presenter. */
-  settledViaCeiling?: boolean;
-};
-
-type GroupState = {
-  /** The sheet currently presented (a present transition has settled and no
-   * dismiss has settled since). Null = nothing up in this group. */
-  presentedId: string | null;
-  inFlight: InFlight | null;
-  /** An iOS dismiss that settled on the ceiling. No present until it is gone (LATE_DISMISS_HOLD_MS). */
-  lateDismiss: { id: string; timer: ReturnType<typeof setTimeout> } | null;
-};
 
 const SheetPresentationContext = createContext<SheetCoordinator | null>(null);
 
@@ -228,7 +204,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
     function pruneGroups(): void {
       for (const [group, state] of groups.current) {
-        if (group === 'root' || state.presentedId !== null || state.inFlight !== null || state.lateDismiss !== null) {
+        if (group === 'root' || isOnScreen(state)) {
           continue;
         }
         if ([...registrations.current.values()].some((registration) => registration.group === group)) {
@@ -287,9 +263,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     }
 
     function publishVisibility(): void {
-      publishSheetVisibility(
-        [...groups.current.values()].some((state) => state.presentedId !== null || state.inFlight !== null),
-      );
+      publishSheetVisibility([...groups.current.values()].some(isOnScreen));
     }
 
     function onSettle(group: PresenterGroup, viaCeiling: boolean): void {
@@ -322,7 +296,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         state.presentedId = null;
         if (viaCeiling && inFlight.expectNative) {
           const timer = setTimeout(() => releaseLateDismiss(group), LATE_DISMISS_HOLD_MS);
-          state.lateDismiss = { id: inFlight.id, timer };
+          state.lateDismiss = { id: inFlight.id, timer, whenGone: [] };
         }
         // Resolve before the consumer's onFullyDismissed callback: that callback
         // may unmount/unregister the Host, which is an abort only while a native
@@ -344,9 +318,12 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
     function releaseLateDismiss(group: PresenterGroup): void {
       const state = groupState(group);
-      clearTimeout(state.lateDismiss?.timer);
+      const late = state.lateDismiss;
+      clearTimeout(late?.timer);
       state.lateDismiss = null;
+      late?.whenGone.forEach((run) => run());
       pumpAll();
+      publishVisibility();
     }
 
     function startTransition(group: PresenterGroup, op: 'present' | 'dismiss', id: string): void {
@@ -639,6 +616,15 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           publishVisibility();
         }
         pumpAll();
+      },
+
+      whenGone(run, group = 'root') {
+        const late = groups.current.get(group)?.lateDismiss;
+        if (late) {
+          late.whenGone.push(run);
+        } else {
+          run();
+        }
       },
 
       isPresented(id) {

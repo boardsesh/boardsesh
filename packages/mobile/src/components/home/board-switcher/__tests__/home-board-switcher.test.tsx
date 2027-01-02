@@ -20,6 +20,7 @@ const phone = vi.hoisted(() => ({
   hidden: '',
   hasMore: false,
   credentials: 1,
+  isSlowToClose: false,
 }));
 const calls = vi.hoisted(() => ({
   setActiveBoard: vi.fn(),
@@ -34,6 +35,8 @@ const calls = vi.hoisted(() => ({
   tellCrew: vi.fn(),
   clearOverride: vi.fn(),
 }));
+/** What waits for a sheet that iOS is slow to take away. */
+const untilGone = vi.hoisted(() => [] as (() => void)[]);
 const sheet = vi.hoisted(() => ({ props: null as unknown }));
 
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: calls.push, navigate: vi.fn(), dismissTo: vi.fn() }) }));
@@ -96,6 +99,10 @@ vi.mock('../../../../providers/queue-provider', () => ({
 vi.mock('../../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ clearBoardOverride: calls.clearOverride }),
 }));
+vi.mock('../../../../providers/sheet-presentation-provider', () => {
+  const sheets = { whenGone: (run: () => void) => (phone.isSlowToClose ? void untilGone.push(run) : run()) };
+  return { useSheetPresentation: () => sheets };
+});
 vi.mock('../../../../lib/announce-queued', () => ({ announceQueued: calls.announce }));
 vi.mock('../../../../lib/privacy/privacy-cache', () => ({ getCredentialGeneration: () => phone.credentials }));
 vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: calls.toast }) }));
@@ -155,7 +162,9 @@ beforeEach(() => {
     hidden: '',
     hasMore: false,
     credentials: 1,
+    isSlowToClose: false,
   });
+  untilGone.length = 0;
   sheet.props = null;
 });
 afterEach(() => {
@@ -232,6 +241,16 @@ describe('a tap on a board', () => {
     await tap(GARAGE);
     expect(calls.setActiveBoard).toHaveBeenCalledTimes(3);
     expect(calls.tellCrew).toHaveBeenCalledOnce();
+  });
+
+  it('tells the crew also when the board they leave was stored without its gym', async () => {
+    const { gymUuid: _gymUuid, ...stored } = KILTER;
+    phone.activeBoard = stored;
+    phone.sessionId = 'session-1';
+    await open(stored as UserBoard);
+    await tap(MOON);
+    expect(calls.tellCrew.mock.calls).toEqual([['moonboard/3/1/1,20/25']]);
+    expect(calls.track).toHaveBeenLastCalledWith('Board Swap Completed', expect.objectContaining({ sameGym: true }));
   });
 
   it('says the new board to a screen reader once the sheet is gone', async () => {
@@ -312,6 +331,22 @@ describe('the way to all boards', () => {
     expect(shown().visible).toBe(false);
     expect(calls.push).not.toHaveBeenCalled();
     await settle();
+    expect(calls.push.mock.calls).toEqual(PICKER);
+  });
+
+  it('waits, with the title, for a sheet that iOS is slow to take away', async () => {
+    phone.isSlowToClose = true;
+    await open();
+    act(() => shown().onOpenPicker());
+    act(() => shown().onFullyDismissed());
+    await nextFrame();
+    await nextFrame();
+    expect(phase()).toBe('closing');
+    expect(calls.push).not.toHaveBeenCalled();
+    act(() => untilGone.forEach((run) => run()));
+    expect(phase()).toBe('closed');
+    await nextFrame();
+    await nextFrame();
     expect(calls.push.mock.calls).toEqual(PICKER);
   });
 

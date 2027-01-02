@@ -20,6 +20,7 @@ import { useAuth } from '../../../providers/auth-provider';
 import { useOptionalBluetoothContext } from '../../../providers/bluetooth-provider';
 import { useDrawerHost } from '../../../providers/drawer-host-provider';
 import { useQueueSessionControls } from '../../../providers/queue-provider';
+import { useSheetPresentation } from '../../../providers/sheet-presentation-provider';
 import { useSessionBoardBroadcast } from '../../../providers/use-session-board-broadcast';
 import { useToast } from '../../../providers/toast-provider';
 import { useOfflineBoards } from '../../../settings/offline-boards';
@@ -122,7 +123,11 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
   const broadcastBoardPath = useSessionBoardBroadcast();
 
   // A cold start can read a trimmed copy of the board, without its gym.
-  const gymUuid = anchor.gymUuid ?? own.boards.find(({ uuid }) => uuid === anchor.uuid)?.gymUuid ?? null;
+  const gymUuidOf = (board: UserBoard) =>
+    board.gymUuid ?? own.boards.find(({ uuid }) => uuid === board.uuid)?.gymUuid ?? null;
+  const gymUuid = gymUuidOf(anchor);
+  // What a switch compares gyms with, to know whether the crew hears of it.
+  const pickedGymUuid = pickedBoard && gymUuidOf(pickedBoard);
   const { data: gymBoards, isLoading: isGymLoading } = useGymBoards(gymUuid);
 
   // Home can work the board out before they picked one. Then it is the one they're on, and a tap picks it.
@@ -202,13 +207,19 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
     },
     [tBoards],
   );
-  const onFullyDismissed = useCallback(() => {
-    const go = afterClose.current;
-    afterClose.current = null;
-    if (settleHomeBoardSwitcher()) {
-      go?.();
-    }
-  }, []);
+  const sheets = useSheetPresentation();
+  // `closed` changes the bar's title, so iOS has to be done with the sheet.
+  const onFullyDismissed = useCallback(
+    () =>
+      sheets.whenGone(() => {
+        const go = afterClose.current;
+        afterClose.current = null;
+        if (settleHomeBoardSwitcher()) {
+          go?.();
+        }
+      }),
+    [sheets],
+  );
 
   const isSwitching = useRef(false);
   const selectBoard = useCallback(
@@ -225,7 +236,8 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
       tappedAs.current = getCredentialGeneration();
       setFailedBoardName(null);
       try {
-        if ((await switchBoard(board, pickedBoard)) === 'switched') {
+        const from = pickedBoard && { ...pickedBoard, gymUuid: pickedGymUuid };
+        if ((await switchBoard(board, from)) === 'switched') {
           announceSwitch(board);
           closeHomeBoardSwitcher();
         }
@@ -233,7 +245,7 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
         isSwitching.current = false;
       }
     },
-    [pickedBoard, switchBoard, announceSwitch],
+    [pickedBoard, pickedGymUuid, switchBoard, announceSwitch],
   );
 
   const { refetch } = own;

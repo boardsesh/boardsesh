@@ -14,11 +14,15 @@ const signals = vi.hoisted(() => ({ gone: () => {} }));
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('../use-home-board-switcher', async () => {
   const store = await import('../home-board-switcher-store');
+  const { useSheetPresentation } = await import('../../../../providers/sheet-presentation-provider');
   return {
-    useHomeBoardSwitcher: () => ({
-      onClose: store.closeHomeBoardSwitcher,
-      onFullyDismissed: () => void store.settleHomeBoardSwitcher(),
-    }),
+    useHomeBoardSwitcher: () => {
+      const { whenGone } = useSheetPresentation();
+      return {
+        onClose: store.closeHomeBoardSwitcher,
+        onFullyDismissed: () => whenGone(() => void store.settleHomeBoardSwitcher()),
+      };
+    },
   };
 });
 vi.mock('../HomeBoardSwitcherSheetView', async () => {
@@ -138,10 +142,40 @@ it('stays when the pill is tapped while it closes, and can be closed from outsid
   expect(phase()).toBe('closed');
 });
 
-it('comes back for a tap right after a close that iOS was slow to finish', async () => {
+it('stays when the pill is tapped twice while it closes', async () => {
+  act(closeHomeBoardSwitcher);
+  open();
+  open();
+  await nativeGone();
+  expect(phase()).toBe('open');
+  expect(native.present).toHaveBeenCalledTimes(2);
+  // And that second sheet closes as any other.
+  await wait(SHEET_SETTLE_MS);
+  act(closeHomeBoardSwitcher);
+  await nativeGone();
+  expect(phase()).toBe('closed');
+});
+
+it('holds the title until a slow close is really over', async () => {
+  act(closeHomeBoardSwitcher);
+  await wait(SHEET_SETTLE_MS + 100);
+  expect(phase()).toBe('closing');
+  await nativeGone();
+  expect(phase()).toBe('closed');
+
+  // Or for as long as iOS can take, when it never says so.
+  open();
+  await wait(SHEET_SETTLE_MS);
+  act(closeHomeBoardSwitcher);
+  await wait(SHEET_SETTLE_MS + LATE_DISMISS_HOLD_MS - 1);
+  expect(phase()).toBe('closing');
+  await wait(1);
+  expect(phase()).toBe('closed');
+});
+
+it('comes back for a tap during a close that iOS is slow to finish', async () => {
   act(closeHomeBoardSwitcher);
   await wait(SHEET_SETTLE_MS);
-  expect(phase()).toBe('closed');
   open();
   // iOS would drop it now, and a second tap would do nothing.
   expect(native.present).toHaveBeenCalledOnce();

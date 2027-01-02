@@ -213,6 +213,10 @@ After such a ceiling settle, waiters and `onFullyDismissed` go on at once, but t
 waits up to `LATE_DISMISS_HOLD_MS` more (`providers/sheet-settle.ts`) for the native signal. UIKit drops a present that
 starts during a dismiss. SwiftUI then counts that sheet as up, so a second tap does nothing and it never shows.
 
+An `onFullyDismissed` that changes a native bar or pushes a screen wraps that in `useSheetPresentation().whenGone(run)`,
+as Home's board sheet does, because both can hang iOS during a dismiss (#6619). `run` is called at once after a dismiss
+that was on time, and after that same wait otherwise. Android and web never wait longer than the ceiling.
+
 Call `managed.dismissAndWait()` when the next step must not begin until that settle point. It
 uses the coordinator's existing native-dismiss-or-ceiling lifecycle rather than starting a
 second timer, and it also waits when `present()` is still in flight. Concurrent callers for the

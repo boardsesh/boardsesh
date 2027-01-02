@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, type ComponentType } from 'react';
+import { memo, useCallback, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, useWindowDimensions, type FlatListProps } from 'react-native';
 import type { UserBoard } from '@boardsesh/shared-schema';
@@ -9,6 +9,7 @@ import { topBarFor } from '../../../theme/top-bar';
 import { ChromeIconButton } from '../../ChromeIconButton';
 import { InlineSheetError } from '../../InlineSheetError';
 import { ModalSheet } from '../../ModalSheet';
+import { SHEET_TOP_BAR_HEIGHT } from '../../SheetTopBarLayout';
 import { BottomSheetFlatList } from '../../sheet-presentation';
 import { LARGE_SNAP_POINTS } from '../../sheet-snap-points';
 import { SheetTopBar } from '../../SheetTopBar';
@@ -66,14 +67,17 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
   const { t: tBoards } = useTranslation('boards');
   const bottomInset = useWindowBottomInset();
   const { width, height, fontScale } = useWindowDimensions();
+  const isAndroid = Platform.OS === 'android';
   const isStacked = fontScale > STACKED_FONT_SCALE;
   const snapPoints = useMemo(() => {
     const opensAt = switcherDetent({ width, height }, bottomInset);
     return opensAt === null ? LARGE_SNAP_POINTS : [opensAt, ...LARGE_SNAP_POINTS];
   }, [width, height, bottomInset]);
+  // The bar, and under it a switch that failed.
+  const [headerHeight, setHeaderHeight] = useState(SHEET_TOP_BAR_HEIGHT);
   const listStyle = useMemo(
-    () => (Platform.OS === 'android' ? { maxHeight: switcherListMaxHeight({ width, height }) } : undefined),
-    [width, height],
+    () => (isAndroid ? { maxHeight: switcherListMaxHeight({ width, height }, bottomInset, headerHeight) } : undefined),
+    [isAndroid, width, height, bottomInset, headerHeight],
   );
   const hasNote = note !== null;
   const items = useMemo(
@@ -140,6 +144,7 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
       snapPoints={snapPoints}
       androidContentSized
       header={header}
+      onHeaderLayout={isAndroid ? setHeaderHeight : undefined}
       scrollable={false}
       bodyClearsBottomInset
       onClose={onClose}
