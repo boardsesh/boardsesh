@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
@@ -102,10 +103,13 @@ type Scene = 'wall' | 'populated' | 'loading' | 'refreshing' | 'empty' | 'error'
 
 export function ClimbsStory({
   scene,
+  listHeader,
   onReady,
   onError = noop,
 }: {
   scene: Scene;
+  /** What stands above the climbs, such as the gym arrival card. */
+  listHeader?: ReactElement;
   onReady: () => void;
   onError?: (error: unknown) => void;
 }) {
@@ -297,6 +301,7 @@ export function ClimbsStory({
               data: showRows ? climbs : [],
               renderItem,
               keyExtractor,
+              ListHeaderComponent: listHeader,
               contentInsetAdjustmentBehavior: nativeHeader ? 'automatic' : 'never',
               contentContainerStyle: {
                 paddingTop: selectByVariant(variant, { material: 0, liquidGlass: chromeHeight }),

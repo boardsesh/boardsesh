@@ -62,15 +62,20 @@ export const STORY_SWITCHER_GARAGE = storyUserBoard('tension-2-mirror', {
   angle: 35,
   locationName: 'Home',
 });
-export const STORY_SWITCHER_OWN: UserBoard[] = [
-  storyUserBoard('kilter-original-12x12', {
-    uuid: 'story-foixarda-kilter',
-    name: 'Kilter Board Original',
-    angle: 45,
-    ...FOIXARDA,
-  }),
-  STORY_SWITCHER_GARAGE,
+/** The board at another gym than `STORY_SWITCHER_KILTER`, for a climber who just walked in there. */
+export const STORY_ARRIVAL_KILTER = storyUserBoard('kilter-original-12x12', {
+  uuid: 'story-foixarda-kilter',
+  name: 'Kilter Board Original',
+  angle: 45,
+  ...FOIXARDA,
+});
+/** Two boxes of one make there that say no serial: it can be either. */
+export const STORY_ARRIVAL_MOONS: UserBoard[] = [
+  storyUserBoard('moonboard-2016', { uuid: 'story-foixarda-moon', name: 'MoonBoard 2016', angle: 40, ...FOIXARDA }),
+  storyUserBoard('moonboard-2024', { uuid: 'story-foixarda-moon-2', name: 'MoonBoard 2024', angle: 25, ...FOIXARDA }),
 ];
+export const STORY_ARRIVAL_GYM: UserBoard[] = [STORY_ARRIVAL_KILTER, ...STORY_ARRIVAL_MOONS];
+export const STORY_SWITCHER_OWN: UserBoard[] = [STORY_ARRIVAL_KILTER, STORY_SWITCHER_GARAGE];
 /** A whole first page of the climber's boards, the first with a gym of 54 characters. */
 export const STORY_SWITCHER_MANY: UserBoard[] = [
   storyUserBoard('tension-original', {
