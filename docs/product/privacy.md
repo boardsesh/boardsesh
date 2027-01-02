@@ -177,6 +177,13 @@ app update; missing eligibility metadata falls back to an ordinary board read
 without granting membership.
 
 
+### What a phone says to get a gym's Wi-Fi password
+
+To read the password of a [gym's guest Wi-Fi](gym-guest-wifi.md), a phone says which boards it hears or where it is. The server
+compares that with the gym once and keeps neither: no table, log or error has it
+(`packages/backend/src/graphql/guest-wifi-privacy.ts`). Redis keeps which gyms a climber asked at, for 30 days after the last
+ask, to limit how many gyms one account can ask about. Nothing else reads that, and nobody can look it up in the app.
+
 ## Enforcement and writes
 
 `packages/shared/privacy` defines renderer-independent policy. `packages/db/src/queries/privacy.ts` (one file per responsibility under `queries/privacy/`) expresses the policy inside queries, before pagination and counts. Backend runtime helpers in `services/privacy.ts` authorize individual resources. Policy reads use the primary database: a lagging replica cannot restore a revoked grant.

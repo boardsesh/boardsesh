@@ -1,6 +1,11 @@
 import crypto from 'crypto';
 import { deriveKey } from './key-derivation';
-import { getEncryptionSecret, getMoonBoardCredentialsSecret, getStravaCredentialsSecret } from './env';
+import {
+  getEncryptionSecret,
+  getGymWifiSecret,
+  getMoonBoardCredentialsSecret,
+  getStravaCredentialsSecret,
+} from './env';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
@@ -117,6 +122,22 @@ export function encryptStravaCredential(text: string): string {
  */
 export function decryptStravaCredential(encryptedText: string): string {
   return decryptWithSecret(getStravaCredentialsSecret(), encryptedText);
+}
+
+/**
+ * Encrypts a gym's guest Wi-Fi password with `GYM_WIFI_SECRET`.
+ * Never uses the shared key: a missing Wi-Fi secret throws.
+ */
+export function encryptGymWifiPassword(text: string): string {
+  return encryptWithSecret(getGymWifiSecret(), text);
+}
+
+/**
+ * Decrypts a gym's guest Wi-Fi password with `GYM_WIFI_SECRET`.
+ * Never uses the shared key: a missing Wi-Fi secret throws.
+ */
+export function decryptGymWifiPassword(encryptedText: string): string {
+  return decryptWithSecret(getGymWifiSecret(), encryptedText);
 }
 
 /**

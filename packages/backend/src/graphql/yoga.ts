@@ -21,17 +21,11 @@ import { isOperationFailure } from './operation-failure';
 import { responseCompressionPlugin } from './response-compression';
 import { recordUserActivity, resolveActivityPlatform } from '../services/user-activity';
 import { clientUsagePlugin, resolveClientIdentity } from '../services/client-usage';
-import { appleAdsTokenPrivacyPlugin, sanitizeAppleAdsLogArgument } from './apple-ads-token-privacy';
 import { resolveEdgeRegionCode, resolveFlagCountry } from '../utils/flag-country';
 import { getTrustedClientIp } from '../utils/client-ip';
-import { boardShareTokenPrivacyPlugin, sanitizeBoardShareLogArgument } from './board-share-token-privacy';
-import { addressLookupPrivacyPlugin, sanitizeAddressLookupLogArgument } from './address-lookup-privacy';
+import { privateDocumentPlugins, sanitizePrivateLogArgument } from './private-documents';
 import { OFFLINE_WRITE_DELIVERY_HEADER, OFFLINE_WRITE_RELEASE_HEADER } from '@boardsesh/shared-schema';
 import { parseOfflineWriteDeliveryId, parseOfflineWriteRelease } from './offline-write-delivery';
-
-function sanitizeTokenLogArgument(argument: unknown): unknown {
-  return sanitizeAddressLookupLogArgument(sanitizeBoardShareLogArgument(sanitizeAppleAdsLogArgument(argument)));
-}
 
 async function authenticateHttpBearer(authHeader: string | null): Promise<AuthResult | null> {
   if (!authHeader) {
@@ -147,7 +141,7 @@ export async function buildHttpConnectionContext({
 }
 
 function logYogaError(...args: unknown[]): void {
-  const safeArgs = args.map(sanitizeTokenLogArgument);
+  const safeArgs = args.map(sanitizePrivateLogArgument);
   // Hand logger.error the stack of an Error, not the Error, so the
   // SentryWinstonTransport doesn't fire — this handler runs its own
   // noise-filtered capture loop below for client-input GraphQLErrors,
@@ -225,9 +219,7 @@ export function createYogaInstance() {
       activityQuotaPlugin(),
       responseCompressionPlugin(),
       clientUsagePlugin(),
-      appleAdsTokenPrivacyPlugin(),
-      boardShareTokenPrivacyPlugin(),
-      addressLookupPrivacyPlugin(),
+      ...privateDocumentPlugins(),
     ],
     // Context function - extract auth and the trusted client IP from HTTP requests.
     // `req` is the Node request `server.ts` hands to `yoga.handle`; it carries the
@@ -245,8 +237,8 @@ export function createYogaInstance() {
     // Logging - suppress debug entirely (Yoga internals like "Parsing request" are noisy)
     logging: {
       debug: () => {},
-      info: (...args: unknown[]) => logger.info('[Yoga]', ...args.map(sanitizeTokenLogArgument)),
-      warn: (...args: unknown[]) => logger.warn('[Yoga]', ...args.map(sanitizeTokenLogArgument)),
+      info: (...args: unknown[]) => logger.info('[Yoga]', ...args.map(sanitizePrivateLogArgument)),
+      warn: (...args: unknown[]) => logger.warn('[Yoga]', ...args.map(sanitizePrivateLogArgument)),
       error: logYogaError,
     },
     maskedErrors: { maskError: answerYogaError },
