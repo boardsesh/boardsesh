@@ -348,10 +348,13 @@ export const GET_SESSION_DETAIL = GET_SESSION_DETAIL_WITH_ARTWORK.replace(
   'GetSessionDetail',
 ).replace('      artworkScope\n', '');
 
-/** The session screen of the app, which also has the videos. Nothing else that reads a session asks for those. */
+/**
+ * The session screen of the app, which also has the videos. Nothing else that reads a session asks for those. It keeps
+ * the name of the query it grew from: recorded answers to that one play back for it (`replaySessionPage`).
+ */
 export const GET_SESSION_PAGE = `${GET_SESSION_DETAIL_WITH_ARTWORK.replace(
   'GetSessionDetailWithArtwork',
-  'GetSessionPage',
+  'GetSessionDetail',
 ).replace(
   '      artworkScope\n',
   `      artworkScope

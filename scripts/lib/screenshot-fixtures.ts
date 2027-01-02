@@ -384,7 +384,7 @@ export function replayCompatibleFixtureResponse(
     return replayAddedField(requested, recordedQuery, fixture.response);
   }
   if (TICK_CHARACTERISTICS_OPERATIONS.has(operationName ?? '')) {
-    return replayTicksWithoutCharacteristics(requested, fixture);
+    return addedFieldReplay.replaySessionPage(requested, recordedQuery, fixture, replayTicksWithoutCharacteristics);
   }
   if (!['GetBoard', 'GetMyBoards'].includes(operationName ?? '')) {
     return null;

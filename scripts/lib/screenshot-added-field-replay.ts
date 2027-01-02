@@ -117,6 +117,56 @@ function replayCrewFeedWithoutVideos(requested: string, recorded: string, respon
   return { response: { ...response, data: { ...data, crewFeed: { ...crewFeed, items } } } };
 }
 
+const ARTWORK_FIELD = 'artworkScope ';
+const SESSION_PAGE_FIELDS = 'gymName videos { ...ClimbVideoFields largePosterUrl linksElsewhere } ';
+
+/** A request without `field`, which it has exactly once. */
+function withoutOnce(requested: string, field: string): string | null {
+  const pieces = requested.split(field);
+  return pieces.length === 2 ? pieces.join('') : null;
+}
+
+/**
+ * GetSessionDetail recorded before the gym and the videos of a session's page,
+ * with the artwork scope that a phone with the share sheet asks for as well.
+ * Replays as none of them, which is the page as it was recorded. What is left
+ * is an older document, so `adaptOlder` has its say, as it has for a request
+ * that never asked for the page.
+ */
+export function replaySessionPage<Fixture extends { response: unknown }>(
+  requested: string,
+  recorded: string,
+  fixture: Fixture,
+  adaptOlder: (older: string, fixture: Fixture) => Replayed,
+): Replayed {
+  const [withoutFragment, fragment, ...rest] = requested.split(' fragment ClimbVideoFields on ClimbVideo ');
+  if (fragment === undefined) {
+    return adaptOlder(requested, fixture);
+  }
+  const withoutPage =
+    rest.length === 0 && !fragment.includes('fragment ') ? withoutOnce(withoutFragment!, SESSION_PAGE_FIELDS) : null;
+  if (withoutPage === null) {
+    return null;
+  }
+  const withoutArtwork = withoutOnce(withoutPage, ARTWORK_FIELD);
+  const older = withoutArtwork ?? withoutPage;
+  const replayed = older === recorded ? { response: fixture.response } : adaptOlder(older, fixture);
+  if (!replayed || !isRecord(replayed.response) || !isRecord(replayed.response.data)) {
+    return null;
+  }
+  const { response } = replayed;
+  const data = replayed.response.data;
+  const session = data.sessionDetail;
+  if (session === null) {
+    return { response };
+  }
+  if (!isRecord(session) || ['gymName', 'videos', 'artworkScope'].some((field) => session[field] !== undefined)) {
+    return null;
+  }
+  const page = { ...(withoutArtwork === null ? {} : { artworkScope: null }), gymName: null, videos: [] };
+  return { response: { ...response, data: { ...data, sessionDetail: { ...session, ...page } } } };
+}
+
 type AddedFieldReplay = (requested: string, recorded: string, response: unknown) => Replayed;
 
 /** By operation name. */

@@ -3,7 +3,11 @@
 // other change still misses. The workout headline adapter in the same module
 // is covered in screenshot-fixtures.test.ts.
 import { describe, expect, it } from 'vitest';
-import { GET_CREW_FEED } from '../../packages/shared/graphql/src/operations/activity-feed';
+import {
+  GET_CREW_FEED,
+  GET_SESSION_DETAIL,
+  GET_SESSION_PAGE,
+} from '../../packages/shared/graphql/src/operations/activity-feed';
 import { GET_PUBLIC_PROFILE } from '../../packages/shared/graphql/src/operations/public-profile';
 import {
   normalizeDocument,
@@ -121,5 +125,47 @@ describe('GetCrewFeed recorded before the videos on a session card (#9611)', () 
     const withVideos = { ...session, session: { sessionId: '1', videos: [], videoCount: 0 } };
     expect(replayCompatibleFixtureResponse(asked, recording([withVideos]))).toBeNull();
     expect(replayCompatibleFixtureResponse(asked, recording('nothing'))).toBeNull();
+  });
+});
+
+describe('GetSessionDetail recorded before the videos of its page', () => {
+  const page = normalizeDocument(GET_SESSION_PAGE);
+  const withoutArtwork = page.replace('artworkScope ', '');
+  const recordedQuery = normalizeDocument(GET_SESSION_DETAIL);
+  const session = { sessionId: 'session-1', ticks: [{ uuid: 'tick-1', isNoMatch: false, characteristics: null }] };
+  const recording = (sessionDetail: unknown, query = recordedQuery) => ({
+    ...fixture(null),
+    operationName: 'GetSessionDetail',
+    query,
+    response: { data: { sessionDetail } },
+  });
+
+  it('replays the page without a gym or videos, with and without the share sheet', () => {
+    const onPage = { ...session, gymName: null, videos: [] };
+    expect(replayCompatibleFixtureResponse(withoutArtwork, recording(session))).toEqual({
+      response: { data: { sessionDetail: onPage } },
+    });
+    expect(replayCompatibleFixtureResponse(page, recording(session))).toEqual({
+      response: { data: { sessionDetail: { ...onPage, artworkScope: null } } },
+    });
+    expect(replayCompatibleFixtureResponse(page, recording(null))).toEqual({
+      response: { data: { sessionDetail: null } },
+    });
+  });
+
+  it('also replays one from before the characteristics of a climb', () => {
+    const query = recordedQuery.replaceAll('isNoMatch characteristics', 'isNoMatch');
+    expect(query).not.toBe(recordedQuery);
+    const old = { sessionId: 'session-1', ticks: [{ uuid: 'tick-1', isNoMatch: false }] };
+    expect(replayCompatibleFixtureResponse(page, recording(old, query))).toEqual({
+      response: { data: { sessionDetail: { ...session, artworkScope: null, gymName: null, videos: [] } } },
+    });
+  });
+
+  it('misses on any other change, and on a recording that has the videos', () => {
+    expect(replayCompatibleFixtureResponse(page.replace('totalSends ', ''), recording(session))).toBeNull();
+    expect(replayCompatibleFixtureResponse(page.replace('gymName ', ''), recording(session))).toBeNull();
+    expect(replayCompatibleFixtureResponse(`${page} fragment More on User { id }`, recording(session))).toBeNull();
+    expect(replayCompatibleFixtureResponse(page, recording({ ...session, videos: [] }))).toBeNull();
   });
 });
