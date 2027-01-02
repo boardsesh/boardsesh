@@ -22,7 +22,7 @@ import {
   getUndoneSwitches,
   isBoundByArrival,
   hasPickedThisOpening,
-  noteArrivalSwitched,
+  markBoundByArrival,
   noteArrivalUndone,
   noteExplicitBoardPick,
   noteStillAtVisit,
@@ -328,8 +328,9 @@ describe('the board a switch put them on', () => {
 
   it('is not their own pick, across launches, until they pick one', () => {
     publish(switchToB, START);
-    noteArrivalSwitched({ userId: ME, board: boardAtB });
-    expect(getArrival(ME, START)).toBeNull();
+    markBoundByArrival({ userId: ME, board: boardAtB });
+    // The switch is only starting, so what was found is still there.
+    expect(getArrival(ME, START)).not.toBeNull();
     expect([isBound('b1'), isBound('a1'), isBound(null), isBound('b1', null)]).toEqual([true, false, false, false]);
     // The visit goes on: only ✕, Undo and a pick silence it.
     expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
@@ -341,18 +342,28 @@ describe('the board a switch put them on', () => {
   });
 
   it('is the one they go back to by Undo, when a switch had put them on that too', () => {
-    noteArrivalSwitched({ userId: ME, board: boardAtA });
-    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    markBoundByArrival({ userId: ME, board: boardAtA });
+    markBoundByArrival({ userId: ME, board: boardAtB });
     noteArrivalUndone({ userId: ME, place: switchToB.place, board: boardAtB, boundBefore: 'a1' }, START);
     expect([isBound('a1'), isBound('b1')]).toEqual([true, false]);
   });
 
+  it('is the one before when nothing came of the switch, unless they picked one meanwhile', () => {
+    markBoundByArrival({ userId: ME, board: boardAtA });
+    markBoundByArrival({ userId: ME, board: boardAtB })();
+    expect([isBound('a1'), isBound('b1')]).toEqual([true, false]);
+    const unmark = markBoundByArrival({ userId: ME, board: boardAtB });
+    noteExplicitBoardPick(boardAtA, START);
+    unmark();
+    expect([isBound('a1'), isBound('b1')]).toEqual([false, false]);
+  });
+
   it('is nobody else’s, and nothing after sign-out', () => {
-    noteArrivalSwitched({ userId: 'somebody-else', board: boardAtB });
+    markBoundByArrival({ userId: 'somebody-else', board: boardAtB });
     expect(isBound('b1', 'somebody-else')).toBe(false);
-    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    markBoundByArrival({ userId: ME, board: boardAtB });
     clearArrival();
-    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    markBoundByArrival({ userId: ME, board: boardAtB });
     expect(isBound('b1')).toBe(false);
   });
 });

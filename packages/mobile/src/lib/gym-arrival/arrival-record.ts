@@ -16,8 +16,8 @@ export type ArrivalRecord = {
   /** Oldest first. */
   undone: readonly UndonePair[];
   /**
-   * The board a switch here last put them on, until they pick one themselves.
-   * They never chose to keep it, so nothing may follow it for them.
+   * The board the app last put them on by itself, until they pick one. They never
+   * chose it, so nothing may follow it for them or count it as opened.
    */
   boundBoardUuid: string | null;
 };

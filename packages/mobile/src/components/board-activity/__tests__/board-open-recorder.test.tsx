@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   isPending: false,
   isAuthenticated: true,
   userId: 'user-1' as string | undefined,
+  boundBoardUuid: null as string | null,
 }));
 
 vi.mock('../../../lib/graphql/use-active-board', () => ({
@@ -27,6 +28,10 @@ vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: state.userId }),
 }));
 
+vi.mock('../../../lib/gym-arrival/arrival-store', () => ({
+  isBoundByArrival: (userId: string, boardUuid: string) => userId === 'user-1' && boardUuid === state.boundBoardUuid,
+}));
+
 const { BoardOpenRecorder, resetBoardOpenRecorderForTests } = await import('../BoardOpenRecorder');
 
 beforeEach(() => {
@@ -36,6 +41,7 @@ beforeEach(() => {
   state.isPending = false;
   state.isAuthenticated = true;
   state.userId = 'user-1';
+  state.boundBoardUuid = null;
 });
 
 afterEach(cleanup);
@@ -112,6 +118,27 @@ describe('BoardOpenRecorder', () => {
     rerender(createElement(BoardOpenRecorder));
     expect(recordMock).toHaveBeenCalledTimes(2);
     expect(recordMock).toHaveBeenLastCalledWith('board-a', expect.anything());
+  });
+
+  it('records neither a switch the app made by itself nor the Undo of it', () => {
+    const { rerender } = render(createElement(BoardOpenRecorder));
+    state.activeBoard = { uuid: 'board-b' };
+    state.boundBoardUuid = 'board-b';
+    rerender(createElement(BoardOpenRecorder));
+    state.activeBoard = { uuid: 'board-a' };
+    state.boundBoardUuid = null;
+    rerender(createElement(BoardOpenRecorder));
+    expect(recordMock.mock.calls.map(([boardUuid]) => boardUuid)).toEqual(['board-a']);
+  });
+
+  it('records a board they pick after the app had put them on it, from the next launch', () => {
+    state.activeBoard = { uuid: 'board-b' };
+    state.boundBoardUuid = 'board-b';
+    render(createElement(BoardOpenRecorder)).unmount();
+    expect(recordMock).not.toHaveBeenCalled();
+    state.boundBoardUuid = null;
+    render(createElement(BoardOpenRecorder));
+    expect(recordMock).toHaveBeenCalledWith('board-b', expect.anything());
   });
 
   it('records nothing with no board', () => {

@@ -9,6 +9,7 @@ import { clearArrivalUndo, useArrivalUndo } from '../../lib/gym-arrival/arrival-
 import { isToastInSight } from '../../lib/route-segments';
 import { useSegmentsInSight } from '../../lib/see-through-screen';
 import { useToast } from '../../providers/toast-provider';
+import { homeBoardSummary } from '../home/board-pill/home-board-summary';
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
 import { ArrivalUndoBarView } from './ArrivalUndoBarView';
 
@@ -17,11 +18,13 @@ export const ARRIVAL_UNDO_MS = 8_000;
 const SCREEN_READER_UNDO_MS = ARRIVAL_UNDO_MS * 10;
 
 /**
- * The Undo after a switch, above the app's bars on whatever tab it led to. The player, a climb's video and the other covers lie over it, so it waits under those with its time
- * stopped, and shows once they close.
+ * The Undo after a switch, above the app's bars on whatever tab it led to. The
+ * player, a climb's video and the other covers lie over it, so it waits under those
+ * with its time stopped, and shows once they close. Not for ever: the offer itself
+ * ends after ARRIVAL_UNDO_MAX_MS.
  */
 export function ArrivalUndoBar({ onUndo }: { onUndo: () => Promise<boolean> }) {
-  const { t } = useTranslation('boards');
+  const { t } = useTranslation('session');
   const { showToast } = useToast();
   const offer = useArrivalUndo();
   const isInSight = isToastInSight(useSegmentsInSight());
@@ -31,10 +34,12 @@ export function ArrivalUndoBar({ onUndo }: { onUndo: () => Promise<boolean> }) {
   const duration = useRecommendedTimeout(isScreenReaderOn ? SCREEN_READER_UNDO_MS : ARRIVAL_UNDO_MS, true);
 
   const handleUndo = useCallback(async () => {
-    if (!(await onUndo())) {
-      showToast(t('mobile.boardSwitchError'), 'error');
+    const previous = offer?.previous;
+    if (!(await onUndo()) && previous) {
+      const { name } = homeBoardSummary(previous);
+      showToast(t('mobile.boardPresence.gymWalls.switchFailed', { board: name }), 'error');
     }
-  }, [onUndo, showToast, t]);
+  }, [offer, onUndo, showToast, t]);
 
   return (
     <Portal>

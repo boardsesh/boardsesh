@@ -205,6 +205,22 @@ export function useActiveBoard() {
 }
 
 /**
+ * Returns what reads the active board this moment, for a caller that can't wait
+ * for a render: `useActiveBoard`'s answer, a write that was just made included.
+ */
+export function useReadActiveBoard(): () => UserBoard | null {
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const visibilityRef = useRef(isBoardConfigVisible);
+  visibilityRef.current = isBoardConfigVisible;
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    const cached = queryClient.getQueryData<UserBoard | null>(ACTIVE_BOARD_QUERY_KEY);
+    const board = cached ? currentActiveBoardProjection(cached) : null;
+    return board !== null && visibilityRef.current(board) ? board : null;
+  }, [queryClient]);
+}
+
+/**
  * Returns a setter that records the user's board choice: persisted to storage
  * (survives relaunch) and written straight into the `['activeBoard']` cache so
  * every reader re-renders with the new board immediately, no refetch.

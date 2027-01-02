@@ -40,14 +40,17 @@ them to tap instead of Switch.
   is in use, and the app can't tell.
 - The card comes above the list only while that rests at its top.
 - Closing "Which board?" without a pick is a no for the visit, like ✕.
+- When a link opens another screen, the sheet closes by itself, and that is no answer.
 - A climb link that opens the player, and a screen where they just picked a board, are
   left alone.
 
 **Undo.** After a switch a bar says "Switched to {board} at {gym}", for 8 seconds, or 80
 with a screen reader, which is moved onto Undo. It waits while the player or another
 cover lies over the page, with its time stopped. Undo puts back the board and the angle
-it had, and the app leaves them alone for the [visit](#visits). The bar goes when a
-session starts, a board connects, or they pick another board.
+it had, and the app leaves them alone for the [visit](#visits). If that board can't be
+had any more, a toast says so. The bar goes when a session starts, a board connects, they
+pick a board, this one included, or two minutes have passed since the switch, whatever
+covered it (`ARRIVAL_UNDO_MAX_MS`).
 
 **Never moved** in a session, while a stored one may still come back, or with a board
 connected or connecting. That is asked when the finding is made, again right before the
@@ -58,9 +61,12 @@ turn either: a pick or a session join that is on its way, or starts meanwhile, w
 default (`switchBoardsAtGyms`). Off, the board never changes by itself and no sheet
 opens. The card stays.
 
-A board they were switched to is not followed for them
-(`use-active-board-follow-heal.ts`), since nobody chose to keep it. That holds until they
-pick a board themselves.
+A board the app switched them to by itself is not followed for them
+(`use-active-board-follow-heal.ts`) and not recorded as opened (`BoardOpenRecorder`), so it
+doesn't move up in Your boards: nobody chose it. That holds until they pick a board
+themselves. **Switch** on the card is such a pick, so it is recorded at once, and followed
+as in Home's sheet once Undo is over. Followed any sooner, Undo would leave it behind in
+Your boards.
 
 ## When it listens
 
@@ -243,17 +249,18 @@ climber's id (`useViewerUserId()`) and get `null` for anybody else's finding.
 | Drawing the card | `useArrival(userId)`: `null`, or `{ outcome, board or boards, evidence, place, detectedAt, settled, userId }` |
 | Deciding at a tap | `getArrival(userId)`. Switch or ask only when `settled` is true |
 | ✕ | `dismissArrival()` |
-| After a switch | `noteArrivalSwitched({ userId, board })`. `isBoundByArrival(userId, uuid)` then says that nobody chose this board |
+| Right before the app switches by itself | `markBoundByArrival({ userId, board })`. `isBoundByArrival(userId, uuid)` then says that nobody chose this board. Call what it returns if nothing came of it |
 | Undo after a switch | `noteArrivalUndone({ userId, place, board, boundBefore })`. Silences the visit too |
-| Any screen where the climber picks a board, and Switch on the card | `noteExplicitBoardPick(board)`. Takes back an Undo of that board. Use `usePickActiveBoard()` in place of `useSetActiveBoard()`, which calls it before the write |
+| Any screen where the climber picks a board, and Switch on the card | `noteExplicitBoardPick(board)`. Takes back an Undo of that board, and ends the Undo on screen. Use `usePickActiveBoard()` in place of `useSetActiveBoard()`, which calls it before the write |
 | Whether the climber is at a gym now | `getArrivalVisit(userId)`: the place, and what silenced it |
 
 Acting on a finding is the runtime's (`use-arrival-actions.ts`), and goes through
 `arrival-actions.ts`: `actOnArrival('home')` before Climbs opens, which gives `null` when
 there is nothing to do, and `takeArrivalBoard(arrival, board)` for Switch.
 
-What is not a pick: a session join, a new angle or name, the board Home works out by
-itself, and the switch the app makes when it connects to another board than the active one.
+What is not a pick: a session join, a new angle or name, and the board Home works out by
+itself. Connecting to another board than the active one asks first, and a yes to switching
+is a pick.
 
 A finding goes when a board connects, a session starts, the active board becomes
 the one found, or a later scan listens for 5 seconds and finds nothing. It goes

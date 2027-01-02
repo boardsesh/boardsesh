@@ -8,19 +8,21 @@ import { gymArrivalAsked, gymArrivalAutoSwitched, gymArrivalUndone } from '@boar
 import { openHomeBoardSwitcher } from '../../components/home/board-switcher/home-board-switcher-store';
 import { getSetting } from '../../settings';
 import { track } from '../analytics';
+import { useAdoptFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { reportError } from '../error-reporting';
-import { useActiveBoard, useSetActiveBoard } from '../graphql/use-active-board';
+import { useActiveBoard, useReadActiveBoard, useSetActiveBoard } from '../graphql/use-active-board';
 import { applyArrivalBoard } from './apply-arrival';
 import { registerArrivalPerformer, type ArrivalActed } from './arrival-actions';
 import {
   getArrival,
   isBoundByArrival,
-  noteArrivalSwitched,
+  markBoundByArrival,
   noteArrivalUndone,
   noteExplicitBoardPick,
+  withdrawArrival,
   type Arrival,
 } from './arrival-store';
-import { clearArrivalUndo, getArrivalUndo, offerArrivalUndo, useArrivalUndo } from './arrival-undo';
+import { clearArrivalUndo, offerArrivalUndo, takeArrivalUndo, useArrivalUndo } from './arrival-undo';
 import type { ArrivalInputs } from './arrival-decision';
 
 const NOTHING: ArrivalActed = { kind: 'nothing' };
@@ -30,12 +32,15 @@ export function useArrivalActions(
   { session, link }: Pick<ArrivalInputs, 'session' | 'link'>,
 ): { undo: () => Promise<boolean> } {
   const { data: activeBoard } = useActiveBoard();
+  const readActiveBoard = useReadActiveBoard();
   const setActiveBoard = useSetActiveBoard();
+  // As in Home's board sheet: followed, and no question about a download.
+  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: false });
   // A climber is never moved in a session, while a stored one may still come back,
   // or with a board link up or on its way.
   const isFree = session === 'none' && link === 'none';
-  const latest = useRef({ isFree, activeBoard, setActiveBoard });
-  latest.current = { isFree, activeBoard, setActiveBoard };
+  const latest = useRef({ isFree, setActiveBoard, adoptFoundBoard });
+  latest.current = { isFree, setActiveBoard, adoptFoundBoard };
 
   useEffect(() => {
     const isFreeNow = () => latest.current.isFree;
@@ -47,39 +52,48 @@ export function useArrivalActions(
     };
 
     const switchTo = async (arrival: Arrival, board: UserBoard, isAutomatic: boolean): Promise<boolean> => {
-      const previous = latest.current.activeBoard ?? null;
+      const previous = readActiveBoard();
       const wasPreviousBound = isBoundByArrival(userId, previous?.uuid ?? null);
       const isStillFound = () => {
         const current = findingToActOn();
         return current?.outcome === 'switch' && current.board.uuid === board.uuid;
       };
+      const unmark = isAutomatic ? markBoundByArrival({ userId, board }) : null;
+      let hasSwitched = false;
       try {
-        const hasSwitched = await applyArrivalBoard({
+        hasSwitched = await applyArrivalBoard({
           board,
           mayWrite: isAutomatic ? isStillFound : isFreeNow,
           write: latest.current.setActiveBoard,
         });
-        if (!hasSwitched) {
-          return false;
-        }
       } catch (error: unknown) {
         reportError(error);
+      }
+      if (!hasSwitched) {
+        unmark?.();
         return false;
       }
-      if (!isAutomatic) {
+      if (isAutomatic) {
+        withdrawArrival();
+      } else {
         noteExplicitBoardPick(board);
       }
-      noteArrivalSwitched({ userId, board });
-      if (previous !== null) {
+      // A board they took goes to Your boards, like a pick in Home's sheet, but only once Undo is over:
+      // Undo would leave it there.
+      const onKept = isAutomatic ? undefined : () => void latest.current.adoptFoundBoard(board);
+      if (previous === null) {
+        onKept?.();
+      } else {
         const { place, evidence } = arrival;
-        offerArrivalUndo({ userId, board, previous, wasPreviousBound, place, evidence, isAutomatic });
+        offerArrivalUndo({ userId, board, previous, wasPreviousBound, place, evidence, isAutomatic, onKept });
       }
       return true;
     };
 
     return registerArrivalPerformer({
       findingToActOn,
-      take: (arrival, board) => switchTo(arrival, board, false),
+      // A card can outlast its finding, and then the account it was found for.
+      take: async (arrival, board) => arrival.userId === userId && switchTo(arrival, board, false),
       act: async (arrival, host) => {
         if (arrival.outcome === 'switch') {
           const { board } = arrival;
@@ -90,8 +104,8 @@ export function useArrivalActions(
           track(event.name, event.properties);
           return { kind: 'switched', board };
         }
-        const anchor = latest.current.activeBoard;
-        if (arrival.outcome !== 'ask' || !anchor) {
+        const anchor = readActiveBoard();
+        if (arrival.outcome !== 'ask' || anchor === null) {
           return NOTHING;
         }
         openHomeBoardSwitcher(anchor, { arrival, host });
@@ -100,7 +114,7 @@ export function useArrivalActions(
         return { kind: 'asked' };
       },
     });
-  }, [userId]);
+  }, [userId, readActiveBoard]);
 
   // The offer goes with the board it is about: with a session or a link, and once
   // the climber is on another board. React Query tells of a switch a moment after
@@ -120,26 +134,30 @@ export function useArrivalActions(
       clearArrivalUndo();
     }
   }, [offer, isFree, activeUuid]);
-  useEffect(() => clearArrivalUndo, []);
+  useEffect(() => () => void takeArrivalUndo(), []);
 
   const undo = useCallback(async () => {
-    const taken = getArrivalUndo();
-    if (taken === null || !latest.current.isFree) {
+    const taken = latest.current.isFree ? takeArrivalUndo() : null;
+    if (taken === null) {
       return false;
     }
     const { board, previous, place, evidence, isAutomatic, wasPreviousBound } = taken;
-    clearArrivalUndo();
     // First, so the scan that is still running can't switch them straight back.
     noteArrivalUndone({ userId, place, board, boundBefore: wasPreviousBound ? previous.uuid : null });
     const event = gymArrivalUndone({ evidence, automatic: isAutomatic });
     track(event.name, event.properties);
+    let isBack = false;
     try {
       // `previous` carries the angle it had, so nothing is looked up.
-      return await latest.current.setActiveBoard(previous, () => latest.current.isFree);
+      isBack = await latest.current.setActiveBoard(previous, () => latest.current.isFree);
     } catch (error: unknown) {
       reportError(error);
-      return false;
     }
-  }, [userId]);
+    if (!isBack && isAutomatic && readActiveBoard()?.uuid === board.uuid) {
+      // They are still on a board they never chose.
+      markBoundByArrival({ userId, board });
+    }
+    return isBack;
+  }, [userId, readActiveBoard]);
   return { undo };
 }

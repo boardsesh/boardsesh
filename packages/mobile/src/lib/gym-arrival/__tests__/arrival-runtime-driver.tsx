@@ -75,12 +75,18 @@ vi.mock('../../graphql/hooks', async () => {
 });
 vi.mock('../../graphql/use-active-board', async () => {
   const { boards, world } = await import('./arrival-runtime-harness');
+  const readActiveBoard = () => world.activeBoard ?? null;
   return {
     useActiveBoard: () => ({ data: world.activeBoard }),
+    useReadActiveBoard: () => readActiveBoard,
     useSetActiveBoard: () => boards.set,
     hasPendingActiveBoardWrites: () => world.hasPendingWrite,
     getActiveBoardWriteGeneration: () => world.writeGeneration,
   };
+});
+vi.mock('../../board-discovery/use-adopt-found-board', async () => {
+  const { boards } = await import('./arrival-runtime-harness');
+  return { useAdoptFoundBoard: () => boards.adopt };
 });
 vi.mock('../../boards/board-angle-store', async () => {
   const { boards } = await import('./arrival-runtime-harness');

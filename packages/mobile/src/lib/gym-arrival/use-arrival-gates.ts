@@ -1,7 +1,7 @@
 // What decides whether the app may listen for boards by itself, read from the
 // providers into the decision's own words.
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useIsAppBackgrounded } from '../app-visibility';
 import { useBluetoothConnectedStatus } from '../ble/bluetooth-status-store';
 import { useOptionalBluetoothContext } from '../../providers/bluetooth-provider';
@@ -41,16 +41,17 @@ export function useArrivalLink(): ArrivalInputs['link'] {
   return isConnecting || quantumStatus === 'connecting' ? 'connecting' : 'none';
 }
 
-/** Counts the times the app was opened: 0 at launch, one more on each return from the background. */
+/**
+ * Counts the times the app was opened: 0 at launch, one more on each return from
+ * the background. Counted while rendering, so the effects that hear of the return
+ * find the new opening. From an effect it would come a render late, and the last
+ * opening's finding could be acted on before it is unsettled.
+ */
 export function useAppOpening(): number {
   const isBackgrounded = useIsAppBackgrounded();
-  const [opening, setOpening] = useState(0);
-  const wasBackgroundedRef = useRef(isBackgrounded);
-  useEffect(() => {
-    if (wasBackgroundedRef.current && !isBackgrounded) {
-      setOpening((count) => count + 1);
-    }
-    wasBackgroundedRef.current = isBackgrounded;
-  }, [isBackgrounded]);
-  return opening;
+  const [counted, setCounted] = useState({ opening: 0, isBackgrounded });
+  if (counted.isBackgrounded !== isBackgrounded) {
+    setCounted({ opening: counted.opening + (isBackgrounded ? 0 : 1), isBackgrounded });
+  }
+  return counted.opening;
 }

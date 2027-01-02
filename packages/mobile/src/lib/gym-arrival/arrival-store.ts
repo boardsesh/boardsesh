@@ -1,6 +1,6 @@
 // What the app last found on opening, the visit it belongs to, and the switches
 // the climber undid. One writer: ArrivalRuntime (use-arrival-scan.ts). The card,
-// the switch and Undo read it and call `dismissArrival`, `noteArrivalSwitched` or
+// the switch and Undo read it and call `dismissArrival`, `markBoundByArrival` or
 // `noteArrivalUndone`, and every screen where a climber picks a board calls
 // `noteExplicitBoardPick`. Nothing here changes a board (that is apply-arrival.ts).
 //
@@ -22,6 +22,7 @@ import { track } from '../analytics';
 import { getCredentialGeneration } from '../privacy/privacy-cache';
 import type { ArrivalDecision } from './arrival-decision';
 import type { ArrivalPlace } from './arrival-place';
+import { clearArrivalUndo } from './arrival-undo';
 import {
   parseArrivalRecord,
   serializeArrivalRecord,
@@ -171,7 +172,7 @@ export function getUndoneSwitches(userId: string | null): readonly UndonePair[] 
   return userId === null ? NOTHING_UNDONE : recordOf(userId).undone;
 }
 
-/** A switch here put this climber on this board, and they have not picked one since. */
+/** The app put this climber on this board by itself, and they have not picked one since. */
 export function isBoundByArrival(userId: string | null, boardUuid: string | null): boolean {
   return userId !== null && boardUuid !== null && recordOf(userId).boundBoardUuid === boardUuid;
 }
@@ -314,13 +315,23 @@ export function dismissArrival(nowMs: number = Date.now()): void {
   silenceVisit('dismissed', nowMs);
 }
 
-/** The board just changed to what was found. The finding has done its work, and the board is not their own pick. */
-export function noteArrivalSwitched({ userId, board }: { userId: string; board: Pick<UserBoard, 'uuid'> }): void {
+/**
+ * The app is about to change the board by itself. Called before the write: what
+ * follows or records the active board asks `isBoundByArrival` as soon as it
+ * changes. Returns what takes the mark off again when nothing came of the switch.
+ */
+export function markBoundByArrival({ userId, board }: { userId: string; board: Pick<UserBoard, 'uuid'> }): () => void {
   if (openFor !== userId) {
-    return;
+    return () => undefined;
   }
-  writeRecord({ ...recordOf(userId), boundBoardUuid: board.uuid });
-  setArrival(null);
+  const before = recordOf(userId);
+  writeRecord({ ...before, boundBoardUuid: board.uuid });
+  return () => {
+    // Not when a pick has taken it off meanwhile.
+    if (isBoundByArrival(userId, board.uuid)) {
+      writeRecord({ ...recordOf(userId), boundBoardUuid: before.boundBoardUuid });
+    }
+  };
 }
 
 /**
@@ -356,11 +367,12 @@ export function noteArrivalUndone(
 /**
  * The climber chose a board themselves (the picker, the switcher, a board link,
  * Switch on the card). It settles the visit: a scan still running, or the next
- * opening at this gym, must not move them off it. And it takes back an earlier
- * Undo of a switch to this board.
+ * opening at this gym, must not move them off it. It takes back an earlier Undo of
+ * a switch to this board, and ends the offer to undo the last switch.
  */
 export function noteExplicitBoardPick(board: Pick<UserBoard, 'uuid' | 'gymUuid'>, nowMs: number = Date.now()): void {
   pickedThisOpening = true;
+  clearArrivalUndo();
   const kept = readRecord();
   if (kept !== null) {
     const undone = withoutPicked(kept.undone, board);

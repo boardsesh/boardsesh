@@ -17,12 +17,21 @@ export type ArrivalSwitch = {
   evidence: ArrivalEvidenceKind;
   /** The app did it by itself. False for a tap on the card. */
   isAutomatic: boolean;
+  /** Called once the switch stands: the offer is over, and Undo was not what ended it. */
+  onKept?: () => void;
 };
 
-export type ArrivalUndoOffer = ArrivalSwitch & { nonce: number };
+export type ArrivalUndoOffer = ArrivalSwitch & { nonce: number; offeredAtMs: number };
+
+/**
+ * In real time. The bar's own time stands still while the player covers it, and a
+ * switch from a while back is not news any more once that closes.
+ */
+export const ARRIVAL_UNDO_MAX_MS = 2 * 60 * 1000;
 
 let offer: ArrivalUndoOffer | null = null;
 let nonce = 0;
+let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 
 function set(next: ArrivalUndoOffer | null): void {
@@ -33,13 +42,34 @@ function set(next: ArrivalUndoOffer | null): void {
 }
 
 export function offerArrivalUndo(made: ArrivalSwitch): void {
+  clearArrivalUndo();
   nonce += 1;
-  set({ ...made, nonce });
+  set({ ...made, nonce, offeredAtMs: Date.now() });
+  expiry = setTimeout(clearArrivalUndo, ARRIVAL_UNDO_MAX_MS);
 }
 
-export const clearArrivalUndo = (): void => set(null);
+function end(): ArrivalUndoOffer | null {
+  const ended = offer;
+  clearTimeout(expiry);
+  set(null);
+  return ended;
+}
 
-export const getArrivalUndo = (): ArrivalUndoOffer | null => offer;
+/** The switch stands: time is up, or the climber went on. */
+export function clearArrivalUndo(): void {
+  end()?.onKept?.();
+}
+
+/** Ends the offer without the switch counting as kept: for Undo, and for a runtime that goes away. */
+export function takeArrivalUndo(): ArrivalUndoOffer | null {
+  const isStillOffered = getArrivalUndo() !== null;
+  const ended = end();
+  return isStillOffered ? ended : null;
+}
+
+/** Null too for one past its time: a phone that was asleep runs the timer late. */
+export const getArrivalUndo = (): ArrivalUndoOffer | null =>
+  offer !== null && Date.now() - offer.offeredAtMs < ARRIVAL_UNDO_MAX_MS ? offer : null;
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

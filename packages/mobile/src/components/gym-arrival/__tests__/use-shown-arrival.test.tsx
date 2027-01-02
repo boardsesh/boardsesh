@@ -16,8 +16,11 @@ const press = () => act(() => homeTouchHandlers.onTouchStart());
 const letGo = () =>
   act(() => homeTouchHandlers.onTouchEnd({ nativeEvent: { touches: [] } } as unknown as GestureResponderEvent));
 
+type Props = { due: Arrival | null; userId?: string | null };
 const show = (due: Arrival | null, mayMove?: () => boolean) =>
-  renderHook((props: { due: Arrival | null }) => useShownArrival(props.due, mayMove), { initialProps: { due } });
+  renderHook((props: Props) => useShownArrival(props.userId === undefined ? 'me' : props.userId, props.due, mayMove), {
+    initialProps: { due } as Props,
+  });
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -69,3 +72,18 @@ it('goes at once by its own button, wherever the list is', () => {
   rerender({ due: null });
   expect(result.current.arrival).toBeNull();
 });
+
+it.each([['somebody-else'], [null]])(
+  'goes at once for another account (%s), finger down and list scrolled',
+  (userId) => {
+    let isAtTop = true;
+    const { result, rerender } = show(SWITCH, () => isAtTop);
+    isAtTop = false;
+    press();
+    rerender({ due: null, userId });
+    expect(result.current.arrival).toBeNull();
+    // Nor is it back with the first one.
+    rerender({ due: null });
+    expect(result.current.arrival).toBeNull();
+  },
+);

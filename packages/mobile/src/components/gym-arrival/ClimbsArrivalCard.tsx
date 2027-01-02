@@ -15,13 +15,14 @@ import { useShownArrival } from './use-shown-arrival';
  * (use-arrival-on-climbs.ts).
  */
 export const ClimbsArrivalCard = memo(function ClimbsArrivalCard({ isListAtTop }: { isListAtTop: () => boolean }) {
-  const found = useArrival(useViewerUserId());
+  const userId = useViewerUserId();
+  const found = useArrival(userId);
   const isTouched = useIsClimbsTouched();
   const isScreenReaderOn = useScreenReaderEnabled();
   const [switchesByItself] = useSetting('switchBoardsAtGyms');
   const mayStillSwitch = found?.outcome === 'switch' && switchesByItself && !isScreenReaderOn;
   const isDue = found !== null && (isTouched || (found.settled && !mayStillSwitch));
-  const { arrival, takeDown } = useShownArrival(isDue ? found : null, isListAtTop);
+  const { arrival, takeDown } = useShownArrival(userId, isDue ? found : null, isListAtTop);
   return arrival === null ? null : (
     <ArrivalCardFrame place="climbs">
       <ArrivalCard arrival={arrival} surface="climbs_card" onAnswered={takeDown} />

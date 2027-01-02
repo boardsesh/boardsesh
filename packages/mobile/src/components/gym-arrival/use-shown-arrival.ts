@@ -17,13 +17,19 @@ const isSameCard = (first: Arrival | null, second: Arrival | null): boolean =>
  * The finding whose card is on screen. The card pushes down what is under it, and
  * it comes seconds after the app opened, so it comes and goes only with no finger
  * on the screen, and in a list only while that rests at its top (`mayMove`).
- * `takeDown` is for the card's own buttons, which have nothing to wait for.
+ * `takeDown` is for the card's own buttons, which have nothing to wait for. Nor has
+ * another account: what was found for the last one goes at once.
  */
 export function useShownArrival(
+  userId: string | null,
   due: Arrival | null,
   mayMove: () => boolean = ALWAYS,
 ): { arrival: Arrival | null; takeDown: () => void } {
-  const [shown, setShown] = useState<Arrival | null>(null);
+  const [kept, setShown] = useState<Arrival | null>(null);
+  const shown = kept?.userId === userId ? kept : null;
+  if (kept !== shown) {
+    setShown(null);
+  }
   const isWaiting = !isSameCard(shown, due);
   const isHeld = useHeldByTouch(isWaiting);
   useEffect(() => {

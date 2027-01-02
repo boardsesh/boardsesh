@@ -18,7 +18,7 @@ import {
 } from './arrival-runtime-driver';
 import { actOnArrival, takeArrivalBoard, type ArrivalActed } from '../arrival-actions';
 import { getArrivalVisit, getUndoneSwitches, isBoundByArrival, noteExplicitBoardPick } from '../arrival-store';
-import { getArrivalUndo } from '../arrival-undo';
+import { ARRIVAL_UNDO_MAX_MS, clearArrivalUndo, getArrivalUndo } from '../arrival-undo';
 import { boards, track, world } from './arrival-runtime-harness';
 
 setUpArrivalRuntimeWorld();
@@ -55,6 +55,17 @@ describe('a tap on Climb at another gym', () => {
     expect(getArrivalUndo()).toMatchObject({ previous: mine, isAutomatic: true });
     expect(isBoundByArrival('me', 'b1')).toBe(true);
     expect(events()).toEqual([['Gym Arrival Auto Switched', { evidence: 'serial' }]]);
+  });
+
+  it('marks the board as not their pick before it changes, for what follows or counts it', async () => {
+    await findBoardAtB();
+    boards.set.mockImplementation(async () => {
+      expect(isBoundByArrival('me', 'b1')).toBe(true);
+      return false;
+    });
+    await tapClimb();
+    expect(boards.set).toHaveBeenCalledOnce();
+    expect(isBoundByArrival('me', 'b1')).toBe(false);
   });
 
   it('never makes them wait for an answer that is still coming', async () => {
@@ -174,8 +185,7 @@ describe('a climber who may not be moved', () => {
 });
 
 describe('Switch on the card', () => {
-  const take = async () => {
-    const arrival = found();
+  const take = async (arrival = found()) => {
     let hasSwitched = false;
     await act(async () => {
       hasSwitched = arrival !== null && (await takeArrivalBoard(arrival, boardAtB));
@@ -192,10 +202,36 @@ describe('Switch on the card', () => {
     expect(await take()).toBe(true);
     expect(getArrivalUndo()).toMatchObject({ previous: mine, isAutomatic: false });
     expect(getArrivalVisit('me')).toMatchObject({ silencedBy: 'picked' });
-    // Nobody chose to keep this board, so nothing follows it for them.
-    expect(isBoundByArrival('me', 'b1')).toBe(true);
+    expect(isBoundByArrival('me', 'b1')).toBe(false);
     await wait(SCAN_MS);
     expect(found()).toBeNull();
+  });
+
+  it('keeps the board for them like any pick, once Undo is over', async () => {
+    await findBoardAtB();
+    await take();
+    expect(boards.adopt).not.toHaveBeenCalled();
+    act(() => clearArrivalUndo());
+    expect(boards.adopt.mock.calls).toEqual([[boardAtB]]);
+  });
+
+  it('keeps it at once when there was no board to go back to', async () => {
+    world.activeBoard = null;
+    world.myBoards = [];
+    await open();
+    hear('222');
+    await wait(SCAN_MS + 1_000);
+    expect(await take()).toBe(true);
+    expect(getArrivalUndo()).toBeNull();
+    expect(boards.adopt).toHaveBeenCalledOnce();
+  });
+
+  it('puts nobody on a board that was found for the account before', async () => {
+    await findBoardAtB();
+    const before = found();
+    await change({ viewerUserId: 'somebody-else' });
+    expect(await take(before)).toBe(false);
+    expect(boards.set).not.toHaveBeenCalled();
   });
 
   it('does nothing once a session has started', async () => {
@@ -237,6 +273,43 @@ describe('Undo', () => {
     hear('222');
     await wait(SCAN_MS + 1_000);
     expect(found()).toBeNull();
+  });
+
+  it('leaves nothing in Your boards after a tap on Switch', async () => {
+    await findBoardAtB();
+    const arrival = found()!;
+    await act(async () => {
+      await takeArrivalBoard(arrival, boardAtB);
+    });
+    await change({});
+    expect(await undo()).toBe(true);
+    expect(boards.adopt).not.toHaveBeenCalled();
+  });
+
+  it('says so, and the board stays the app’s choice, when the old board can’t be had any more', async () => {
+    await findBoardAtB();
+    await tapClimb();
+    boards.set.mockResolvedValue(false);
+    expect(await undo()).toBe(false);
+    expect(isBoundByArrival('me', 'b1')).toBe(true);
+  });
+
+  it('is gone two minutes after the switch, whatever covered it', async () => {
+    await findBoardAtB();
+    await tapClimb();
+    expect(boards.adopt).not.toHaveBeenCalled();
+    await wait(ARRIVAL_UNDO_MAX_MS);
+    expect(getArrivalUndo()).toBeNull();
+    // The app's own switch is never followed for them.
+    expect(boards.adopt).not.toHaveBeenCalled();
+  });
+
+  it('is gone once they pick the same board themselves', async () => {
+    await findBoardAtB();
+    await tapClimb();
+    act(() => noteExplicitBoardPick(boardAtB));
+    expect(getArrivalUndo()).toBeNull();
+    expect(isBoundByArrival('me', 'b1')).toBe(false);
   });
 
   it.each([

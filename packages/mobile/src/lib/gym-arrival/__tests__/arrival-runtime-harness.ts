@@ -42,6 +42,8 @@ export const boards = {
   /** What is kept of the climber's angles. Holds the switch open until it answers. */
   angleOf: vi.fn<(board: UserBoard) => Promise<number>>(),
   openSheet: vi.fn(),
+  /** A board taken for good: followed, and kept offline if they want that of every board. */
+  adopt: vi.fn<(board: UserBoard) => Promise<void>>(),
   /** What the Undo bar was last given. */
   undo: async (): Promise<boolean> => false,
 };
@@ -111,6 +113,7 @@ export function resetWorld(overrides: Partial<typeof world>): void {
   });
   boards.angleOf.mockReset().mockImplementation(async ({ angle }) => angle);
   boards.openSheet.mockReset();
+  boards.adopt.mockReset().mockResolvedValue(undefined);
   appState.currentState = 'active';
   radio.state.mockReset().mockResolvedValue('PoweredOn');
   radio.startDeviceScan.mockReset();

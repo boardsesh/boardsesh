@@ -147,6 +147,19 @@ describe('the app left on a list in use', () => {
     await wait(100);
   };
 
+  it('doesn’t so much as start on what the last opening found', async () => {
+    world.segments = HOME;
+    await open();
+    await listen('222');
+    await goTo('background');
+    // A notification that leads to Climbs.
+    await visit(CLIMBS);
+    await wait(60_000);
+    await goTo('active');
+    expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+    expect(boards.angleOf).not.toHaveBeenCalled();
+  });
+
   it('starts over after a while away, so the next gym can switch it', async () => {
     world.segments = CLIMBS;
     await open();

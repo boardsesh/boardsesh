@@ -116,5 +116,5 @@ it('says so when it could not go back', async () => {
   render(draw());
   act(() => offer());
   await act(async () => bar().onUndo());
-  expect(calls.toast.mock.calls).toEqual([['boardSwitchError', 'error']]);
+  expect(calls.toast.mock.calls).toEqual([['switchFailed The slab', 'error']]);
 });
