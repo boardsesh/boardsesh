@@ -51,22 +51,22 @@ export class GraphqlTestServer {
   }
 
   /** A socket that connects and asks for one operation. */
-  openSocket(query: string): WebSocket {
+  openSocket(query: string, variables?: unknown): WebSocket {
     const socket = new WebSocket(`ws://${this.host}/graphql`, 'graphql-transport-ws');
     socket.once('open', () => socket.send(JSON.stringify({ type: 'connection_init' })));
     socket.on('message', (raw) => {
       if (decodeFrame(raw).type === 'connection_ack') {
-        socket.send(JSON.stringify({ id: '1', type: 'subscribe', payload: { query } }));
+        socket.send(JSON.stringify({ id: '1', type: 'subscribe', payload: { query, variables } }));
       }
     });
     return socket;
   }
 
   /** Runs one operation and returns every frame up to the one that ends it. */
-  runOnSocket(query: string): Promise<Frame[]> {
+  runOnSocket(query: string, variables?: unknown): Promise<Frame[]> {
     return new Promise((resolve, reject) => {
       const frames: Frame[] = [];
-      const socket = this.openSocket(query);
+      const socket = this.openSocket(query, variables);
       socket.once('error', reject);
       socket.on('message', (raw) => {
         const frame = decodeFrame(raw);
@@ -81,11 +81,11 @@ export class GraphqlTestServer {
     });
   }
 
-  async runOnHttp(query: string): Promise<{ status: number; errors: AnsweredError[] }> {
+  async runOnHttp(query: string, variables?: unknown): Promise<{ status: number; errors: AnsweredError[] }> {
     const response = await fetch(`http://${this.host}/graphql`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ query, variables }),
     });
     const answer = (await response.json()) as { errors: AnsweredError[] };
     return { status: response.status, errors: answer.errors };

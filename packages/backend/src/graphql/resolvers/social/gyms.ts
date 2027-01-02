@@ -71,12 +71,12 @@ import type { BoardModerationActorRole } from '@boardsesh/db/schema';
 import {
   boardHeldOffGymError,
   isBoardHeldOffGym,
-  recordBoardModerationEvent,
   recordOwnerGymLinkChange,
   resolveGymEditActorRole,
   viewerGymManagerRole,
 } from './board-moderation-events';
-import { onGymDeleted, onGymDetailsEdited, REPORT_FIXING_GYM_FIELDS } from './directory-reports/lifecycle';
+import { onGymDetailsEdited, REPORT_FIXING_GYM_FIELDS } from './directory-reports/lifecycle';
+import { onGymRemoved } from './gym-removed';
 import { gymDeleteBlockedError, gymDeleteBlocker, lockLiveGymForBoardLink } from './gym-delete';
 import { listGymMembers } from './gym-members';
 import { notBlockedCondition } from '../../../services/privacy';
@@ -1812,32 +1812,7 @@ export const socialGymMutations = {
         throw gymDeleteBlockedError('OTHER_BOARDS');
       }
 
-      // Each live board's removal is recorded like any other: the creator's own
-      // board as theirs, anyone else's as the global admin's (only a global
-      // admin reaches here with one), which tells its creator. Either closes
-      // the board's reports filed at this gym.
-      for (const board of linkedBoards) {
-        if (board.ownerId === userId) {
-          await recordOwnerGymLinkChange(tx, {
-            boardId: board.id,
-            actorUserId: userId,
-            fromGymId: gym.id,
-            toGymId: null,
-            mutation: 'deleteGym',
-          });
-        } else {
-          await recordBoardModerationEvent(tx, {
-            boardId: board.id,
-            gymId: gym.id,
-            actorUserId: userId,
-            actorRole: 'global_admin',
-            action: 'removed_from_gym',
-            details: { mutation: 'deleteGym' },
-          });
-        }
-      }
-
-      await onGymDeleted(tx, { gymId: gym.id, actorUserId: userId, role: asGlobalAdmin ? 'admin' : 'creator' });
+      await onGymRemoved(tx, { gymId: gym.id, actorUserId: userId, asGlobalAdmin, linkedBoards });
     });
 
     return true;

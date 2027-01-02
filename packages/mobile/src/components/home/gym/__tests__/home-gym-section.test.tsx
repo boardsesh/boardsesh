@@ -362,7 +362,7 @@ describe('At {gym} on Home', () => {
     expect(await screen.findByText(`${TITLE} Blochaus`)).toBeTruthy();
   });
 
-  it('is about another gym when the board card is', async () => {
+  it('is about another gym when the board in the bar is', async () => {
     show();
     await screen.findByText(`${TITLE} Blochaus`);
     world.asked = [];

@@ -27,6 +27,8 @@ export function NativeRootHeader({
   leftItems,
   rightItems,
   centerContent,
+  centerContentHeight = glassSize.bar,
+  centerContentAlign = 'center',
   centerActionWidths,
   centerItemSides,
   titleHidden = false,
@@ -48,6 +50,19 @@ export function NativeRootHeader({
   rightItems?: NativeStackNavigationOptions['unstable_headerRightItems'];
   /** Interactive content in the compact native bar, beside the action groups. */
   centerContent?: ReactNode;
+  /**
+   * The slot's height: the action groups' 38pt unless a control needs its own
+   * 44pt (Home's board). UIKit gives a title view no touches outside its box.
+   */
+  centerContentHeight?: number;
+  /**
+   * UIKit centres a title view that fits between the groups, so one that changes
+   * width moves sideways. `start` takes all the room there is, past the usual
+   * 280pt too, and holds the content at its leading edge (Home's board). A tap
+   * on the empty rest does nothing. It needs `centerItemSides` or
+   * `centerActionWidths` to know the room.
+   */
+  centerContentAlign?: 'center' | 'start';
   /** Content widths of the native action groups flanking the custom title. */
   centerActionWidths?: { leading: number; trailing: number };
   /**
@@ -85,12 +100,14 @@ export function NativeRootHeader({
   const frameWidth = useFrameSize((frame) => frame.width);
   const insets = useSafeAreaInsets();
   // The title view gets the free space between the two groups (see nativeTitleMaxWidth).
+  const fromStart = centerContentAlign === 'start';
   const resolveCenterMaxWidth = () => {
+    const widest = fromStart ? Infinity : undefined;
     if (centerItemSides) {
-      return nativeItemsTitleMaxWidth(frameWidth, insets, centerItemSides);
+      return nativeItemsTitleMaxWidth(frameWidth, insets, centerItemSides, widest);
     }
     if (centerActionWidths) {
-      return nativeTitleMaxWidth(frameWidth, insets, centerActionWidths);
+      return nativeTitleMaxWidth(frameWidth, insets, centerActionWidths, widest);
     }
     return undefined;
   };
@@ -104,14 +121,19 @@ export function NativeRootHeader({
         <NativeTitleMaxWidthContext.Provider value={centerMaxWidth}>
           <View
             pointerEvents="box-none"
-            style={[styles.centerContent, centerMaxWidth == null ? null : { maxWidth: centerMaxWidth }]}
+            style={[
+              styles.centerContent,
+              { height: centerContentHeight },
+              centerMaxWidth == null ? null : { maxWidth: centerMaxWidth },
+              fromStart && [styles.centerContentFromStart, { width: centerMaxWidth }],
+            ]}
           >
             {centerContent}
           </View>
         </NativeTitleMaxWidthContext.Provider>
       </NativeHeaderActionContext.Provider>
     ),
-    [centerContent, centerMaxWidth],
+    [centerContent, centerContentHeight, centerMaxWidth, fromStart],
   );
   const controlsHeight = useRef(0);
   const hasControls = children != null;
@@ -235,12 +257,15 @@ function HeaderControls({
 const styles = StyleSheet.create({
   controls: { position: 'absolute', left: 0, right: 0, zIndex: 20 },
   centerContent: {
-    // The same slot as the action groups beside it (`NATIVE_ACTION_SIZE`).
-    height: glassSize.bar,
     maxWidth: '100%',
     minWidth: 0,
     flexShrink: 1,
     alignItems: 'stretch',
     justifyContent: 'center',
+  },
+  centerContentFromStart: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
   },
 });

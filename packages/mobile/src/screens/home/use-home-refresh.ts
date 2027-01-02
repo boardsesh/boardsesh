@@ -36,7 +36,7 @@ export function useHomeRefresh({
 }: HomeRefreshOptions) {
   const queryClient = useQueryClient();
   const ringsVisible = sectionLayout.visible.rings;
-  // The board card in Jump back in counts the running session's sends.
+  // The Session tile in Jump back in counts the running session's sends.
   const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
   // The project tile in Jump back in marks new beta too.

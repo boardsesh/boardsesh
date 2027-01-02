@@ -16,8 +16,8 @@ export function isBoardShareTokenDocument(document: string): boolean {
   return TOKEN_FIELDS.some((field) => document.includes(field));
 }
 
-/** Numbers only: they cannot carry the token, and clients act on them. */
-function safeExtensions(extensions: GraphQLError['extensions']) {
+/** A known code, and numbers: they cannot carry a secret, and clients act on them. */
+export function safeExtensions(extensions: GraphQLError['extensions']) {
   const { code, retryAfterSeconds, http } = extensions;
   const status = typeof http === 'object' && http !== null ? (http as { status?: unknown }).status : undefined;
   return {

@@ -12,7 +12,7 @@ import { requireAdmin } from './roles';
 import { gymClaimAutoApproveEnabled } from './community-settings';
 import { userCanEditGym } from './gyms';
 import { gymIdsRunByStaff } from './gym-run-by-staff';
-import { takeDownNotice } from './gym-notices/take-down';
+import { clearStaffContent } from './gym-staff-content';
 import { createGymManageAccessNotification } from './gym-notifications';
 import {
   autoApprovedClaimCondition,
@@ -324,7 +324,7 @@ export async function applyGymClaim(
         .delete(dbSchema.gymMembers)
         .where(and(eq(dbSchema.gymMembers.gymId, gym.id), eq(dbSchema.gymMembers.userId, claimantId)));
       const by = reviewerId ?? claimantId;
-      await takeDownNotice(tx, eq(dbSchema.gymNotices.gymId, gym.id), { by, reason: 'admin' });
+      await clearStaffContent(tx, gym.id, by);
     }
 
     // Keep an immutable account of what this approval did, under the same gym row lock.

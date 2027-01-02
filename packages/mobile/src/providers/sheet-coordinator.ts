@@ -50,6 +50,11 @@ export type SheetCoordinator = {
    * i.e. NOT driven by the coordinator. Opens a settle window so nothing presents
    * over the still-animating dismiss. */
   notifyClosed: (id: string) => void;
+  /** For an `onFullyDismissed` that changes a native bar or pushes a screen, which
+   * can hang iOS during a dismiss (#6619). That one runs at the ceiling, when a slow
+   * dismiss may still be on its way. This runs `run` at once when the dismiss was on
+   * time, else when it is really over (or `LATE_DISMISS_HOLD_MS` later). */
+  whenGone: (run: () => void, group?: PresenterGroup) => void;
   isPresented: (id: string) => boolean;
   /** A physically involved host has a pending close, so focus cannot reopen it. */
   isClosing: (id: string) => boolean;

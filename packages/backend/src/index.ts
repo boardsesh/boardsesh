@@ -33,6 +33,7 @@ import { startHostedBetaCleanup } from './services/hosted-beta/lifecycle';
 import { startCompStaleSweep } from './services/comp-stale-sweep';
 import { startCompLogbookWorker } from './services/comp-logbook/worker';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
+import { startGymGuestWifiFlagRefresh } from './services/gym-guest-wifi-flag';
 import { startGymNoticesFlagRefresh } from './services/gym-notices-flag';
 import { startContributionPointsFlagRefresh } from './services/contribution-points/read-flag';
 import { logPartnerRegistrationStateAtBoot } from './services/partner-registration-flag';
@@ -101,6 +102,8 @@ async function main() {
   await startContributionPointsFlagRefresh();
   // And for `gym-notices`: Home and the gym page read it without waiting.
   await startGymNoticesFlagRefresh();
+  // And for `gym-guest-wifi`: the same two screens.
+  await startGymGuestWifiFlagRefresh();
   // One line saying whether new partner app registration starts open or
   // paused, and why (services/partner-registration-flag.ts). Never throws.
   await logPartnerRegistrationStateAtBoot();

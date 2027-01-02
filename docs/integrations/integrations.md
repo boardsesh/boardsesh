@@ -476,7 +476,7 @@ so the summary screen offers to share the session on screen by hand.
 | Variable | Purpose / default |
 | --- | --- |
 | `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET` | Registered application's credentials; backend and worker |
-| `STRAVA_CREDENTIALS_SECRET` | AES-GCM key for stored Strava tokens; backend and worker, same value on both. Must differ from `AURORA_CREDENTIALS_SECRET` and `MOONBOARD_CREDENTIALS_SECRET`, have no leading or trailing whitespace, and never be the public development value outside `NODE_ENV=development`; any of those closes the integration (`not_configured`) |
+| `STRAVA_CREDENTIALS_SECRET` | AES-GCM key for stored Strava tokens; backend and worker, same value on both. Must differ from `AURORA_CREDENTIALS_SECRET` and `MOONBOARD_CREDENTIALS_SECRET`, have no leading or trailing whitespace, and never be the public development value outside `NODE_ENV=development`; any of those closes the integration (`not_configured`). [`GYM_WIFI_SECRET`](../product/gym-guest-wifi.md#the-key) must not reuse it |
 | `BACKEND_PUBLIC_URL` | Public backend origin; callback domain must match Strava registration; backend only |
 | `NEXTAUTH_SECRET` | Existing OAuth handoff/state signing key source; backend only |
 | `STRAVA_INTEGRATION_ENABLED` | Exactly `true` to allow new connections and exports; default closed |
