@@ -152,8 +152,8 @@ vi.mock('../../lib/analytics', () => ({
   capture: analytics.track,
 }));
 
-vi.mock('../../lib/graphql/use-active-board', () => ({
-  useSetActiveBoard: () => activeBoard.setActiveBoard,
+vi.mock('../../lib/boards/use-pick-active-board', () => ({
+  usePickActiveBoard: () => activeBoard.setActiveBoard,
 }));
 
 vi.mock('../../lib/graphql/client', () => ({

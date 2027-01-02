@@ -64,7 +64,7 @@ import {
   registerConnectBoardUuidReader,
   trackBoardConnectTapped,
 } from '../lib/analytics-board-connect';
-import { useSetActiveBoard } from '../lib/graphql/use-active-board';
+import { usePickActiveBoard } from '../lib/boards/use-pick-active-board';
 import { getHttpClient } from '../lib/graphql/client';
 import { getCredentialGeneration } from '../lib/privacy/privacy-cache';
 import { GET_BOARD, GET_PROFILE } from '../lib/graphql/operations';
@@ -2163,7 +2163,7 @@ export function BluetoothProvider({
     });
   }, [pickerState, resolvedPickerBoards, currentBoardConfig, boardName]);
 
-  const setActiveBoard = useSetActiveBoard();
+  const setActiveBoard = usePickActiveBoard();
 
   // One-shot request to reconnect to `serial` once the active board
   // config has actually switched to `configKey`. Set by the switch flow and by
