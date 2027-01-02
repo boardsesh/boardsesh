@@ -21,6 +21,7 @@ import { usePickerAutoScanEnabled } from '../../providers/feature-flags-provider
 import { useSetting } from '../../settings/hooks';
 import { bluetoothOffFix, type BluetoothOffFix } from './bluetooth-radio';
 import type { InRangeLocationHint } from './InRangeSection';
+import { pickerTopBelowGymRow } from './picker-top-below-gym-row';
 import {
   buildPickerTopView,
   decidePickerTop,
@@ -41,7 +42,7 @@ export type PickerInRange = {
   scan: PickerScan;
   /** The top as the screen draws it, held steady through one scan. */
   topView: PickerTopView<PickerTopBoard>;
-  /** Your boards and Near you leave these out, so a board shows once. */
+  /** The boards at the top, the first row's too. Your boards and Near you leave these out, so a board shows once. */
   topBoardUuids: ReadonlySet<string>;
   /** Each board the top lists, by key, with how a pick of it is reported. */
   topPicks: ReadonlyMap<string, PickerTopPick>;
@@ -57,6 +58,7 @@ export function usePickerInRange({
   showsTop,
   knownBoards,
   activeBoard,
+  shownAbove,
 }: {
   /** The picker is the screen on top (`useIsFocused`). */
   focused: boolean;
@@ -66,6 +68,8 @@ export function usePickerInRange({
   knownBoards: readonly UserBoard[];
   /** The board you're on: null for none, undefined while it is still being read. */
   activeBoard: UserBoard | null | undefined;
+  /** Boards the picker's first row already shows (`usePickerGymRow`). The top leaves them out. */
+  shownAbove?: ReadonlySet<string>;
 }): PickerInRange {
   // Scans by itself on open unless the remote switch says to wait for a tap.
   // Only while this screen is on top and showing the online layout: the
@@ -102,13 +106,17 @@ export function usePickerInRange({
   // the roster fetched is the gym on screen.
   const topDecision = useMemo(() => decisionAtDrawnTop(scanDecision, drawnTop), [scanDecision, drawnTop]);
   const { data: topGymRoster } = useGymBoards(showsTop ? pickerTopGymUuid(topDecision) : null);
-  const topView = useMemo(
+  const steadyTopView = useMemo(
     () => stabilizePickerTop(drawnTop, buildPickerTopView(topDecision, topGymRoster)),
     [drawnTop, topDecision, topGymRoster],
   );
   // Remembers what the scan led with, so the next render holds it.
-  steadiness.record(topView);
-  const topBoardUuids = useMemo(() => pickerTopBoardUuids(topView), [topView]);
+  steadiness.record(steadyTopView);
+  const topView = useMemo(() => pickerTopBelowGymRow(steadyTopView, shownAbove), [steadyTopView, shownAbove]);
+  const topBoardUuids = useMemo(() => {
+    const uuids = pickerTopBoardUuids(topView);
+    return shownAbove ? new Set([...shownAbove, ...uuids]) : uuids;
+  }, [topView, shownAbove]);
   const topPicks = useMemo(() => pickerTopPicks(topView), [topView]);
   // Android can withhold what a scan heard; when it heard nothing, the top
   // says why and offers the fix, which rescans when it works.

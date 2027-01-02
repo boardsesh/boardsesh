@@ -1,12 +1,10 @@
-import { memo, useCallback, useMemo, useRef, type ComponentType, type ReactElement } from 'react';
+import { memo, useCallback, useMemo, type ComponentType, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, StyleSheet, View, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { hapticLight } from '../../lib/haptics';
-import { rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { AppMenu } from '../AppMenu';
-import type { AppMenuHandle } from '../AppMenu.types';
 import { ArtRow } from '../ArtRow';
 import { StatusPill } from '../StatusPill';
 import { Icon } from '../Icon';
@@ -19,6 +17,7 @@ import {
 } from './board-menu-metrics';
 import type { DiscoveryBoardArtProps } from './DiscoveryBoardArt';
 import { useBoardCardMenuRows } from './use-board-card-menu-rows';
+import { useBoardMenuTarget } from './use-board-menu-target';
 import { boardItemAccessibilityLabel, useBoardItemCopy, type BoardItemCopy } from './use-board-item-copy';
 
 export type BoardRowProps = {
@@ -100,47 +99,19 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
   const { t } = useTranslation('boards');
   const { selection, systemColors } = useTheme();
   const copy = useBoardItemCopy(item);
-  const { rows, menuActions, runMenuRow, selectFromMenuButton, selectFromHold } = useBoardCardMenuRows(item, menu);
+  const menuRows = useBoardCardMenuRows(item, menu);
+  const { rows, menuActions, selectFromMenuButton, selectFromHold } = menuRows;
   const hasMenuRows = rows.length > 0;
   const selected = item.isActive === true;
-  const menuRef = useRef<AppMenuHandle | null>(null);
 
   const art = useMemo(() => <BoardArt item={item} size="regular" />, [BoardArt, item]);
   const handlePress = useCallback(() => {
     hapticLight();
     onPress(item);
   }, [onPress, item]);
-  // iOS: the SwiftUI context menu owns the hold, and `open()` does nothing.
-  // Android: the row's own pressable wins the touch and hands the hold over.
-  const openMenuFromHold = useCallback(() => {
-    hapticLight();
-    menuRef.current?.open();
-  }, []);
-  const onLongPress = hasMenuRows && Platform.OS === 'android' ? openMenuFromHold : undefined;
-
-  // VoiceOver focuses the row as one element, so every menu row is also a
-  // labelled action on it, as on a Near you card; Climb here is the row's own
-  // activation. Android adds `activate`, which a custom action list would
-  // otherwise leave without a route to the press.
-  const accessibilityActions = useMemo(() => {
-    const menuRows: AccessibilityActionInfo[] = rows
-      .filter((row) => row.action !== 'climb_here' && !row.disabled)
-      .map((row) => ({ name: row.action, label: row.label }));
-    return menuRows.length > 0 ? rowAccessibilityActionsWith(...menuRows) : undefined;
-  }, [rows]);
-  const handleAccessibilityAction = useCallback(
-    (event: AccessibilityActionEvent) => {
-      const { actionName } = event.nativeEvent;
-      if (actionName === 'activate') {
-        handlePress();
-        return;
-      }
-      const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here' && !row.disabled);
-      if (index >= 0) {
-        runMenuRow(index, 'accessibility');
-      }
-    },
-    [rows, handlePress, runMenuRow],
+  const { menuRef, onLongPress, accessibilityActions, onAccessibilityAction } = useBoardMenuTarget(
+    menuRows,
+    handlePress,
   );
 
   const actionsLabel = t('mobile.discovery.cardActionsAria', { name: item.title });
@@ -172,7 +143,7 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
         {target}
       </AppMenu>
     ),
-    [menuActions, selectFromHold, item.key, selected, selection.fill, systemColors.secondaryBackground],
+    [menuActions, selectFromHold, item.key, menuRef, selected, selection.fill, systemColors.secondaryBackground],
   );
 
   const checkmark = selected ? <Icon name="check.small" size={17} color={selection.checkmark} /> : null;
@@ -235,7 +206,7 @@ export const BoardRow = memo(function BoardRow({ item, onPress, menu, BoardArt }
       longPressAccessibilityLabel={hasMenuRows ? actionsLabel : undefined}
       accessibilityLabel={rowAccessibilityLabel}
       accessibilityActions={accessibilityActions}
-      onAccessibilityAction={handleAccessibilityAction}
+      onAccessibilityAction={onAccessibilityAction}
       wrapTarget={hasMenuRows ? wrapTarget : undefined}
     />
   );

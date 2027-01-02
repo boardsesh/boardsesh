@@ -20,14 +20,6 @@
         "findTitle": "Find your board",
         "findBody": "Pick the board you climb on to see climbs, beta and your crew."
       },
-      "boardSwitcher": {
-        "title": "Boards",
-        "otherBoards": "Your other boards",
-        "allBoards": "See all your boards",
-        "search": "Search boards",
-        "onlyOne": "Only this one so far. Tap + to add another, or search for one near you.",
-        "offline": "Your other boards show up when you're back online."
-      },
       "betaOpenError": "Couldn't open that beta video.",
       "betaCardLabel": "Open beta video",
       "feedTitle": "From your crew",

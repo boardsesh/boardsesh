@@ -21,6 +21,6 @@ export const SHEET_SETTLE_MS = Platform.OS === 'ios' ? IOS_SHEET_SETTLE_MS : AND
  * After an iOS dismiss settled on the ceiling, how much longer the next present
  * waits for the native `onDismiss`. UIKit drops a present that starts during a
  * dismiss. SwiftUI then counts the sheet as up, so asking again does nothing and
- * the sheet never shows. Waiters and `onFullyDismissed` still run at the ceiling; `whenGone` waits too.
+ * the sheet never shows. Waiters and `onFullyDismissed` still run at the ceiling.
  */
 export const LATE_DISMISS_HOLD_MS = 450;

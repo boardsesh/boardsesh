@@ -20,7 +20,7 @@ import { buildHomeSettingsModel } from './home-settings-model';
 export function HomeSettingsScreen() {
   const { t } = useTranslation('common');
   // Read by `getAppEntryTab()` on the next start; writing it moves nothing now.
-  // Normalised the same way, so an unknown stored value shows Climbs chosen.
+  // Normalised the same way, so an unknown stored value shows Home chosen.
   const [storedStartupScreen, setStartupScreen] = useSetting('startupScreen');
   const startupScreen = normaliseStartupScreen(storedStartupScreen);
   const onStartupScreenChange = useCallback(

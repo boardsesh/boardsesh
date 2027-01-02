@@ -16,12 +16,11 @@ flow offers the gym path without requesting location merely because it opened.
 A saved board's UUID identifies the wall; matching catalog geometry alone does
 not make two physical boards the same.
 
-On Home the pill in the top bar names the board you're on and opens a sheet with
-this gym's boards and the climber's other ones, where a tap switches without the
-picker ([Home](02-home.md#the-board-sheet)). Search and + in that sheet open the
-picker, and a pick comes back to Home. Without a board the pill opens the picker
-itself, and that first pick goes on to Climbs. Signed out, Home has no bar and the
-pill is on the sign-in page.
+On Home the pill in the top bar names the board you're on and opens the picker,
+half way up on an iPhone, and a pick comes back to Home
+([Home](02-home.md#changing-the-board)). Without a board it opens the full picker,
+and that first pick goes on to Climbs. Signed out, Home has no bar and the pill is
+on the sign-in page.
 
 At another gym a card at the top of Home offers that gym's board, and the app can
 switch to it by itself as the climber opens Climbs
@@ -35,6 +34,45 @@ first-board entry, an explicit return to Session, and other picker entries.
 The detailed ordering, stable scan-result placement, location states, event
 properties, and offline-download offers are in [navigation](01-navigation.md)
 and [Bluetooth](12-bluetooth.md).
+
+### A gym's boards first
+
+Whoever opens the picker can ask it to lead with a gym's boards side by side
+(`PickerGymRowSection`): `useOpenHalfPicker(returnTo)({ gymUuid, leadUuids })`, which
+puts them in the route's params (`rowGym`, `rowBoards`). Home's pill asks for the gym
+of the board you're on, with that board leading. Nobody else asks yet, so the picker
+opened from Climbs, Session or Discover has no row.
+
+- **What it shows:** each board whole, with its name and angle. The board you're on
+  has a ring, a check and the selected state. Two boards of one name get their size.
+  The angle is the one a tap gives you: the live one on the board you're on, else the
+  last one on this phone, else the listed one. An unfinished Spraywall says where its
+  import is instead, as on the rows, and a tap goes on with it. A board of a type this
+  app doesn't know is left out.
+- **Its menu:** your own and followed boards have the ⋯ and the hold of the picker's rows,
+  with the same items (`useBoardCardMenuRows`, `useBoardMenuTarget`). The ⋯ is at the end
+  of the angle line, 44pt, and its target never reaches the art. Other climbers' boards
+  have no menu, as in At {gym}. `Board Card Action` has `section: 'gym_row'`.
+- **Order** (`gymBoardCovers`): the boards it was asked to lead with, then the
+  climber's own at that gym by name, then the rest as the gym lists them. Once shown, a
+  board keeps its place for the visit (`inShownOrder`): a pick can make it yours while
+  the sheet closes. Only the ring moves.
+- **Each board once:** At {gym}, the hero, Near you and Your boards leave out the
+  boards in the row, and At {gym} goes when nothing is left in it.
+- **Nothing moves under a finger.** The row is on top, above the scan's section,
+  because it is known when the picker opens and no scan result changes it: what the
+  scan finds late lands under it. Only the gym's own list can change the row. It adds
+  boards at the end, and until it answers the row is as tall as it will be. When it
+  says there are no more boards, the row goes, but not after a touch
+  (`NearbyReservedSlot` has the same rule). A row that first has something to show after a
+  touch, as when the gym was not known before, is left out of that visit.
+- **No row** at a gym with one board, on a board without a gym, offline, and above a
+  text size of 1.4, where At {gym} lists the same boards as rows.
+- **A tap** is a pick as any other, with `pickSource: 'gym_walls'` and
+  `section: 'gym_row'`. What a pick does when Home opened the picker is in
+  [Home](02-home.md#changing-the-board).
+
+Stories: `dev/stories/gym-board-covers--*`.
 
 ### Friends' boards
 

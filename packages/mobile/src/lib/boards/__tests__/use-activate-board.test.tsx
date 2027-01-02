@@ -196,7 +196,7 @@ describe('useActivateBoard', () => {
     });
     const result = activate({ writeFailure: 'rethrow' });
 
-    await expect(result.current(BOARD)).resolves.toBeUndefined();
+    await expect(result.current(BOARD)).resolves.toBe(true);
     expect(reportErrorMock).toHaveBeenCalled();
     expect(adoptFoundBoardMock).toHaveBeenCalled();
   });
@@ -319,6 +319,11 @@ describe('useActivateBoard', () => {
     it('lets adoption offer the offline download', () => {
       activate();
       expect(adoptOptionsSeen.value).toEqual({ offerOffline: true });
+    });
+
+    it('asks nothing where the caller says the question would interrupt', () => {
+      activate({ offersDownload: false });
+      expect(adoptOptionsSeen.value).toEqual({ offerOffline: false });
     });
   });
 
@@ -456,7 +461,7 @@ describe('refused board activation', () => {
     const { result } = renderHook(() =>
       useActivateBoard({ source: 'onboarding', returnTo: '/(tabs)/climbs', onBound }),
     );
-    await act(async () => result.current(BOARD));
+    await act(async () => expect(await result.current(BOARD)).toBe(false));
     expect(adoptFoundBoardMock).not.toHaveBeenCalled();
     expect(markOnboardingSeenMock).not.toHaveBeenCalled();
     expect(trackMock).not.toHaveBeenCalled();

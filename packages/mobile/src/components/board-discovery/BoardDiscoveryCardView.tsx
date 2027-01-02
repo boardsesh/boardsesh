@@ -1,23 +1,15 @@
 import type { BoardName, SprayWallImportProgress } from '@boardsesh/shared-schema';
-import { memo, useCallback, useMemo, useRef, type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  type AccessibilityActionEvent,
-  type AccessibilityActionInfo,
-} from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { hapticLight } from '../../lib/haptics';
-import { ACTIVATE_ACCESSIBILITY_ACTIONS, rowAccessibilityActionsWith } from '../../lib/row-accessibility-actions';
+import { ACTIVATE_ACCESSIBILITY_ACTIONS } from '../../lib/row-accessibility-actions';
 import { useTheme } from '../../providers/theme-provider';
 import { springs } from '../../theme/animations';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { CHROME_LABEL_MAX_FONT_SCALE, textStyles } from '../../theme/typography';
 import { AppMenu } from '../AppMenu';
-import type { AppMenuHandle } from '../AppMenu.types';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
 import type {
@@ -34,6 +26,7 @@ import {
   BOARD_SUBTITLE_GLYPH_SIZE,
 } from './board-menu-metrics';
 import { useBoardCardMenuRows } from './use-board-card-menu-rows';
+import { useBoardMenuTarget } from './use-board-menu-target';
 import { boardItemAccessibilityLabel, useBoardItemCopy } from './use-board-item-copy';
 
 /** The minimal board shape the card renders. Saved boards and BLE-resolved
@@ -166,9 +159,9 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
   const copy = useBoardItemCopy(item);
-  const { rows, menuActions, runMenuRow, selectFromMenuButton, selectFromHold } = useBoardCardMenuRows(item, menu);
+  const menuRows = useBoardCardMenuRows(item, menu);
+  const { rows, menuActions, selectFromMenuButton, selectFromHold } = menuRows;
   const scale = useSharedValue(1);
-  const menuRef = useRef<AppMenuHandle | null>(null);
 
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
@@ -180,41 +173,9 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
     onPress(item);
   }, [onPress, item]);
 
-  // iOS: the SwiftUI context menu owns the hold, and `open()` does nothing.
-  // Android: the card's own Pressable wins the touch, so the menu's wrapper never
-  // sees the hold; the card hands it over. The browser's wrapper listens to raw
-  // pointer events and needs no help.
-  const openMenuFromHold = useCallback(() => {
-    hapticLight();
-    menuRef.current?.open();
-  }, []);
-  const onLongPress = hasMenuRows && Platform.OS === 'android' ? openMenuFromHold : undefined;
-
-  // The card Pressable is `accessible`, so on iOS UIKit treats it as a leaf and
-  // VoiceOver never reaches inside it. Every menu row is published as a labelled
-  // custom action instead, the same rows the ⋯ and the hold show, so a
-  // screen-reader user needs neither. Climb here is left out: it is the card's
-  // own activation.
-  const accessibilityActions = useMemo(() => {
-    const nested: AccessibilityActionInfo[] = rows
-      .filter((row) => row.action !== 'climb_here' && !row.disabled)
-      .map((row) => ({ name: row.action, label: row.label }));
-    return nested.length > 0 ? rowAccessibilityActionsWith(...nested) : ACTIVATE_ACCESSIBILITY_ACTIONS;
-  }, [rows]);
-
-  const handleAccessibilityAction = useCallback(
-    (event: AccessibilityActionEvent) => {
-      const { actionName } = event.nativeEvent;
-      if (actionName === 'activate') {
-        handlePress();
-        return;
-      }
-      const index = rows.findIndex((row) => row.action === actionName && row.action !== 'climb_here' && !row.disabled);
-      if (index >= 0) {
-        runMenuRow(index, 'accessibility');
-      }
-    },
-    [rows, handlePress, runMenuRow],
+  const { menuRef, onLongPress, accessibilityActions, onAccessibilityAction } = useBoardMenuTarget(
+    menuRows,
+    handlePress,
   );
 
   const isPinned = item.isPinned === true;
@@ -238,8 +199,8 @@ export const BoardDiscoveryCardView = memo(function BoardDiscoveryCardView({
       onPressOut={() => (scale.value = withSpring(1, springs.snappy))}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityActions={accessibilityActions}
-      onAccessibilityAction={handleAccessibilityAction}
+      accessibilityActions={accessibilityActions ?? ACTIVATE_ACCESSIBILITY_ACTIONS}
+      onAccessibilityAction={onAccessibilityAction}
       style={[animatedStyle, styles.card]}
     >
       <View testID="board-card" style={[styles.thumb, thumbStyle]}>

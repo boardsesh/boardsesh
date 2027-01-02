@@ -108,10 +108,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
   I18nextProvider: passthrough,
 }));
-vi.mock('../use-story-sheet-visible', () => ({ useStorySheetVisible: () => true }));
 // A story that draws another locale clones the app's instance.
 vi.mock('../../../lib/i18n', () => ({ i18n: { cloneInstance: () => ({}) } }));
 vi.mock('@shopify/flash-list', () => ({
+  useMappingHelper: () => ({ getMappingKey: (_itemKey: string, index: number) => index }),
   FlashList: ({
     data,
     renderItem,
@@ -140,12 +140,6 @@ vi.mock('../../../hooks/use-bottom-accessory', () => ({
   useNativeTabBar: () => false,
 }));
 vi.mock('../../../components/Icon', () => ({ Icon: () => null }));
-vi.mock('../../../components/ModalSheet', () => ({
-  ModalSheet: ({ header, children }: Children & { header?: ReactNode }) => createElement('div', null, header, children),
-}));
-vi.mock('../../../components/sheet-presentation', async () => ({
-  BottomSheetFlatList: (await import('react-native')).FlatList,
-}));
 vi.mock('../../../components/PressableSurface', () => ({ PressableSurface: passthrough }));
 vi.mock('../../../components/ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
 vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));
@@ -178,6 +172,7 @@ vi.mock('../../../components/UndoSnackbar', () => ({
   UndoSnackbar: ({ message }: { message: string }) => createElement('div', null, message),
 }));
 vi.mock('../VideoPageScene', () => ({ useAllThere: () => () => {} }));
+vi.mock('../../../components/FrostedBokeh', () => ({ FrostedBokeh: () => null }));
 vi.mock('../../../components/boards/BoardThumbnail', () => ({ BoardThumbnail: () => null }));
 vi.mock('../use-story-photos', () => ({ useStoryPhotos: () => [] }));
 

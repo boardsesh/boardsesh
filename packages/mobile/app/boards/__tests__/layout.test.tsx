@@ -27,16 +27,28 @@ type ScreenProps = {
 const routerMock = vi.hoisted(() => ({ back: vi.fn(), dismissTo: vi.fn(), canGoBack: vi.fn(() => true) }));
 const platformMock = vi.hoisted(() => ({ OS: 'ios', isPad: false }));
 const noteCloseTappedMock = vi.hoisted(() => vi.fn());
-const screens = vi.hoisted(() => ({ byName: new Map<string, ScreenProps>() }));
+const screens = vi.hoisted(() => ({ byName: new Map<string, ScreenProps>(), listeners: undefined as unknown }));
+const holdSheet = vi.hoisted(() => vi.fn());
+/** The screens on the stack that draw something, each with the params of its own route. */
+const pushed = vi.hoisted(() => ({ screens: {} as Record<string, () => ReactNode>, params: {} as object }));
 
 vi.mock('expo-router', () => {
-  const Stack = ({ children }: Children) => createElement('div', null, children);
+  const Stack = ({ children, screenListeners }: Children & { screenListeners?: unknown }) => {
+    screens.listeners = screenListeners;
+    return createElement('div', null, children);
+  };
   Stack.Screen = (props: ScreenProps) => {
     screens.byName.set(props.name, props);
-    return null;
+    const Body = pushed.screens[props.name];
+    return Body ? createElement(Body) : null;
   };
-  return { Stack, router: routerMock, useRouter: () => routerMock };
+  return { Stack, router: routerMock, useRouter: () => routerMock, useLocalSearchParams: () => pushed.params };
 });
+// What a pick in the picker can reach, for the real `useHomePicker` below.
+vi.mock('../../../src/providers/drawer-host-provider', () => ({ useDrawerHost: () => ({}) }));
+vi.mock('../../../src/providers/queue-provider', () => ({ useQueueSessionControls: () => ({ sessionId: null }) }));
+vi.mock('../../../src/providers/use-session-board-broadcast', () => ({ useSessionBoardBroadcast: () => vi.fn() }));
+vi.mock('../../../src/lib/boards/use-picker-sheet', () => ({ usePickerSheet: () => holdSheet }));
 // The launch hold is covered by its own suite; here the screen renders as is.
 vi.mock('../../../src/components/launch-update/hold-until-launch-ready', () => ({
   holdUntilLaunchReady: <Screen,>(Screen: Screen) => Screen,
@@ -86,6 +98,7 @@ vi.mock('../../../src/lib/onboarding/first-board-picker-analytics', () => ({
 }));
 
 const { default: BoardsLayout } = await import('../_layout');
+const { useHomePicker } = await import('../../../src/lib/boards/use-home-picker');
 
 /** Renders the picker's header X for the given route params. */
 function renderIndexHeaderLeft(params: object | undefined) {
@@ -105,6 +118,7 @@ function renderIndexHeaderLeft(params: object | undefined) {
 beforeEach(() => {
   vi.clearAllMocks();
   screens.byName.clear();
+  pushed.screens = {};
   platformMock.OS = 'ios';
   platformMock.isPad = false;
   routerMock.canGoBack.mockReturnValue(true);
@@ -112,6 +126,30 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+it('lets a form or an editor on top hold the half-height sheet still', () => {
+  render(createElement(BoardsLayout));
+  expect(screens.listeners).toBe(holdSheet);
+});
+
+// The gym page gets none of the list's params, so only the layout can tell it who opened the picker.
+it.each([
+  ['knows that Home opened the picker', { rowGym: 'crux', rowBoards: 'kilter' }, true],
+  ['knows that something else opened the picker', { returnTo: '/(tabs)/climbs' }, false],
+])('a gym page pushed over the list %s', (_what, listParams, isFromHome) => {
+  const seen = vi.fn();
+  const screenWith = (params: object, report?: typeof seen) => () => {
+    pushed.params = params;
+    const picker = useHomePicker();
+    report?.(picker.isFromHome);
+    return null;
+  };
+  pushed.screens = { index: screenWith(listParams) };
+  const { rerender } = render(createElement(BoardsLayout));
+  pushed.screens = { ...pushed.screens, gyms: screenWith({ gym: 'crux' }, seen) };
+  rerender(createElement(BoardsLayout));
+  expect(seen).toHaveBeenLastCalledWith(isFromHome);
 });
 
 describe('the board picker header X', () => {

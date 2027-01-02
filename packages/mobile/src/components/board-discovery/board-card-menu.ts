@@ -46,10 +46,11 @@ export type BoardCardMenuAction =
 export type BoardCardMenuVia = 'menu_button' | 'long_press' | 'accessibility';
 
 /**
- * The picker list the board sits in. Only these get a menu; At {gym} only on
- * the walls that are the climber's own or followed boards.
+ * The picker list the board sits in. Only these get a menu; At {gym} and the
+ * row of a gym's boards ('gym_row') only on the walls that are the climber's
+ * own or followed boards.
  */
-export type BoardCardMenuSection = 'your_boards' | 'nearby' | 'at_gym';
+export type BoardCardMenuSection = 'your_boards' | 'nearby' | 'at_gym' | 'gym_row';
 
 /**
  * What the surface allows, decided once per carousel by the host. Every flag is

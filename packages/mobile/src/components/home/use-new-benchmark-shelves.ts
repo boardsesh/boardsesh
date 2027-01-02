@@ -16,7 +16,7 @@ const STALE_MS = 60 * 60 * 1000;
 
 /**
  * The new-benchmarks shelves (`newBenchmarksForMe`), for every board the climber
- * owns or follows. Home asks for 3 climbs a shelf, its See all list for 50.
+ * owns or follows. Home asks for 10 climbs a shelf, its See all list for 50.
  *
  * `shelves` is `undefined` until there is an answer: while signed out, before the viewer id
  * is read, while loading, and with no signal before the first answer. The

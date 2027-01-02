@@ -9,6 +9,7 @@ import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { resolveDisplayGrade } from '../../lib/boardsesh-grade-display';
 import { toQueueClimbs } from '../../lib/climb-types';
+import { nowDate } from '../../lib/clock';
 import { HomeStory } from './Home.stories';
 import { HomeClimbLaterSectionView } from './HomeClimbLaterSection';
 import { HomeProjectsSectionView } from './HomeProjectsSection';
@@ -92,6 +93,7 @@ function ClimbLaterStory({ onReady, onError, rows, total, besideProjects = false
         <HomeProjectsSectionView
           projects={PROJECTS}
           climbViews={PROJECT_VIEWS}
+          today={nowDate()}
           onOpenProject={noop}
           onOpenAll={noop}
           Thumbnail={StoryClimbThumbnail}

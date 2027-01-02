@@ -53,6 +53,13 @@ const configurations: Record<string, StoryBoardConfig> = {
     setIds: '26,27',
     angle: 40,
   },
+  'kilter-homewall-10x12': {
+    boardName: 'kilter',
+    layoutId: 8,
+    sizeId: 25,
+    setIds: '26,27,28,29',
+    angle: 40,
+  },
   'tension-2-mirror': {
     boardName: 'tension',
     layoutId: 10,

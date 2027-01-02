@@ -36,7 +36,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   restTimerPersonal: false,
   restTimerShowOnLockScreen: true,
   theme: 'system',
-  startupScreen: 'climbs',
+  startupScreen: 'home',
   hapticFeedbackEnabled: true,
   restTimerSound: true,
   restTimerCountdownCues: true,

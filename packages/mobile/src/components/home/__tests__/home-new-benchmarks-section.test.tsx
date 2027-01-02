@@ -76,7 +76,8 @@ vi.mock('../../TextAction', () => ({
   }) => createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel, 'data-testid': testID }, label),
 }));
 vi.mock('../../ShelfHeader', () => import('../../../../test/shelf-section-stub'));
-vi.mock('../HomeClimbCards', () => import('./home-climb-cards-stub'));
+vi.mock('../cards/HomeCardShelf', () => import('./home-card-stubs'));
+vi.mock('../cards/SmallCoverCard', () => import('./home-card-stubs'));
 // The rows of its See all list, not on Home.
 vi.mock('../../ArtRow', () => ({ ArtRow: () => null }));
 
@@ -84,11 +85,14 @@ import { resetNewBenchmarksSeenForTests } from '../../../lib/new-benchmarks-seen
 import { HomeNewBenchmarksSection } from '../HomeNewBenchmarksSection';
 
 const SECTION = 'home-section-new-benchmarks';
+/** One more than the shelf has cards. */
+const ELEVEN = Array.from('abcdefghijk');
+const TEN = ELEVEN.slice(0, 10);
 
 function shelf(
   fitKey: string,
   overrides: Partial<NewBenchmarkShelf> = {},
-  climbUuids: string[] = ['a', 'b', 'c', 'd'],
+  climbUuids: string[] = ELEVEN,
 ): NewBenchmarkShelf {
   return {
     fitKey,
@@ -164,30 +168,29 @@ describe('HomeNewBenchmarksSection', () => {
     expect(renderSection().container.innerHTML).toBe('');
   });
 
-  it('asks for three climbs a shelf', () => {
+  it('asks for ten climbs a shelf', () => {
     renderSection();
-    expect(state.hookArgs.at(-1)).toEqual({ enabled: true, perBoard: 3 });
+    expect(state.hookArgs.at(-1)).toEqual({ enabled: true, perBoard: 10 });
   });
 
-  it("shows three Kilter cards under Kilter's word, with date, grade, angle and setter", () => {
+  it("shows ten Kilter cards under Kilter's word, with grade and angle, and says the date and the setter", () => {
     state.shelves = [shelf('k')];
     renderSection();
     expect(screen.getByTestId(SECTION).getAttribute('aria-label')).toBe(
       'mobile.home.sections.newBenchmarks.titleVerified',
     );
-    expect(screen.getByTestId(`${SECTION}-caption`).textContent).toBe(
-      `mobile.home.sections.newBenchmarks.caption ${JSON.stringify({ count: 4, size: getProductSize('kilter', 10)?.name })}`,
-    );
+    // See all has the number already.
+    expect(screen.getByTestId(`${SECTION}-caption`).textContent).toBe('');
     const rowIds = screen
       .getAllByTestId(/^home-new-benchmark-[a-z]$/)
       .map((element) => element.getAttribute('data-testid'));
-    expect(rowIds).toEqual(['home-new-benchmark-a', 'home-new-benchmark-b', 'home-new-benchmark-c']);
+    expect(rowIds).toEqual(TEN.map((uuid) => `home-new-benchmark-${uuid}`));
     const eyebrow = 'mobile.home.sections.newBenchmarks.eyebrowVerified {"date":"28 Nov"}';
     const card = screen.getByTestId('home-new-benchmark-a');
-    expect(card.textContent).toBe(`Name a | V5 | 45° | ${eyebrow}`);
+    expect(card.textContent).toBe('Name a | V5 | 45°');
     expect(card.getAttribute('aria-label')).toBe(`Name a, ${eyebrow}, V5 · 45° · setter`);
     expect(screen.getByTestId('home-new-benchmarks-all').getAttribute('aria-label')).toBe(
-      'mobile.home.sections.newBenchmarks.seeAll {"count":4}, mobile.home.sections.newBenchmarks.titleVerified',
+      'mobile.home.sections.newBenchmarks.seeAll {"count":11}, mobile.home.sections.newBenchmarks.titleVerified',
     );
   });
 
@@ -197,15 +200,12 @@ describe('HomeNewBenchmarksSection', () => {
     expect(screen.getByTestId(SECTION).getAttribute('aria-label')).toBe(
       'mobile.home.sections.newBenchmarks.titleBenchmarks',
     );
-    expect(screen.getByTestId('home-new-benchmark-a').textContent).toContain('eyebrowBenchmark');
+    expect(screen.getByTestId('home-new-benchmark-a').getAttribute('aria-label')).toContain('eyebrowBenchmark');
     cleanup();
     state.shelves = [shelf('k', {}, ['a']), shelf('m', { benchmarkTerm: 'benchmark' }, ['x'])];
     renderSection();
     expect(screen.getByTestId(SECTION).getAttribute('aria-label')).toBe(
       'mobile.home.sections.newBenchmarks.titleMixed',
-    );
-    expect(screen.getByTestId(`${SECTION}-caption`).textContent).toBe(
-      'mobile.home.sections.newBenchmarks.captionBoards {"count":2}',
     );
   });
 
@@ -257,10 +257,13 @@ describe('HomeNewBenchmarksSection', () => {
     expect(screen.queryByTestId('home-new-benchmarks-mark-seen')).toBeNull();
   });
 
-  it('offers Mark as seen when all three rows show everything, which hides the shelf until something newer lands', () => {
-    state.shelves = [shelf('k', {}, ['a', 'b', 'c'])];
+  it('offers Mark as seen when ten cards show everything, which hides the shelf until something newer lands', () => {
+    state.shelves = [shelf('k', {}, TEN)];
     renderSection();
     expect(screen.queryByTestId('home-new-benchmarks-all')).toBeNull();
+    expect(screen.getByTestId(`${SECTION}-caption`).textContent).toBe(
+      `mobile.home.sections.newBenchmarks.caption ${JSON.stringify({ count: 10, size: getProductSize('kilter', 10)?.name })}`,
+    );
     act(() => {
       fireEvent.click(screen.getByTestId('home-new-benchmarks-mark-seen'));
     });
@@ -272,7 +275,7 @@ describe('HomeNewBenchmarksSection', () => {
     expect(screen.queryByTestId(SECTION)).toBeNull();
 
     cleanup();
-    state.shelves = [shelf('k', { newestMarkedAt: '2999-01-01T00:00:00.000Z' }, ['a', 'b', 'c'])];
+    state.shelves = [shelf('k', { newestMarkedAt: '2999-01-01T00:00:00.000Z' }, TEN)];
     renderSection();
     expect(screen.getByTestId(SECTION)).toBeTruthy();
   });

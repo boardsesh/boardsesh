@@ -56,13 +56,14 @@ function TouchRefCatcher() {
   return null;
 }
 
-function renderView(sections: { nearby?: ReactNode; banner?: ReactNode }) {
+function renderView(sections: { nearby?: ReactNode; banner?: ReactNode; gymRow?: ReactNode }) {
   return render(
     <BoardSelectorView
       scrollBottomPadding={0}
       onActiveBoardDetails={vi.fn()}
       showFirstBoardChoice={false}
       fromOnboarding={false}
+      gymRowSection={sections.gymRow}
       inRangeSection={<div data-testid="top" />}
       myBoardsSection={<div data-testid="your-boards" />}
       nearbySection={sections.nearby}
@@ -84,6 +85,12 @@ describe('BoardSelectorView', () => {
   it('puts Near you between the top and Your boards', () => {
     renderView({ nearby: <div data-testid="near-you" /> });
     expect(order()).toEqual(['top', 'near-you', 'your-boards']);
+  });
+
+  // What the scan finds can arrive late, and only pushes down what is under it.
+  it('puts this gym’s row above all that, and above what the scan finds', () => {
+    renderView({ nearby: <div data-testid="near-you" />, gymRow: <div data-testid="gym-row" /> });
+    expect(order()).toEqual(['gym-row', 'top', 'near-you', 'your-boards']);
   });
 
   it('puts the location banner at the foot, in place of Near you', () => {

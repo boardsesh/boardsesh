@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
@@ -13,6 +13,7 @@ import { PickerTouchContext } from './picker-touch';
 
 /**
  * The board picker's body (#5654 and the 2026-11 redesign), top to bottom:
+ * the row of this gym's boards when Home opened it (use-picker-gym-row.ts),
  * the top (At {gym}, the board heard somewhere else, or what the scan needs;
  * see picker-top-view.ts), Near you, Your boards (or the empty state),
  * Friends' boards (boards owned by people the climber follows both ways), and the location
@@ -27,6 +28,8 @@ import { PickerTouchContext } from './picker-touch';
  */
 export function BoardSelectorView({
   scrollBottomPadding,
+  touched: screenTouched,
+  gymRowSection,
   activeSprayName,
   onActiveBoardDetails,
   showFirstBoardChoice,
@@ -43,6 +46,10 @@ export function BoardSelectorView({
   overlays,
 }: {
   scrollBottomPadding: number;
+  /** The screen's own note of the first touch, when it decides something by it too. */
+  touched?: RefObject<boolean>;
+  /** A gym's boards side by side, before anything that can arrive late; see PickerGymRowSection. */
+  gymRowSection?: ReactNode;
   activeSprayName?: string;
   onActiveBoardDetails: () => void;
   showFirstBoardChoice: boolean;
@@ -67,10 +74,11 @@ export function BoardSelectorView({
   const { systemColors } = useTheme();
   // The climber's first touch, a tap or a drag: until then Near you may give
   // back space it held (NearbyReservedSlot), since no finger is on its way.
-  const touched = useRef(false);
+  const ownTouched = useRef(false);
+  const touched = screenTouched ?? ownTouched;
   const noteTouch = useCallback(() => {
     touched.current = true;
-  }, []);
+  }, [touched]);
   return (
     <PickerTouchContext value={touched}>
       <ScrollView
@@ -81,6 +89,7 @@ export function BoardSelectorView({
         onTouchStart={noteTouch}
         onScrollBeginDrag={noteTouch}
       >
+        {gymRowSection}
         {activeSprayName != null ? (
           <PressableSurface
             onPress={onActiveBoardDetails}
