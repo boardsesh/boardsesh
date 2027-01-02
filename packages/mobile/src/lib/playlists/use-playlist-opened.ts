@@ -36,19 +36,33 @@ export function usePlaylistOpened({ uuid, playlist, account, cover }: OpenedPlay
 
   const rememberedRef = useRef<string | null>(null);
   useEffect(() => {
+    const last = lastPlaylist(account ?? null);
     if (playlist === null) {
-      forgetLastPlaylist(uuid);
+      if (last?.uuid === uuid) {
+        // Private for a while, maybe: a later answer with the playlist is taken as an open again.
+        rememberedRef.current = null;
+        forgetLastPlaylist(uuid);
+      }
+      return;
     }
     if (!playlist || !account) {
       return;
     }
     const open = `${account}:${playlist.uuid}`;
     // Another was opened on top of this one, or this one was deleted.
-    if (rememberedRef.current === open && lastPlaylist(account)?.uuid !== playlist.uuid) {
+    if (rememberedRef.current === open && last?.uuid !== playlist.uuid) {
       return;
     }
     rememberedRef.current = open;
-    const { name, color, icon } = playlist;
-    rememberLastPlaylist(account, { uuid: playlist.uuid, name, color, icon, cover });
+    const { name, color, icon, gradeSummary } = playlist;
+    // Without a signal the playlist comes from the phone, which has no grades: undefined, where the server says null.
+    const isUngradedCopy = gradeSummary === undefined && last?.uuid === playlist.uuid;
+    rememberLastPlaylist(account, {
+      uuid: playlist.uuid,
+      name,
+      color,
+      icon,
+      cover: isUngradedCopy ? last.cover : cover,
+    });
   }, [uuid, playlist, account, cover]);
 }

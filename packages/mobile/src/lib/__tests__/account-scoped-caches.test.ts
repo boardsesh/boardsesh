@@ -33,6 +33,7 @@ import { videoLikes } from '../climb-videos/video-likes';
 import { videoLogs } from '../climb-videos/video-logs';
 import { failed } from '../long-tasks/__tests__/task-fixture';
 import { longTasks } from '../long-tasks/registry';
+import { lastPlaylist, rememberLastPlaylist } from '../playlists/last-playlist-memory';
 
 afterEach(clearAccountScopedCaches);
 
@@ -63,6 +64,14 @@ it('leaves no long task in memory or on the phone', () => {
   clearAccountScopedCaches();
   longTasks.setOwner('sam');
   expect([longTasks.ids(), kept()]).toEqual([[], []]);
+});
+
+it("never has the last account's playlist on Home, in memory or on the phone", () => {
+  rememberLastPlaylist('mine', { uuid: 'one', name: 'Secret project', cover: {} });
+  expect([...disk.values()].join()).toContain('Secret project');
+  clearAccountScopedCaches();
+  expect(lastPlaylist('mine')).toBeNull();
+  expect([...disk.values()].join()).not.toContain('Secret project');
 });
 
 it('shows the next climber their own import card on Home', () => {

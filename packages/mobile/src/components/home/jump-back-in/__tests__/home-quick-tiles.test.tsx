@@ -14,6 +14,7 @@ const phone = vi.hoisted(() => ({
   isFocused: true,
   fontScale: 1,
   isBackgrounded: false,
+  isUserLoading: false,
 }));
 const taps = vi.hoisted(() => ({ push: vi.fn(), track: vi.fn(), openVideos: vi.fn() }));
 
@@ -52,7 +53,7 @@ vi.mock('../../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: phone.isAuthenticated, isLoading: false }),
 }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({
-  useStoredUserId: () => ({ userId: 'me', isLoading: false }),
+  useStoredUserId: () => ({ userId: phone.isUserLoading ? null : 'me', isLoading: phone.isUserLoading }),
 }));
 vi.mock('../../../../lib/video-compare/can-compare', () => ({ canCompareVideos: true }));
 vi.mock('../../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () => ({ push: taps.push }) }));
@@ -120,6 +121,7 @@ beforeEach(() => {
   phone.archive = { owner: 'me', current: () => true };
   phone.isFocused = true;
   phone.fontScale = 1;
+  phone.isUserLoading = false;
   forgetQuickTiles();
   forgetLastPlaylist();
   rememberLastPlaylist('me', PLAYLIST);
@@ -237,6 +239,16 @@ describe('where the tiles sit', () => {
     phone.isFocused = true;
     update();
   };
+
+  it('has a box in every place until it is known whose tiles they are', () => {
+    phone.isUserLoading = true;
+    render(home());
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(places()).toHaveLength(4);
+    phone.isUserLoading = false;
+    update();
+    expect(places()).toEqual(ALL);
+  });
 
   it('holds Your videos its place while the library opens', () => {
     phone.archive = null;

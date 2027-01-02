@@ -16,7 +16,8 @@ vi.mock('../recents-store', () => ({ recordPlaylistOpen: phone.recordPlaylistOpe
 import { forgetLastPlaylist, lastPlaylist } from '../last-playlist-memory';
 import { usePlaylistOpened } from '../use-playlist-opened';
 
-const list = (uuid: string, name = uuid) => ({ uuid, name, boardType: 'kilter', color: '#5B22F2' }) as Playlist;
+const list = (uuid: string, name = uuid, more: Partial<Playlist> = {}) =>
+  ({ uuid, name, boardType: 'kilter', color: '#5B22F2', gradeSummary: null, ...more }) as Playlist;
 const COVER = { coverBoardType: 'kilter', coverGradeLow: 15, coverGradeHigh: 18 };
 const NO_COVER = {};
 type Screen = Parameters<typeof usePlaylistOpened>[0];
@@ -25,7 +26,10 @@ const open = (screen: Partial<Screen> & Pick<Screen, 'uuid'>) =>
     initialProps: { playlist: list(screen.uuid), account: 'me', cover: NO_COVER, ...screen },
   });
 
-beforeEach(() => forgetLastPlaylist());
+beforeEach(() => {
+  forgetLastPlaylist();
+  phone.disk.clear();
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -67,6 +71,38 @@ describe('usePlaylistOpened', () => {
     open({ uuid: 'one', playlist: null });
     expect(lastPlaylist('me')).toBeNull();
     expect(phone.disk.size).toBe(0);
+  });
+
+  it('takes one that comes back after all', () => {
+    const screen = open({ uuid: 'one' });
+    screen.rerender({ uuid: 'one', playlist: null, account: 'me', cover: NO_COVER });
+    expect(lastPlaylist('me')).toBeNull();
+    screen.rerender({ uuid: 'one', playlist: list('one'), account: 'me', cover: NO_COVER });
+    expect(lastPlaylist('me')?.uuid).toBe('one');
+  });
+
+  it("keeps the grades when the phone's own copy, which has none, is opened without a signal", () => {
+    open({ uuid: 'one', cover: COVER });
+    open({ uuid: 'one', playlist: list('one', 'Slopers', { gradeSummary: undefined }) });
+    expect(lastPlaylist('me')).toMatchObject({ name: 'Slopers', cover: COVER });
+    // The server does know: its climbs have no grades any more.
+    open({ uuid: 'one' });
+    expect(lastPlaylist('me')?.cover).toEqual({});
+  });
+
+  it('has it from the phone at the next launch, for that account only', async () => {
+    open({ uuid: 'one', cover: COVER });
+    vi.resetModules();
+    const nextLaunch = await import('../last-playlist-memory');
+    expect(nextLaunch.lastPlaylist('somebody-else')).toBeNull();
+    expect(nextLaunch.lastPlaylist('me')).toMatchObject({ uuid: 'one', cover: COVER });
+  });
+
+  it.each(['not json', '{}', '{"account":"me","playlist":{"uuid":7}}'])('starts over from %s', async (saved) => {
+    phone.disk.set('playlist', saved);
+    vi.resetModules();
+    const nextLaunch = await import('../last-playlist-memory');
+    expect(nextLaunch.lastPlaylist('me')).toBeNull();
   });
 
   it('keeps nothing signed out or while it loads', () => {
