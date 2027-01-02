@@ -146,6 +146,7 @@ a climb at 5 of them, and at 483 of all the pairs.
 | The same, but a gym's list isn't known in full, or the box may be another board of that type (a wall at no gym, a board of the climber's own or followed that nothing places elsewhere, one a flag hides), or only a rounded pin puts a gym with that type in reach | `card` |
 | An access point seen at the gym before (iPhone), and the gym lists one board, or one of the type of a box with no serial | `switch` |
 | The same, but a box is of a type the gym doesn't list, or may be another board by the same rules as above, or the gym lists nothing to this climber | `card` |
+| A serial at one gym, and an access point seen at another (iPhone). One of the two is wrong | `card` |
 | The name of the gym's Wi-Fi alone (iPhone) | `card` at most |
 | The gym's Wi-Fi, and a position more than 150 m from the gym | as if there were no Wi-Fi |
 | The gym's Wi-Fi, and the gym lists the active board | at the active board's gym, whatever is known of its place |
@@ -199,10 +200,26 @@ few cards. But boxes bought together differ in the last digits too, and a chain 
 its boxes together, under one name. That mistake changes somebody's board at the wrong
 gym, so an address that isn't the same in full gets the card.
 
-A gym has several access points, and the join sees one. The app learns another, up to
-12 a gym, when a settled scan proves that the climber is there: a board at that gym
-says its serial, and no board of anywhere else is named. At a gym with MoonBoards only
-nothing is learned after the join, and an access point across the hall gives the card.
+**The join keeps the access point only when the climber is proven to be at that gym**
+(`isShownToBeAt`). Someone in one gym of a chain can join from the page of another: the
+network is the same, and the access point isn't. Proof is one of two, seen within the
+last 4 hours of a visit to that gym (`arrival-presence.ts`):
+
+- a board there said its serial, in a settled scan, and no board of anywhere else was
+  named. The climber's own board counts at once, since it ends the scan;
+- a position within 150 m of the gym's pin, or of a board's there, that isn't
+  [rounded](#rounded-pins).
+
+A running visit alone is no proof. The network's name, the Wi-Fi itself or a box known
+by its Bluetooth id can start one or carry it on, and each can be wrong. A position more
+than 150 m away takes an earlier proof back. No position is read for a join. Without
+proof the join keeps the name only.
+
+**A serial teaches the rest.** When a settled scan proves by serial which gym it is, the
+access point the phone is on is kept for that gym, up to 12 a gym, if the climber has
+joined its network. It is dropped from any other gym it was kept under, unless that one
+is a duplicate listing or couldn't be read. At a gym with MoonBoards only, nothing is
+learned after the join, and an access point across the hall gives the card.
 
 A name or an access point that fits two gyms on the list names neither. If the gym
 changes its boxes, it is the card until they are learned.
@@ -214,8 +231,10 @@ Wi-Fi names the gym, not the board. It is read once an opening, beside the scan
 (`use-arrival-wifi.ts`), and then the server is asked twice: for the gym, which says
 where it is, and for its own list of boards. The climber's own private ones there are
 added. If either request fails, or both aren't back within 8 seconds of starting, it is
-as if there were no Wi-Fi. A list older than 5 minutes is never used while the new one
-is on its way. A board heard by its serial wins over all of it. Without a scan
+as if there were no Wi-Fi. The gym's list counts as whole when it was read and isn't
+empty: a gym this climber may not list answers with nothing. A list older than 5 minutes is never used while the new one
+is on its way. A board heard by its serial wins over all of it, as a card when the access point says
+another gym. Without a scan
 (Bluetooth off or not allowed, a session, a board connected) the network isn't read at
 all.
 
@@ -271,7 +290,8 @@ offer to handle that action, so it is looked up first (`MATCH_SYSTEM_ONLY`), and
 without one is `unsupported`.
 
 `copyPasswordAndOpenWifiSettings(passphrase)` is the way out of `unsupported` and
-`failed`. Android opens its Wi-Fi settings. iOS has no link to them that an app may
+`failed`, and of `declined` on Android, where a save that failed and a tap on Cancel
+after it read as a No. Android opens its Wi-Fi settings. iOS has no link to them that an app may
 use, so the app's own page in Settings opens instead. An iPhone drops the copied
 password after 10 minutes. On Android it stays until something else is copied.
 

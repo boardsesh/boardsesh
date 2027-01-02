@@ -30,7 +30,8 @@ import {
   type ArrivalRecord,
   type UndonePair,
 } from './arrival-record';
-import { currentVisit, visitAfterDetection, type ArrivalVisit } from './arrival-visit';
+import type { Presence } from './arrival-presence';
+import { currentVisit, isProvenAt, visitAfterDetection, type ArrivalVisit } from './arrival-visit';
 
 type Finding = Exclude<ArrivalDecision, { outcome: 'none' }>;
 
@@ -165,6 +166,14 @@ export function getArrivalVisit(userId: string | null, nowMs: number = Date.now(
   return userId === null ? null : currentVisit(recordOf(userId).visit, nowMs);
 }
 
+/**
+ * Whether the climber is proven to be at this gym, which a running visit alone
+ * doesn't say. Reads nothing new: false when nobody knows.
+ */
+export function isShownToBeAt(userId: string, gymUuid: string, nowMs: number = Date.now()): boolean {
+  return isProvenAt(getArrivalVisit(userId, nowMs), gymUuid, nowMs);
+}
+
 /** The switches this climber has undone. Each gets a card at most from then on. */
 export function getUndoneSwitches(userId: string | null): readonly UndonePair[] {
   return userId === null ? NOTHING_UNDONE : recordOf(userId).undone;
@@ -251,6 +260,19 @@ export function noteStillAtVisit(userId: string, nowMs: number = Date.now()): vo
   const visit = currentVisit(kept.visit, nowMs);
   if (openFor === userId && visit !== null) {
     writeRecord({ ...kept, visit: { ...visit, lastDetectedAt: nowMs } });
+  }
+}
+
+/** ArrivalRuntime only: what the evidence proves about the visit's gym. 'unknown' leaves an earlier proof. */
+export function notePresence(userId: string, presence: Presence, nowMs: number = Date.now()): void {
+  const kept = recordOf(userId);
+  const visit = currentVisit(kept.visit, nowMs);
+  if (openFor !== userId || visit === null || presence === 'unknown') {
+    return;
+  }
+  const provenAt = presence === 'here' ? nowMs : null;
+  if (provenAt !== visit.provenAt) {
+    writeRecord({ ...kept, visit: { ...visit, provenAt } });
   }
 }
 

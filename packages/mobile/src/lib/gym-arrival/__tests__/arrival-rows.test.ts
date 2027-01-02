@@ -7,7 +7,6 @@ import {
   buildArrivalRows,
   hasUnknownSerial,
   isBoardHeard,
-  isGymConfirmed,
   positionNeed,
   serialsToLookUp,
 } from '../arrival-rows';
@@ -125,17 +124,5 @@ describe('positionNeed', () => {
     const gym = { boards: [testBoard('moon-b', GYM_B, { boardType: 'moonboard' })], isSurelyHere: false };
     expect(positionNeed([heardMoonBoard], 'none', false, { isPending: false, gym })).toBe('box');
     expect(positionNeed([], 'none', true, { isPending: false, gym })).toBe('position');
-  });
-});
-
-describe('isGymConfirmed', () => {
-  const atB = testBoard('b1', GYM_B);
-
-  it('takes a serial at the gym, with nothing named elsewhere', () => {
-    expect(isGymConfirmed([heardBoard(atB), heardMoonBoard], 'gym-b')).toBe(true);
-    expect(isGymConfirmed([heardBoard(atB, 'device_id')], 'gym-b')).toBe(false);
-    expect(isGymConfirmed([heardBoard(atB), heardBoard(mine)], 'gym-b')).toBe(false);
-    expect(isGymConfirmed([heardBoard(testBoard('', GYM_B))], 'gym-b')).toBe(false);
-    expect(isGymConfirmed([], 'gym-b')).toBe(false);
   });
 });

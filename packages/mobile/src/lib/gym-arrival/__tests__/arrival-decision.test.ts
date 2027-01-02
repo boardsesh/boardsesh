@@ -76,6 +76,7 @@ const visitAt = (board = boardAtB, silencedBy: 'dismissed' | 'picked' | null = '
   place: placeOfBoard(board),
   lastDetectedAt: 0,
   silencedBy,
+  provenAt: null,
   reported: null,
 });
 

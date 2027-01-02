@@ -21,8 +21,10 @@ import {
   getArrivalVisit,
   getUndoneSwitches,
   hasPickedThisOpening,
+  isShownToBeAt,
   noteArrivalUndone,
   noteExplicitBoardPick,
+  notePresence,
   noteStillAtVisit,
   openArrivalsFor,
   publishArrival,
@@ -373,5 +375,45 @@ describe('the event', () => {
     publish(stayedAtA, START);
     publish(nothingFound, START);
     expect(analytics.track).not.toHaveBeenCalled();
+  });
+});
+
+describe('the proof that the climber is at a gym', () => {
+  const visitB = () => publish(switchToB, START);
+
+  it('needs more than a visit, outlives a restart, and is for that gym and climber only', () => {
+    visitB();
+    notePresence(ME, 'unknown', START);
+    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
+    notePresence(ME, 'here', START);
+    coldStart();
+    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(true);
+    expect(isShownToBeAt(ME, 'gym-a', START)).toBe(false);
+    expect(isShownToBeAt('somebody-else', 'gym-b', START)).toBe(false);
+  });
+
+  it('lasts 4 hours from the proof, however long weaker signs carry the visit on', () => {
+    visitB();
+    notePresence(ME, 'here', START);
+    const later = START + VISIT_MAX_GAP_MS - 1;
+    publish(switchToB, later);
+    notePresence(ME, 'unknown', later);
+    expect(isShownToBeAt(ME, 'gym-b', later)).toBe(true);
+    expect(getArrivalVisit(ME, later + 1)).not.toBeNull();
+    expect(isShownToBeAt(ME, 'gym-b', later + 1)).toBe(false);
+  });
+
+  it('goes when a position says elsewhere, when another gym is found, and at sign-out', () => {
+    for (const leave of [() => notePresence(ME, 'elsewhere', START), () => publish(stayedAtA, START), clearArrival]) {
+      openArrivalsFor(ME);
+      visitB();
+      notePresence(ME, 'here', START);
+      expect(isShownToBeAt(ME, 'gym-b', START)).toBe(true);
+      leave();
+      expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
+    }
+    visitB();
+    notePresence(ME, 'here', START);
+    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
   });
 });

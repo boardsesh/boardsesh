@@ -16,7 +16,7 @@ import { gymBoardsQueryOptions } from '../graphql/hooks/use-gym-boards';
 import { getCredentialGeneration } from '../privacy/privacy-cache';
 import type { ArrivalWifiGym } from './arrival-decision';
 import { isKnownToBeApart, placeOfBoard, type ArrivalPlace } from './arrival-place';
-import { hasKnownGymWifi, matchCurrentWifi, rememberGymWifi, type GymWifiMatch } from './gym-wifi-memory';
+import { hasKnownGymWifi, learnAccessPoint, matchCurrentWifi, type GymWifiMatch } from './gym-wifi-memory';
 
 /** From asking for the network until the gym's boards are here. */
 export const WIFI_ANSWER_TIMEOUT_MS = 8_000;
@@ -27,7 +27,8 @@ type GymAnswer = Pick<ArrivalWifiGym, 'gymUuid' | 'gymName' | 'latitude' | 'long
   /** As the server lists them now, hidden ones too. */
   listed: readonly UserBoard[];
 };
-type Found = { match: GymWifiMatch; gym: GymAnswer; credentialGeneration: number };
+/** `gym` null: the network names none, or the server didn't say. */
+type Found = { match: GymWifiMatch; gym: GymAnswer | null; credentialGeneration: number };
 
 /** The gym without what only a position can say about it. */
 export type WifiGym = Omit<ArrivalWifiGym, 'isOutOfReach'>;
@@ -36,8 +37,12 @@ export type ArrivalWifi = {
   gym: WifiGym | null;
   /** There may be a gym to name that nobody has named yet. Never longer than WIFI_ANSWER_TIMEOUT_MS. */
   isPending: boolean;
-  /** The climber is proven to be at this gym: keep the access point, if it is a new one. */
-  confirmGym: (() => void) | null;
+  /**
+   * A serial proves that the climber is at this gym, which may be another than `gym`:
+   * the access point the phone is on belongs to it, and to no other. Null when there is
+   * none, and when nobody can say where the gym is that it was kept under.
+   */
+  learnFrom: ((provenGymUuid: string) => void) | null;
 };
 
 /**
@@ -63,8 +68,11 @@ async function requestGym(queryClient: QueryClient, gymUuid: string): Promise<Gy
 async function requestWifiGym(queryClient: QueryClient, userId: string): Promise<Found | null> {
   const credentialGeneration = getCredentialGeneration();
   const match = await matchCurrentWifi(userId);
-  const gym = match === null ? null : await requestGym(queryClient, match.gymUuid);
-  return match !== null && gym !== null ? { match, gym, credentialGeneration } : null;
+  if (match === null) {
+    return null;
+  }
+  const gym = match.gymUuid === null ? null : await requestGym(queryClient, match.gymUuid).catch(() => null);
+  return { match, gym, credentialGeneration };
 }
 
 /**
@@ -149,15 +157,17 @@ export function useArrivalWifi({
   const found = mayKnow && isAnswered ? answer.found : null;
   const gym = useMemo(
     () =>
-      found === null ? null : wifiGymFrom(found.gym, found.match.isKnownAccessPoint, knownBoards, isBoardConfigVisible),
+      found === null || found.gym === null
+        ? null
+        : wifiGymFrom(found.gym, found.match.isKnownAccessPoint, knownBoards, isBoardConfigVisible),
     [found, knownBoards, isBoardConfigVisible],
   );
-  const confirmGym = useMemo(
-    () =>
-      found === null || found.match.isKnownAccessPoint || found.match.accessPoint === null
-        ? null
-        : () => rememberGymWifi({ userId, ...found.match }, found.credentialGeneration),
-    [found, userId],
-  );
-  return { gym, isPending: mayKnow && !isAnswered, confirmGym };
+  const learnFrom = useMemo(() => {
+    if (found === null || found.match.accessPoint === null || (found.match.isKnownAccessPoint && found.gym === null)) {
+      return null;
+    }
+    const { ssid, accessPoint } = found.match;
+    return (gymUuid: string) => learnAccessPoint({ userId, ssid, gymUuid, accessPoint }, found.credentialGeneration);
+  }, [found, userId]);
+  return { gym, isPending: mayKnow && !isAnswered, learnFrom };
 }

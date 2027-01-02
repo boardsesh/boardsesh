@@ -318,6 +318,12 @@ function isWifiEnough(evidence: ArrivalEvidence): boolean {
   );
 }
 
+/** The phone is on an access point of a gym that isn't where the boards heard are. One of the two is wrong. */
+function isWifiElsewhere(place: ArrivalPlace, evidence: ArrivalEvidence): boolean {
+  const wifi = wifiGymInReach(evidence);
+  return wifi !== null && wifi.isSurelyHere && !isSamePlace(placeOfGym(wifi), place);
+}
+
 /** Whether what was found is enough to change the board, or to ask, by itself. */
 function isEnoughToAct(found: Found, evidence: ArrivalEvidence): boolean {
   switch (found.evidence) {
@@ -408,7 +414,8 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
   // does it (someone may live next to a gym), nor does a network's name, and
   // neither does a wall at no gym.
   // A box with no serial has to be the only board it can be, and a position still
-  // in reach of the active board leaves the climber on it.
+  // in reach of the active board leaves the climber on it. An access point seen at
+  // another gym than the board heard leaves it to the climber.
   // A list already in use keeps its board, and a switch undone once at this gym
   // is never made again, nor asked about.
   const mayAct =
@@ -416,6 +423,7 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
     activePlace !== null &&
     isKnownToBeApart(activePlace, place) &&
     isEnoughToAct(found, evidence) &&
+    !isWifiElsewhere(place, evidence) &&
     !isNearActive &&
     place.gymUuid !== null &&
     !inputs.climbsListTouched &&

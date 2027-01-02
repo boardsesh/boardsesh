@@ -17,6 +17,7 @@ vi.mock('react-native-mmkv', () => ({
   },
 }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: phone.setStringAsync }));
+vi.mock('../../analytics', () => ({ track: vi.fn() }));
 vi.mock('../../open-app-settings', () => ({ openAppSettings: phone.openAppSettings }));
 vi.mock('../../../../modules/wifi-join/src/guest', () => ({
   joinGuest: phone.joinGuest,
@@ -26,11 +27,25 @@ vi.mock('../../../../modules/wifi-join/src/guest', () => ({
     phone.current !== null && ssids.includes(phone.current) ? { ssid: phone.current, accessPoint: AP } : null,
 }));
 
+import type { ArrivalDecision } from '../../gym-arrival/arrival-decision';
+import {
+  notePresence,
+  openArrivalsFor,
+  publishArrival,
+  resetArrivalStoreForTests,
+} from '../../gym-arrival/arrival-store';
 import { forgetGymWifi, matchCurrentWifi, resetGymWifiMemoryForTests } from '../../gym-arrival/gym-wifi-memory';
 import { invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import { copyPasswordAndOpenWifiSettings, joinGymWifi } from '../join-gym-wifi';
 
 const GYM_WIFI = { userId: 'me', gymUuid: 'gym-b', ssid: 'Gym Guest', passphrase: 'climbhard' };
+
+/** The app found this gym, as it does on opening. That alone proves nothing. */
+function arriveAt(gymUuid: string) {
+  const place = { gymUuid, gymName: null, boardUuid: null, latitude: null, longitude: null };
+  const found: ArrivalDecision = { outcome: 'card', boards: [], evidence: 'wifi', place };
+  publishArrival(found, { userId: 'me', detectedAt: Date.now(), settled: true });
+}
 
 beforeEach(() => {
   phone.platform.OS = 'ios';
@@ -41,18 +56,43 @@ beforeEach(() => {
   phone.sendIntent.mockReset().mockResolvedValue(undefined);
   phone.openAppSettings.mockReset().mockResolvedValue(true);
   resetGymWifiMemoryForTests(null);
+  resetArrivalStoreForTests(null);
+  openArrivalsFor('me');
 });
 
 describe('joinGymWifi', () => {
   it.each(['joined', 'already-joined'])(
-    'remembers the gym and its access point once %s, and keeps that to itself',
+    'remembers the gym and its access point once %s there, and keeps that to itself',
     async (outcome) => {
+      arriveAt('gym-b');
+      notePresence('me', 'here');
       phone.joinGuest.mockResolvedValue({ result: { outcome, confirmed: true }, accessPoint: AP });
       await expect(joinGymWifi(GYM_WIFI)).resolves.toEqual({ outcome, confirmed: true });
       expect(phone.joinGuest).toHaveBeenCalledExactlyOnceWith({ ssid: 'Gym Guest', passphrase: 'climbhard' });
       await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: true });
     },
   );
+
+  it('keeps a chain’s access point out of a gym the climber only looked at', async () => {
+    // Standing in gym A, on the page of gym B. Both have the same guest network.
+    phone.joinGuest.mockResolvedValue({ result: { outcome: 'joined', confirmed: true }, accessPoint: AP });
+    arriveAt('gym-a');
+    notePresence('me', 'here');
+    await joinGymWifi(GYM_WIFI);
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: false });
+    // Joined from the right page, the access point says which of the two it is.
+    await joinGymWifi({ ...GYM_WIFI, gymUuid: 'gym-a' });
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a', isKnownAccessPoint: true });
+  });
+
+  it('remembers the name only in a visit that nothing proves, and without one', async () => {
+    phone.joinGuest.mockResolvedValue({ result: { outcome: 'joined', confirmed: true }, accessPoint: AP });
+    await joinGymWifi(GYM_WIFI);
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: false });
+    arriveAt('gym-b');
+    await joinGymWifi(GYM_WIFI);
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: false });
+  });
 
   it.each([
     { outcome: 'declined' },

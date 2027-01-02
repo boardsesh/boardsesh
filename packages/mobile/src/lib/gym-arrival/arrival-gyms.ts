@@ -149,7 +149,10 @@ export function isOutOfReach(from: Coords, listing: { latitude?: number | null; 
 }
 
 /** In reach, and not by a rounded pin, which puts a wall up to 800 m away here as well. */
-function isSurelyInReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
+export function isSurelyInReach(
+  from: Coords,
+  listing: { latitude?: number | null; longitude?: number | null },
+): boolean {
   const spot = spotOf(listing);
   return spot !== null && pinOffsetMeters(spot) === 0 && isInReach(from, spot);
 }

@@ -10,6 +10,7 @@ import {
   type GuestJoinResult,
   type GuestNetwork,
 } from '../../../modules/wifi-join/src/guest';
+import { isShownToBeAt } from '../gym-arrival/arrival-store';
 import { rememberGymWifi } from '../gym-arrival/gym-wifi-memory';
 import { openAppSettings } from '../open-app-settings';
 import { getCredentialGeneration } from '../privacy/privacy-cache';
@@ -20,9 +21,13 @@ export { canJoinGuest, type GuestJoinResult } from '../../../modules/wifi-join/s
 export const PASSWORD_COPY_MS = 10 * 60_000;
 
 /**
- * Joins a gym's guest Wi-Fi and, on an iPhone, remembers which gym it is at and the
- * access point it was joined on, so the app knows the gym by them next time. On `unsupported`, and on `failed`, offer
- * `copyPasswordAndOpenWifiSettings`. Never rejects.
+ * Joins a gym's guest Wi-Fi and, on an iPhone, remembers which gym it is at, so the
+ * app knows the gym by it next time. The access point is remembered too, but only when
+ * the climber is already proven to be at this gym: a chain's network can be joined
+ * from the page of another of its gyms.
+ *
+ * On `unsupported` and `failed`, and on Android on `declined` as well (a save that
+ * failed can read as a No there), offer `copyPasswordAndOpenWifiSettings`. Never rejects.
  */
 export async function joinGymWifi({
   userId,
@@ -38,7 +43,8 @@ export async function joinGymWifi({
   const { result, accessPoint } = await joinGuest({ ssid, passphrase });
   const isOnIt = (result.outcome === 'joined' || result.outcome === 'already-joined') && result.confirmed;
   if (isOnIt && canReadCurrentNetwork()) {
-    rememberGymWifi({ userId, ssid, gymUuid, accessPoint }, credentialGeneration);
+    const seenHere = isShownToBeAt(userId, gymUuid) ? accessPoint : null;
+    rememberGymWifi({ userId, ssid, gymUuid, accessPoint: seenHere }, credentialGeneration);
   }
   return result;
 }

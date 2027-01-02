@@ -113,15 +113,6 @@ export function positionNeed(
   return hasListenedInFull && isLookedUp && !isNamed ? 'position' : null;
 }
 
-/**
- * Whether the scan proves that the climber is at this gym: a board there said its
- * serial, and no board of anywhere else was named.
- */
-export function isGymConfirmed(rows: readonly QuickstartRow[], gymUuid: string): boolean {
-  const named = rows.flatMap((row) => (row.kind === 'board' && boardUuidOrNull(row.board.uuid) !== null ? [row] : []));
-  return named.some((row) => row.recognizedBy === 'serial') && named.every((row) => row.board.gymUuid === gymUuid);
-}
-
 export function buildArrivalRows({
   devices,
   lookup,

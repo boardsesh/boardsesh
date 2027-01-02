@@ -73,6 +73,7 @@ function parseVisit(stored: unknown): ArrivalVisit | null {
   return {
     place,
     lastDetectedAt,
+    provenAt: numberOrNull(stored.provenAt),
     silencedBy: silencedBy === 'dismissed' || silencedBy === 'picked' ? silencedBy : null,
     reported: stringOrNull(stored.reported),
   };

@@ -19,6 +19,7 @@ import { getCredentialGeneration, invalidateCredentialSnapshots } from '../../pr
 import {
   forgetGymWifi,
   hasKnownGymWifi,
+  learnAccessPoint,
   matchCurrentWifi,
   MAX_ACCESS_POINTS,
   MAX_KNOWN_NETWORKS,
@@ -70,7 +71,7 @@ describe('gym Wi-Fi memory', () => {
     phone.current = 'Chain Guest';
     await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a' });
     remember('Chain Guest', 'gym-b');
-    await expect(matchCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: null, isKnownAccessPoint: false });
   });
 
   it('tells an access point seen at the gym from a name that fits, after a restart too', async () => {
@@ -97,7 +98,25 @@ describe('gym Wi-Fi memory', () => {
     phone.accessPoint = AP_2;
     await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: true });
     rememberAt('Chain Guest', 'gym-a', AP_2);
-    await expect(matchCurrentWifi('me')).resolves.toBeNull();
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: null, isKnownAccessPoint: false });
+  });
+
+  it('moves an access point to the gym a serial proves, and drops it when that one isn’t on the list', async () => {
+    const learn = (gymUuid: string) =>
+      learnAccessPoint({ userId: 'me', ssid: 'Chain Guest', gymUuid, accessPoint: AP_1 }, getCredentialGeneration());
+    remember('Chain Guest', 'gym-a');
+    rememberAt('Chain Guest', 'gym-b', AP_1);
+    rememberAt('Other Guest', 'gym-b', AP_2);
+    phone.current = 'Chain Guest';
+    phone.accessPoint = AP_1;
+    learn('gym-a');
+    restart();
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a', isKnownAccessPoint: true });
+    learn('gym-c');
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: null, isKnownAccessPoint: false });
+    phone.current = 'Other Guest';
+    phone.accessPoint = AP_2;
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: true });
   });
 
   it('collects a gym’s access points, the latest ones only, and keeps them when one wasn’t told', async () => {
@@ -129,6 +148,7 @@ describe('gym Wi-Fi memory', () => {
     forgetGymWifi();
     expect(stored.size).toBe(0);
     rememberGymWifi({ userId: 'me', ssid: 'Alpha', gymUuid: 'gym-a', accessPoint: AP_1 }, beforeSignOut);
+    learnAccessPoint({ userId: 'me', ssid: 'Alpha', gymUuid: 'gym-a', accessPoint: AP_1 }, beforeSignOut);
     expect(stored.size).toBe(0);
     expect(hasKnownGymWifi('me')).toBe(false);
   });

@@ -18,9 +18,10 @@ import {
   wait,
 } from './arrival-runtime-driver';
 import { MIN_TRUSTED_LISTEN_MS } from '../../ble/recent-board-scan';
+import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
 import { gymBoardsQueryKey } from '../../graphql/query-keys';
 import { getCredentialGeneration } from '../../privacy/privacy-cache';
-import { getArrivalVisit } from '../arrival-store';
+import { getArrivalVisit, isShownToBeAt } from '../arrival-store';
 import { forgetGymWifi, matchCurrentWifi, rememberGymWifi } from '../gym-wifi-memory';
 import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
 import { WIFI_ANSWER_TIMEOUT_MS } from '../use-arrival-wifi';
@@ -198,6 +199,124 @@ describe('on the same name, at an access point nobody has seen', () => {
     await wait(SCAN_MS);
     expect(found()).toMatchObject({ evidence: 'serial' });
     await expect(matchCurrentWifi('me')).resolves.toMatchObject({ isKnownAccessPoint: false });
+  });
+
+  it('learns which of a chain’s two gyms it is, which the name can’t say', async () => {
+    rememberGymWifi(
+      { userId: 'me', ssid: 'Gym Guest', gymUuid: 'gym-c', accessPoint: null },
+      getCredentialGeneration(),
+    );
+    onGymWifi({ accessPoint: AP_ELSEWHERE });
+    await open();
+    hear('222');
+    await wait(SCAN_MS);
+    expect(server.gym).not.toHaveBeenCalled();
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-b', isKnownAccessPoint: true });
+  });
+});
+
+describe('an access point kept under the wrong gym', () => {
+  const GYM_C = { gymUuid: 'gym-c', gymName: 'Charlie', latitude: 51.53, longitude: -0.1 };
+  const atGymB = async () => {
+    onGymWifi({ gymUuid: 'gym-c' });
+    serverKnows(GYM_C, [testBoard('c1', GYM_C)]);
+    await open();
+    hear('222');
+  };
+
+  it('makes a serial’s finding a card, and is dropped once the scan has settled', async () => {
+    await atGymB();
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ outcome: 'card', evidence: 'serial', settled: true });
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: false });
+    await goTo('background');
+    await wait(60_000);
+    await goTo('active');
+    await wait(100);
+    hear('222');
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', evidence: 'serial', settled: true });
+  });
+
+  it.each([
+    ['is a duplicate listing of the serial’s', () => serverKnows({ ...GYM_B, gymUuid: 'gym-c' }, [listed('c1')])],
+    ['can’t be read', () => server.gym.mockRejectedValue(new Error('503'))],
+  ])('stays when its gym %s', async (_name, arrange) => {
+    onGymWifi({ gymUuid: 'gym-c' });
+    arrange();
+    await open();
+    hear('222');
+    await wait(SCAN_MS);
+    expect(found()).toMatchObject({ outcome: 'switch', evidence: 'serial', settled: true });
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: true });
+  });
+
+  it('stays when a board of a third gym is heard too', async () => {
+    world.lookup = { boards: [boardAtB, testBoard('a9', GYM_A, { serialNumber: '444' })], failed: false };
+    await atGymB();
+    hear('444');
+    await wait(SCAN_MS);
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: true });
+  });
+
+  it('stays when a position contradicts the serial', async () => {
+    allowLocation(GYM_C.latitude);
+    await atGymB();
+    hearBox(MOONBOARD_BOX);
+    await wait(SCAN_MS);
+    expect(location.getCurrentPositionAsync).toHaveBeenCalled();
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: true });
+  });
+});
+
+describe('what proves that the climber is at the gym, for a join', () => {
+  it.each([AP_AT_B, AP_ELSEWHERE])('is not the Wi-Fi, though it starts a visit (%s)', async (accessPoint) => {
+    onGymWifi({ accessPoint });
+    serverKnows(GYM_B, [listed('b1')]);
+    await open();
+    await wait(SCAN_MS);
+    expect(getArrivalVisit('me')).toMatchObject({ place: { gymUuid: 'gym-b' } });
+    expect(isShownToBeAt('me', 'gym-b')).toBe(false);
+  });
+
+  it('is a board’s serial, once the scan has settled', async () => {
+    await open();
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    expect(getArrivalVisit('me')).toMatchObject({ place: { gymUuid: 'gym-b' } });
+    expect(isShownToBeAt('me', 'gym-b')).toBe(false);
+    await wait(MIN_TRUSTED_LISTEN_MS);
+    expect(isShownToBeAt('me', 'gym-b')).toBe(true);
+    expect(isShownToBeAt('me', 'gym-a')).toBe(false);
+  });
+
+  it('is the climber’s own board by its serial', async () => {
+    await open();
+    hear('111');
+    await wait(SCAN_MS);
+    expect(isShownToBeAt('me', 'gym-a')).toBe(true);
+  });
+
+  it('is not the climber’s own board by a box this phone remembers', async () => {
+    world.activeBoard = { ...mine, serialNumber: null };
+    world.recognizedDevices = [
+      { deviceId: normalizeBoardDeviceId('box-999'), boardUuid: 'mine', boardType: 'kilter', savedAt: 1 },
+    ];
+    await open();
+    hear('999');
+    await wait(SCAN_MS);
+    expect(getArrivalVisit('me')).toMatchObject({ place: { gymUuid: 'gym-a' } });
+    expect(isShownToBeAt('me', 'gym-a')).toBe(false);
+  });
+
+  it('is a position at the gym', async () => {
+    allowLocation(GYM_B.latitude);
+    server.searchBoards.mockResolvedValue({ boards: [boardAtB], hasMore: false });
+    await open();
+    await wait(SCAN_MS);
+    await wait(0);
+    expect(found()).toMatchObject({ outcome: 'card', evidence: 'gps' });
+    expect(isShownToBeAt('me', 'gym-b')).toBe(true);
   });
 });
 

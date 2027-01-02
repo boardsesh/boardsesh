@@ -30,7 +30,8 @@ export const MAX_ACCESS_POINTS = 12;
 /** What a network the phone is on says about where it is. */
 export type GymWifiMatch = {
   ssid: string;
-  gymUuid: string;
+  /** Null when it fits two gyms. */
+  gymUuid: string | null;
   accessPoint: string | null;
   /** Seen at this gym before. False when only the name is the same. */
   isKnownAccessPoint: boolean;
@@ -93,8 +94,21 @@ function networksOf(userId: string): readonly KnownNetwork[] {
   return mine?.userId === userId ? mine.networks : [];
 }
 
+function keep(networksOfOne: Kept): void {
+  kept = networksOfOne;
+  try {
+    getStorage()?.set(KEY, JSON.stringify(kept));
+  } catch {
+    // It still holds in memory for this run.
+  }
+}
+
+const withAccessPoint = (seen: readonly string[], accessPoint: string): string[] =>
+  [...seen.filter((earlier) => earlier !== accessPoint), accessPoint].slice(-MAX_ACCESS_POINTS);
+
 /**
- * This network is at this gym, and so is the access point the phone was on.
+ * This network is at this gym. `accessPoint` only when the climber was proven to be
+ * there (`isShownToBeAt`), and null otherwise: a chain's other gyms have the network too.
  * `credentialGeneration`: as it was when the join or the read began. Both can
  * outlast a sign-out, and then nothing is kept.
  */
@@ -112,17 +126,42 @@ export function rememberGymWifi(
     return;
   }
   const seenBefore = networks.find(isThis)?.accessPoints ?? [];
-  const accessPoints =
-    accessPoint === null
-      ? seenBefore
-      : [...seenBefore.filter((seen) => seen !== accessPoint), accessPoint].slice(-MAX_ACCESS_POINTS);
+  const accessPoints = accessPoint === null ? seenBefore : withAccessPoint(seenBefore, accessPoint);
   const others = networks.filter((network) => !isThis(network));
-  kept = { userId, networks: [...others, { ssid, gymUuid, accessPoints }].slice(-MAX_KNOWN_NETWORKS) };
-  try {
-    getStorage()?.set(KEY, JSON.stringify(kept));
-  } catch {
-    // It still holds in memory for this run.
+  keep({ userId, networks: [...others, { ssid, gymUuid, accessPoints }].slice(-MAX_KNOWN_NETWORKS) });
+}
+
+/**
+ * The climber is at this gym, by a board's serial, so the access point is here and
+ * nowhere else. It goes from any other gym it was kept under, and is kept here when
+ * the climber has joined this gym's network.
+ */
+export function learnAccessPoint(
+  { userId, ssid, gymUuid, accessPoint }: SeenNetwork & { accessPoint: string },
+  credentialGeneration: number,
+): void {
+  if (credentialGeneration !== getCredentialGeneration()) {
+    return;
   }
+  const networks = networksOf(userId);
+  const isMisplaced = (network: KnownNetwork) =>
+    network.ssid === ssid && (network.gymUuid === gymUuid) !== network.accessPoints.includes(accessPoint);
+  if (!networks.some(isMisplaced)) {
+    return;
+  }
+  keep({
+    userId,
+    networks: networks.map((network) => {
+      if (!isMisplaced(network)) {
+        return network;
+      }
+      const accessPoints =
+        network.gymUuid === gymUuid
+          ? withAccessPoint(network.accessPoints, accessPoint)
+          : network.accessPoints.filter((seen) => seen !== accessPoint);
+      return { ...network, accessPoints };
+    }),
+  });
 }
 
 /** Whether there is any network to ask about. */
@@ -131,8 +170,8 @@ export function hasKnownGymWifi(userId: string): boolean {
 }
 
 /**
- * The gym whose guest Wi-Fi the phone is on, as far as the network can say. By its
- * access point, or else by its name, and null when either fits two gyms.
+ * The network on the list that the phone is on, or null, and the gym it is at as far
+ * as it can say: by its access point, or else by its name.
  */
 export async function matchCurrentWifi(userId: string): Promise<GymWifiMatch | null> {
   const ssids = new Set(networksOf(userId).map((network) => network.ssid));
@@ -144,9 +183,10 @@ export async function matchCurrentWifi(userId: string): Promise<GymWifiMatch | n
   // Read again: a sign-out may have come first.
   const named = networksOf(userId).filter((network) => network.ssid === ssid);
   const seenHere = named.filter(({ accessPoints }) => accessPoint !== null && accessPoints.includes(accessPoint));
-  const isKnownAccessPoint = seenHere.length > 0;
-  const [gym, anotherGym] = isKnownAccessPoint ? seenHere : named;
-  return gym && !anotherGym ? { ssid, gymUuid: gym.gymUuid, accessPoint, isKnownAccessPoint } : null;
+  const [gym, anotherGym] = seenHere.length > 0 ? seenHere : named;
+  return gym
+    ? { ssid, gymUuid: anotherGym ? null : gym.gymUuid, accessPoint, isKnownAccessPoint: seenHere.length === 1 }
+    : null;
 }
 
 /** Sign-out. */

@@ -7,6 +7,8 @@ import { placeOfActiveBoard, type ArrivalPlace } from '../arrival-place';
 import { GYM_A, GYM_B, heardBoard, heardMoonBoard, NO_GYM, testBoard, trimmed } from './arrival-test-boards';
 
 const GYM_C = { gymUuid: 'gym-c', gymName: 'Charlie', latitude: 51.5145, longitude: -0.1 };
+/** Not within 150 m of GYM_B, as GYM_C is. */
+const GYM_D = { gymUuid: 'gym-d', gymName: 'Delta', latitude: 51.53, longitude: -0.1 };
 const nowhere = { latitude: null, longitude: null };
 const mine = testBoard('mine', GYM_A, { serialNumber: '111' });
 const kilterAtB = testBoard('b1', GYM_B);
@@ -122,13 +124,23 @@ describe('an access point seen at the gym', () => {
     expect(decide({ wifi: wifiAt({ ...GYM_B, ...nowhere }, [kilterAtB]) })).toMatchObject({ outcome: 'card' });
   });
 
-  it('gives way to a board heard by its serial elsewhere', () => {
-    const atC = testBoard('kilter-c', GYM_C);
-    expect(decide({ wifi: wifiAt(GYM_B, [kilterAtB]), heard: [heardBoard(atC)] })).toMatchObject({
-      outcome: 'switch',
-      board: atC,
-      evidence: 'serial',
-    });
+  it('makes a board heard by its serial at another gym a card, and a question too', () => {
+    const atD = testBoard('kilter-d', GYM_D);
+    const secondAtD = testBoard('kilter-d2', GYM_D);
+    const wifi = wifiAt(GYM_B, [kilterAtB]);
+    const heard = [heardBoard(atD)];
+    expect(decide({ wifi, heard })).toMatchObject({ outcome: 'card', boards: [atD], evidence: 'serial' });
+    expect(decide({ wifi, heard: [...heard, heardBoard(secondAtD)] })).toMatchObject({ outcome: 'card' });
+    expect(decide({ wifi: wifiAt({ ...GYM_B, ...nowhere }, [kilterAtB]), heard })).toMatchObject({ outcome: 'card' });
+  });
+
+  it.each([
+    ['a name alone', wifiAt(GYM_B, [kilterAtB], nameOnly)],
+    ['a position says it isn’t that gym', wifiAt(GYM_B, [kilterAtB], { isOutOfReach: true })],
+    ['it is a duplicate listing of the same gym', wifiAt({ ...GYM_D, gymUuid: 'gym-d2' }, [moonAtC])],
+  ])('leaves that serial its switch when %s', (_name, wifi) => {
+    const atD = testBoard('kilter-d', GYM_D);
+    expect(decide({ wifi, heard: [heardBoard(atD)] })).toMatchObject({ outcome: 'switch', board: atD });
   });
 
   it('adds the gym’s board of that type to one heard by its serial', () => {

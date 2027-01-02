@@ -41,15 +41,17 @@ import { useBoardScan } from '../ble/use-board-scan';
 import { useActiveBoard } from '../graphql/use-active-board';
 import { scheduleIdleTask } from '../schedule-idle-task';
 import { decideArrival, type ArrivalWifiGym } from './arrival-decision';
-import { placeOfActiveBoard } from './arrival-place';
+import { isSamePlace, placeOfActiveBoard, placeOfBoard } from './arrival-place';
 import { isOutOfReach } from './arrival-gyms';
-import { hasUnknownSerial, isBoardHeard, isGymConfirmed, positionNeed } from './arrival-rows';
+import { gymBySerial, presenceAt } from './arrival-presence';
+import { hasUnknownSerial, isBoardHeard, positionNeed } from './arrival-rows';
 import {
   ARRIVAL_MAX_AGE_MS,
   beginArrivalOpening,
   getArrivalVisit,
   getUndoneSwitches,
   hasPickedThisOpening,
+  notePresence,
   openArrivalsFor,
   publishArrival,
   reopenArrivalsAfterSignIn,
@@ -180,18 +182,18 @@ export function useArrivalScan(userId: string): void {
     recognizedDevices,
     knownBoards,
   });
-  const heard = useMemo<QuickstartRow[]>(
-    () =>
-      isActiveBoardHeard && activeBoard
-        ? [{ kind: 'board', key: 'active', board: activeBoard, rssi: null, recognizedBy: 'serial' }]
-        : rows,
-    [isActiveBoardHeard, activeBoard, rows],
-  );
+  const heard = useMemo<QuickstartRow[]>(() => {
+    if (!isActiveBoardHeard || !activeBoard) {
+      return rows;
+    }
+    const recognizedBy = isBoardHeard(activeBoard, devices, []) ? 'serial' : 'device_id';
+    return [{ kind: 'board', key: 'active', board: activeBoard, rssi: null, recognizedBy }];
+  }, [isActiveBoardHeard, activeBoard, devices, rows]);
 
   const {
     gym: wifiGym,
     isPending: isWifiPending,
-    confirmGym,
+    learnFrom,
   } = useArrivalWifi({
     userId,
     opening,
@@ -284,11 +286,27 @@ export function useArrivalScan(userId: string): void {
     }
   }, [isCurrentRun, settled]);
 
+  // The climber's own board ends the scan, so nothing else is waited for then.
+  const serialGymUuid = useMemo(
+    () => (settled || isActiveBoardHeard ? gymBySerial(heard, position) : null),
+    [settled, isActiveBoardHeard, heard, position],
+  );
   useEffect(() => {
-    if (settled && confirmGym !== null && wifi !== null && !wifi.isOutOfReach && isGymConfirmed(rows, wifi.gymUuid)) {
-      confirmGym();
+    if (serialGymUuid === null || learnFrom === null) {
+      return;
     }
-  }, [settled, confirmGym, wifi, rows]);
+    // The gym the Wi-Fi names may be out of reach, or be listed twice. Then nothing is moved.
+    const isUnsure =
+      wifi !== null &&
+      (wifi.gymUuid === serialGymUuid
+        ? wifi.isOutOfReach
+        : heard.some(
+            (row) => row.kind === 'board' && isSamePlace(placeOfBoard(row.board), { ...wifi, boardUuid: null }),
+          ));
+    if (!isUnsure) {
+      learnFrom(serialGymUuid);
+    }
+  }, [serialGymUuid, learnFrom, wifi, heard]);
 
   const hasAnswer = isActiveBoardHeard || (lookup !== 'pending' && (!isScanning || holdIsOver));
   useEffect(() => {
@@ -319,6 +337,10 @@ export function useArrivalScan(userId: string): void {
       }
     }
     publishArrival(decision, { userId, detectedAt: run.endedAtMs ?? run.startedAtMs, settled }, nowMs);
+    const visit = getArrivalVisit(userId, nowMs);
+    if (visit !== null) {
+      notePresence(userId, presenceAt(visit.place, { serialGymUuid, gps, position }), nowMs);
+    }
     if (isScanning && decision.outcome === 'none' && decision.reason === 'active_board_heard') {
       finish();
     }
@@ -337,6 +359,8 @@ export function useArrivalScan(userId: string): void {
     myBoards,
     heard,
     gps,
+    position,
+    serialGymUuid,
     isPositionPending,
     wifi,
     isWifiPending,

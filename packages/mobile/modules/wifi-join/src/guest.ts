@@ -19,7 +19,7 @@ export type GuestJoinResult =
    * saved the network, or had it already, and joins by itself from there.
    */
   | { outcome: 'joined' | 'already-joined'; confirmed: boolean }
-  /** The climber said no to the system's question. */
+  /** The climber said no to the system's question. On Android it can also be a save that failed: offer the password copy. */
   | { outcome: 'declined' }
   | {
       outcome: 'failed';
