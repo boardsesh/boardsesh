@@ -31,6 +31,10 @@ const OWN_BUTTONS_ALLOWLIST = new Map<string, string>([
     'A centred placard on the gym map, like EmptyState. The LocationAskCard inside it uses the row.',
   ],
   [
+    'src/components/gym-wifi/GymWifiCardView.tsx',
+    'A grouped list: Join ends the row of the network it joins, with the password in the row under it.',
+  ],
+  [
     'src/components/integrations/SessionShareCard.tsx',
     "The session summary's share preview and its stack of full-width share buttons, not a card with an action row.",
   ],
