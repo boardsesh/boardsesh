@@ -115,6 +115,36 @@ regular patch check independently rejects loss or reordering of the guard.
 The Android PR gate also runs this fixture after its native unit tests, using
 the Kotlin compiler installed in the Ubuntu runner image. A missing compiler fails that step.
 
+## Access Wi-Fi Information, before the next iOS build
+
+`plugins/with-wifi-info.js` adds `com.apple.developer.networking.wifi-info` to every
+iOS build. **Signing fails until the provisioning profile has it**, so do this before
+merging the change that adds it. Do all three steps in one sitting, about 10 minutes:
+step 1 makes the current profile invalid at once, and no iOS build from any branch can
+be signed until step 3 is done.
+
+1. In the Apple Developer portal, open the `com.boardsesh.app` App ID and turn on
+   **Access Wi-Fi Information**. Leave **Hotspot Configuration** on.
+2. Regenerate its App Store distribution profile with the existing certificate.
+3. Put the new profile in the Production `IOS_APP_PROVISIONING_PROFILE_BASE64` secret.
+
+The widget and share extension profiles don't change. The EAS `development-device` and
+`preview` builds in `packages/mobile/eas.json` use the same App ID with profiles of
+their own. Renew those too before the next one of them, and don't let EAS sync
+capabilities from a branch older than this: it can turn the capability off again. A
+device build signed on a Mac needs a new development profile. Simulator builds need
+nothing.
+
+`ios-testflight-rn.yml` checks the profile before it builds, and stops with "doesn't
+have Access Wi-Fi Information". **If the change was merged first**, nothing is lost: do
+the three steps, then run iOS TestFlight Deploy (React Native) from main with
+`force_native=true` and `source_sha` left blank. Android isn't affected and needs no
+second run.
+
+App Review can ask what it is for: the app joins a gym's guest Wi-Fi when the climber
+taps Join, checks that it worked, and knows the gym by it next time
+([gym arrival](../product/gym-arrival.md#the-gyms-wi-fi)).
+
 ## Embedded icon font patch
 
 The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both

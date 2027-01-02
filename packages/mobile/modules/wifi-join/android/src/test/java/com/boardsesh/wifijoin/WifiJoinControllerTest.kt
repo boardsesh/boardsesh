@@ -118,6 +118,19 @@ class WifiJoinControllerTest {
     }
 
     @Test
+    fun `is in use from the request until release, also while the hotspot is down`() {
+        assertFalse(controller.isInUse)
+        join()
+        assertTrue(controller.isInUse)
+        val hotspot = FakeNetwork("ap")
+        gateway.listeners.last().onAvailable(hotspot)
+        gateway.listeners.last().onLost(hotspot)
+        assertTrue(controller.isInUse)
+        controller.release()
+        assertFalse(controller.isInUse)
+    }
+
+    @Test
     fun `a malformed password is reported as wrong-password`() {
         gateway.rejectPassphrase = true
         join("short")

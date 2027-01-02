@@ -24,12 +24,15 @@ vi.mock('../../boards/pending-board-recognition', () => ({
 
 const gymArrival = vi.hoisted(() => ({ clear: vi.fn() }));
 vi.mock('../../gym-arrival/arrival-store', () => ({ clearArrival: gymArrival.clear }));
+const gymWifi = vi.hoisted(() => ({ forget: vi.fn() }));
+vi.mock('../../gym-arrival/gym-wifi-memory', () => ({ forgetGymWifi: gymWifi.forget }));
 
 import { forgetRememberedBoardsOnSignOut, subscribeRememberedBoardsSignOut } from '../remembered-boards-sign-out';
 
 beforeEach(() => {
   pendingRecognition.clear.mockClear();
   gymArrival.clear.mockClear();
+  gymWifi.forget.mockClear();
   mockStores.clearStoredLastConnectedBoard.mockReset().mockResolvedValue(undefined);
   mockStores.setStoredKnownBoardDevices.mockReset().mockResolvedValue(undefined);
   mockStores.clearRecognizedBoardDevices.mockReset().mockResolvedValue(undefined);
@@ -46,6 +49,8 @@ describe('forgetRememberedBoardsOnSignOut', () => {
     expect(pendingRecognition.clear).toHaveBeenCalledOnce();
     // Nor is the gym this climber was last found at anybody else's.
     expect(gymArrival.clear).toHaveBeenCalledOnce();
+    // Nor are the gyms it knows by their Wi-Fi.
+    expect(gymWifi.forget).toHaveBeenCalledOnce();
   });
 
   it('tells every listener, even after one throws, and stops telling one that left', async () => {

@@ -74,18 +74,39 @@ export function hasUnknownSerial(
   );
 }
 
+/** What the gym's Wi-Fi has to say, for what a position need not be asked (use-arrival-wifi.ts). */
+export type WifiAnswer = {
+  isPending: boolean;
+  gym: { boards: readonly UserBoard[]; isSurelyHere: boolean } | null;
+};
+
 /**
  * What a position could still tell, or null: which board a box with no serial
  * is, or where the climber is when a whole scan named nothing. Without signal
  * nobody could answer, unless a box is there to ask about.
+ *
+ * Nothing when the Wi-Fi says which gym it is, unless a box is of a type that the
+ * gym doesn't list. A network's name alone answers nothing. While the Wi-Fi is
+ * still read, a position waits for it.
  */
 export function positionNeed(
   rows: readonly QuickstartRow[],
   lookup: QuickstartLookupState,
   hasListenedInFull: boolean,
+  wifi: WifiAnswer,
 ): 'box' | 'position' | null {
-  if (rows.some((row) => row.kind === 'moonboard' || row.kind === 'bare_name')) {
-    return 'box';
+  if (wifi.isPending) {
+    return null;
+  }
+  const wifiGym = wifi.gym?.isSurelyHere ? wifi.gym : null;
+  const unnamed = rows.flatMap((row) => (row.kind === 'moonboard' || row.kind === 'bare_name' ? [row.boardType] : []));
+  if (unnamed.length > 0) {
+    const isListed = (boardType: string) =>
+      wifiGym?.boards.some((board) => toBoardName(board.boardType) === boardType) === true;
+    return unnamed.every(isListed) ? null : 'box';
+  }
+  if (wifiGym) {
+    return null;
   }
   const isLookedUp = lookup === 'none' || lookup === 'resolved';
   const isNamed = rows.some((row) => row.kind === 'board' && boardUuidOrNull(row.board.uuid) !== null);

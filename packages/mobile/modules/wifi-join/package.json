@@ -2,7 +2,7 @@
   "name": "@boardsesh/wifi-join-module",
   "version": "0.1.0",
   "private": true,
-  "description": "Joins a device's own Wi-Fi hotspot (such as WLED-AP) for a local install, then releases it",
+  "description": "Joins a device's own Wi-Fi hotspot (such as WLED-AP) for a local install, then releases it, and joins a gym's guest Wi-Fi to stay",
   "license": "MIT",
   "main": "src/index.ts",
   "peerDependencies": {

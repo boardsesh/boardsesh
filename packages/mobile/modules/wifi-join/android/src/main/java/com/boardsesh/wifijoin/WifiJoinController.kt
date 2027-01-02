@@ -42,6 +42,10 @@ class WifiJoinController<N : Any>(private val gateway: WifiNetworkGateway<N>) {
     val isJoined: Boolean
         @Synchronized get() = network != null && bound
 
+    /** From asking for the hotspot until [release], also while it is down. */
+    val isInUse: Boolean
+        @Synchronized get() = registration != null
+
     /** Returns the generation [timeout] must name; a stale timer is ignored. */
     @Synchronized
     fun join(ssid: String, passphrase: String?, onResult: (JoinOutcome) -> Unit): Int {
