@@ -48,4 +48,11 @@ describe('a network that was saved elsewhere', () => {
     const same = takeNetwork(writing({ ssid: 'Cellar_New' }), NEWER);
     expect([same.trouble, isWifiFormChanged(same)]).toEqual([null, false]);
   });
+
+  it('says so when sharing went off under a password they typed, and keeps it for when they share again', () => {
+    const askStaff: GymGuestWifi = { ...NEWER, passwordAccess: 'ASK_STAFF' };
+    const next = takeNetwork(writing({ password: 'climb-hard-2027' }), askStaff);
+    expect([next.trouble, next.form.sharesPassword, next.form.password]).toEqual(['changed', false, 'climb-hard-2027']);
+    expect(takeNetwork(openWifiForm(NETWORK), askStaff).trouble).toBeNull();
+  });
 });

@@ -69,7 +69,10 @@ export function takeNetwork(state: WifiFormState, network: GymGuestWifi | null):
     savedAt: versionOf(network),
     isAhead: false,
   };
-  if (!isWifiFormChanged(next)) {
+  // The switch went off under a password they typed: its field is gone from the screen, so they have to be told.
+  const hidesPassword =
+    state.form.sharesPassword && !next.form.sharesPassword && state.form.password !== state.before.password;
+  if (!isWifiFormChanged(next) && !hidesPassword) {
     return { ...next, trouble: null };
   }
   // After a save that nobody knows about, this can be their own.
