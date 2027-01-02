@@ -197,6 +197,9 @@ it. What it says is in [Home](../mobile/screens/02-home.md#the-board-pill).
 - It starts beside the avatar in every bar. UIKit centres a title view that fits, so on iOS 26 the slot takes all
   the room there is (`centerContentAlign="start"`) and the pill stands at its leading edge. Otherwise it would
   move sideways when the board loads.
+  On the iPhone Duo the slot comes out narrower than `nativeItemsTitleMaxWidth` says: react-native-screens lays the
+  header out in a box padded by the bar's margins plus its content view's, and both hold the 84pt side inset. UIKit
+  then centres the narrower slot. JS can't widen it, as the title view's own style is out of reach.
 - On iOS 26 the board's picture is drawn inside the glass (`GlassSurface childrenInGlass`). UIKit's scroll edge
   effect takes its shape from the labels, pictures, glass and controls in the bar, and a picture beside the glass
   shaded the top of the tiles under it.

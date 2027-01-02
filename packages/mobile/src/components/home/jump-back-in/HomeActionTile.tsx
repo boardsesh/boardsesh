@@ -137,7 +137,8 @@ const styles = StyleSheet.create({
   },
   detail: {
     flexDirection: 'row',
-    alignItems: 'center',
+    // The dot stays on the first line when the words wrap.
+    alignItems: 'baseline',
     gap: spacing[1],
   },
   dot: {
