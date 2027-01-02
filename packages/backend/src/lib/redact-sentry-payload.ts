@@ -4,8 +4,10 @@
 import { redactOriginProof } from '@boardsesh/consent/origin-proof';
 import { redactQueryValuesFromEvent, type ErrorHint } from '@boardsesh/db/client/redact-query-values';
 import { redactRecapSignaturesFromEvent } from './redact-recap-signature';
+import { redactRedisSpansFromEvent } from './redact-redis-spans';
 
-/** Origin proof, recap share signatures and query values out of everything sent to Sentry. */
+/** Origin proof, recap share signatures, query values and the arguments of Redis commands out of everything sent to Sentry. */
 export function redactSentryPayload<TEvent>(event: TEvent, hint?: ErrorHint): TEvent {
-  return redactQueryValuesFromEvent(redactRecapSignaturesFromEvent(redactOriginProof(event)), hint);
+  const withoutLinks = redactRecapSignaturesFromEvent(redactOriginProof(event));
+  return redactQueryValuesFromEvent(redactRedisSpansFromEvent(withoutLinks), hint);
 }

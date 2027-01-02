@@ -18,7 +18,7 @@ const { gymGuestWifi, gyms, userBoards } = schema;
 
 export const SSID = 'Blocfabrik Guest';
 export const PASSWORD = 'ten a muerte 2027';
-export const TEST_SECRET = 'gym-wifi-backend-test-only-secret';
+const TEST_SECRET = 'gym-wifi-backend-test-only-secret';
 /** Where every gym of this file is. */
 export const PIN = { latitude: 47.2, longitude: 8.3 };
 

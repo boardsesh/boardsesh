@@ -61,7 +61,7 @@ For 14 days after a claim on a gym approves itself, nobody at that gym can:
 
 It binds every owner and admin of the gym. A gym with an admin or editor never approves itself (`gym_has_staff`), so any other admin there arrived after the claim. Global admins are exempt. Editing the gym and its boards, adding members and editors, and taking climbers' boards off the listing and posting a [notice](gym-notices.md) all stay open: a revert undoes those, with one gap: a member from before the claim whom the claimant promotes to editor keeps the role after a revert, because the revert removes rows by when they were created. We accept that; an admin removes the editor by hand.
 
-A refusal is a `GraphQLError` with `extensions.code = 'GYM_CLAIM_PROBATION'` and `extensions.endsAt` (ISO time). The message names the day it opens: "For 14 days after a gym is claimed, nobody at it can delete the gym or its synced boards, remove members or add admins. This opens on 7 December 2026." The Wi-Fi has its own words: "A gym can share its Wi-Fi 14 days after it was claimed."
+A refusal is a `GraphQLError` with `extensions.code = 'GYM_CLAIM_PROBATION'` and `extensions.endsAt` (ISO time). The message names the day it opens: "For 14 days after a gym is claimed, nobody at it can delete the gym or its synced boards, remove members or add admins. This opens on 7 December 2026." The Wi-Fi has its own words: "You can share the gym's Wi-Fi 14 days after the gym was claimed." There the wait also outlasts a handover: see [who can save it](gym-guest-wifi.md#who-can-save-it).
 
 `UserBoard.canDelete` is false for staff during probation. The board lists read it from one query per list (`loadGymClaimProbations`), never one per row.
 

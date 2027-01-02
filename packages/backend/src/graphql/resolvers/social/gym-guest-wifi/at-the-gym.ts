@@ -7,6 +7,9 @@ import { withoutQueryValues } from '../../../../utils/query-errors';
 import { BoardNameSchema, normalizeSerial } from '../../../../validation/schemas';
 import { PROXIMITY_MATCH_RADIUS_METERS } from '../gym-matching';
 
+/** One match is enough, and hardly any gym has more boards. More would only make guessing serials cheaper. */
+const MAX_HEARD_BOARDS = 10;
+
 /**
  * What a phone says about where it is. The server can't check any of it: a serial
  * can be copied from anywhere and a position typed in. It keeps the password from
@@ -21,7 +24,7 @@ export const WhereaboutsSchema = z.object({
         observedSerialNumber: z.string().trim().min(1).max(64).transform(normalizeSerial),
       }),
     )
-    .max(20)
+    .max(MAX_HEARD_BOARDS)
     .nullish(),
   position: z.object({ latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180) }).nullish(),
 });

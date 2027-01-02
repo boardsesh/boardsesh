@@ -8943,9 +8943,11 @@ export type Mutation = {
   /**
    * The password, for a climber at the gym. A mutation because every read counts, and so that
    * no cache or URL keeps it. The gym's own staff need no heardBoards and no position.
-   * Null whenever there is nothing to give. It never says why: no password, not at the gym, or too
-   * many gyms. Ask only when the climber taps, because each gym asked about counts: at
-   * most 3 different gyms an hour, 5 a UTC day and 20 in 30 days, and 30 tries an hour.
+   * Null whenever there is nothing to give. It never says why: no password, or not at the gym.
+   * Ask only when the climber taps, because each gym asked about counts: at most 3 different gyms
+   * an hour, 5 a UTC day and 20 in 30 days, and 30 tries an hour. RATE_LIMITED (with
+   * retryAfterSeconds) over that, and SERVICE_UNAVAILABLE when we can't count. The gym's own staff
+   * get GYM_WIFI_PASSWORD_UNREADABLE when they have to save the password again.
    */
   revealGymGuestWifiPassword?: Maybe<GymGuestWifiPassword>;
   /**
@@ -16432,7 +16434,7 @@ export type ResourcePrivacySettings = {
 
 export type RevealGymGuestWifiPasswordInput = {
   gymUuid: Scalars['ID']['input'];
-  /** Boards the phone heard over Bluetooth, at most 20. One that is linked to this gym is enough. */
+  /** Boards the phone heard over Bluetooth, at most 10: send the nearest. One that is linked to this gym is enough. */
   heardBoards?: InputMaybe<Array<ObservedBoardSerialInput>>;
   /** Where the phone is. Within 150 m of the gym is enough. */
   position?: InputMaybe<GymGuestWifiPositionInput>;

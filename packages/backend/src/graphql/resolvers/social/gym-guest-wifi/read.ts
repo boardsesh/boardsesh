@@ -8,10 +8,10 @@ import { gymGuestWifiEnabledNow } from '../../../../services/gym-guest-wifi-flag
 import { notBlockedCondition } from '../../../../services/privacy';
 import { UUIDSchema } from '../../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../../shared/helpers';
-import { gymClaimProbationEndsAt } from '../gym-claim-guardrails';
-import { isRunByItsStaff, readStanding } from '../gym-notices/read';
+import { isRunByItsStaff } from '../gym-notices/read';
 import { resolveCanonicalGymByUuid, userCanEditGym, viewerCanSeeGym } from '../gyms';
 import { PASSWORD_ACCESS } from './network';
+import { readWifiStanding } from './standing';
 
 const { gymGuestWifi, gyms } = dbSchema;
 
@@ -99,7 +99,7 @@ export const gymGuestWifiFieldResolvers = {
     if (!gym) {
       return false;
     }
-    const { isRunByStaff, isStaff } = await readStanding(gym.id, viewerId);
-    return isRunByStaff && isStaff && (await gymClaimProbationEndsAt(gym.id)) === null;
+    const { isRunByStaff, isStaff, waitsUntil } = await readWifiStanding(gym.id, viewerId);
+    return isRunByStaff && isStaff && waitsUntil === null;
   },
 };

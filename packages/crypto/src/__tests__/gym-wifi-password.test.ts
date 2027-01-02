@@ -10,6 +10,7 @@ import {
   encryptGymWifiPassword,
   encryptMoonBoardCredential,
   encryptStravaCredential,
+  encryptWithSecret,
 } from '../crypto';
 import {
   getGymWifiSecret,
@@ -27,6 +28,8 @@ const MOONBOARD_SECRET = 'moonboard-test-only-secret';
 const STRAVA_SECRET = 'strava-test-only-secret';
 const GYM_WIFI_SECRET = 'gym-wifi-test-only-secret';
 const PASSWORD = 'ten a muerte 2027';
+const GYM = '6f0c2a53-3f0e-4b53-9d0e-0d5f6b9a1c11';
+const OTHER_GYM = '6f0c2a53-3f0e-4b53-9d0e-0d5f6b9a1c12';
 
 beforeEach(() => {
   vi.stubEnv(SHARED_ENV_VAR_NAME, SHARED_SECRET);
@@ -41,11 +44,20 @@ afterEach(() => {
 
 describe('guest Wi-Fi passwords of gyms', () => {
   it('round-trips with its own secret, and no two ciphertexts are alike', () => {
-    const ciphertext = encryptGymWifiPassword(PASSWORD);
+    const ciphertext = encryptGymWifiPassword(PASSWORD, GYM);
     expect(ciphertext).not.toContain(PASSWORD);
-    expect(encryptGymWifiPassword(PASSWORD)).not.toBe(ciphertext);
-    expect(decryptGymWifiPassword(ciphertext)).toBe(PASSWORD);
-    expect(decryptWithSecret(GYM_WIFI_SECRET, ciphertext)).toBe(PASSWORD);
+    expect(encryptGymWifiPassword(PASSWORD, GYM)).not.toBe(ciphertext);
+    expect(decryptGymWifiPassword(ciphertext, GYM)).toBe(PASSWORD);
+  });
+
+  it('can be read for the gym it was saved at and no other', () => {
+    const ciphertext = encryptGymWifiPassword(PASSWORD, GYM);
+    for (const gymUuid of [OTHER_GYM, '', GYM.toUpperCase()]) {
+      expect(() => decryptGymWifiPassword(ciphertext, gymUuid)).toThrow();
+    }
+    // Not with the same key and no gym either, in both directions.
+    expect(() => decryptWithSecret(GYM_WIFI_SECRET, ciphertext)).toThrow();
+    expect(() => decryptGymWifiPassword(encryptWithSecret(GYM_WIFI_SECRET, PASSWORD), GYM)).toThrow();
   });
 
   it.each([
@@ -53,8 +65,8 @@ describe('guest Wi-Fi passwords of gyms', () => {
     ['MoonBoard', encryptMoonBoardCredential, decryptMoonBoardCredential],
     ['Strava', encryptStravaCredential, decryptStravaCredential],
   ])('cannot be read with the %s key, and the other way round', (_label, encryptOther, decryptOther) => {
-    expect(() => decryptOther(encryptGymWifiPassword(PASSWORD))).toThrow();
-    expect(() => decryptGymWifiPassword(encryptOther(PASSWORD))).toThrow();
+    expect(() => decryptOther(encryptGymWifiPassword(PASSWORD, GYM))).toThrow();
+    expect(() => decryptGymWifiPassword(encryptOther(PASSWORD), GYM)).toThrow();
   });
 
   it('works when no other key is set', () => {
@@ -62,7 +74,7 @@ describe('guest Wi-Fi passwords of gyms', () => {
     vi.stubEnv(SHARED_ENV_VAR_NAME, '');
     vi.stubEnv(MOONBOARD_ENV_VAR_NAME, '');
     vi.stubEnv(STRAVA_ENV_VAR_NAME, '');
-    expect(decryptGymWifiPassword(encryptGymWifiPassword(PASSWORD))).toBe(PASSWORD);
+    expect(decryptGymWifiPassword(encryptGymWifiPassword(PASSWORD, GYM), GYM)).toBe(PASSWORD);
   });
 
   it.each([
@@ -76,8 +88,8 @@ describe('guest Wi-Fi passwords of gyms', () => {
       delete process.env[GYM_WIFI_ENV_VAR_NAME];
     }
     expect(() => getGymWifiSecret()).toThrow('GYM_WIFI_SECRET environment variable is not set');
-    expect(() => encryptGymWifiPassword(PASSWORD)).toThrow('GYM_WIFI_SECRET');
-    expect(() => decryptGymWifiPassword(encrypt(PASSWORD))).toThrow('GYM_WIFI_SECRET');
+    expect(() => encryptGymWifiPassword(PASSWORD, GYM)).toThrow('GYM_WIFI_SECRET');
+    expect(() => decryptGymWifiPassword(encrypt(PASSWORD), GYM)).toThrow('GYM_WIFI_SECRET');
   });
 
   it.each([
@@ -90,7 +102,7 @@ describe('guest Wi-Fi passwords of gyms', () => {
   ])('rejects %s, even in development', (_label, value, otherName) => {
     vi.stubEnv('NODE_ENV', 'development');
     vi.stubEnv(GYM_WIFI_ENV_VAR_NAME, value);
-    expect(() => encryptGymWifiPassword(PASSWORD)).toThrow(`GYM_WIFI_SECRET must differ from ${otherName}`);
+    expect(() => encryptGymWifiPassword(PASSWORD, GYM)).toThrow(`GYM_WIFI_SECRET must differ from ${otherName}`);
   });
 
   it.each([
@@ -100,13 +112,15 @@ describe('guest Wi-Fi passwords of gyms', () => {
     ['another key plus a trailing newline', `${SHARED_SECRET}\n`],
   ])('rejects a secret with %s', (_label, value) => {
     vi.stubEnv(GYM_WIFI_ENV_VAR_NAME, value);
-    expect(() => encryptGymWifiPassword(PASSWORD)).toThrow('GYM_WIFI_SECRET must not start or end with whitespace');
+    expect(() => encryptGymWifiPassword(PASSWORD, GYM)).toThrow(
+      'GYM_WIFI_SECRET must not start or end with whitespace',
+    );
   });
 
   it('accepts the public development value only when NODE_ENV is development', () => {
     vi.stubEnv(GYM_WIFI_ENV_VAR_NAME, GYM_WIFI_DEV_KEY);
     vi.stubEnv('NODE_ENV', 'development');
-    expect(decryptGymWifiPassword(encryptGymWifiPassword(PASSWORD))).toBe(PASSWORD);
+    expect(decryptGymWifiPassword(encryptGymWifiPassword(PASSWORD, GYM), GYM)).toBe(PASSWORD);
   });
 
   it.each([
@@ -119,7 +133,7 @@ describe('guest Wi-Fi passwords of gyms', () => {
     if (nodeEnv === undefined) {
       delete process.env.NODE_ENV;
     }
-    expect(() => encryptGymWifiPassword(PASSWORD)).toThrow('public development value');
+    expect(() => encryptGymWifiPassword(PASSWORD, GYM)).toThrow('public development value');
   });
 
   it.each([

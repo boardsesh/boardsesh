@@ -6,7 +6,7 @@ import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { redisClientManager } from '../redis/client';
 import {
-  claimGuestWifiReveal,
+  spendGuestWifiAsk,
   WIFI_GYMS_PER_30_DAYS,
   WIFI_GYMS_PER_DAY,
   WIFI_GYMS_PER_HOUR,
@@ -28,11 +28,12 @@ import {
   save,
   setUp,
   SSID,
+  stored,
   tearDown,
   turn,
   useRedis,
 } from './helpers/gym-guest-wifi-world';
-import { addAdmin, addPerson } from './helpers/gym-notice-world';
+import { addAdmin, addPerson, code } from './helpers/gym-notice-world';
 
 // Real Postgres, because which board counts is SQL, and real Redis, because the allowance lives only there.
 
@@ -72,6 +73,18 @@ describe('a phone that hears a board of the gym', () => {
     expect(await reveal(gym.uuid, climber, heard(board))).toEqual({ gymUuid: gym.uuid, ...ANSWER });
     const among = { heardBoards: [{ boardType: 'tension', observedSerialNumber: 'X1' }, ...heard(board).heardBoards] };
     expect(await reveal(gym.uuid, climber, among)).toMatchObject(ANSWER);
+  });
+
+  it('sends the 10 nearest at most', async () => {
+    const [board] = heard(await addBoard(owner, gym.id)).heardBoards;
+    const withOthers = (count: number) => ({
+      heardBoards: [
+        ...Array.from({ length: count }, (_, index) => ({ boardType: 'kilter', observedSerialNumber: `N${index}` })),
+        board,
+      ],
+    });
+    expect(await reveal(gym.uuid, climber, withOthers(9))).toMatchObject(ANSWER);
+    await expect(reveal(gym.uuid, climber, withOthers(10))).rejects.toThrow();
   });
 
   it('reads nothing with the serial of a board that is not at this gym now', async () => {
@@ -158,20 +171,60 @@ describe('who gets the same empty answer at the gym', () => {
     expect(await reveal(gym.uuid, owner)).toBeNull();
   });
 
-  it('everybody after the key changed, and only our own log says so', async () => {
-    vi.stubEnv('GYM_WIFI_SECRET', 'another-test-only-secret');
-    const error = vi.spyOn(logger, 'error');
-    expect(await reveal(gym.uuid, climber, { position: PIN })).toBeNull();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining('could not be decrypted'), { gymUuid: gym.uuid });
-    expect(inspect(error.mock.calls)).not.toContain(SSID);
-  });
-
   it('nobody signed out: they are asked to sign in', async () => {
     await expect(reveal(gym.uuid, null, { position: PIN })).rejects.toThrow();
   });
 });
 
+describe('a password that can no longer be read', () => {
+  const UNREADABLE = code('GYM_WIFI_PASSWORD_UNREADABLE');
+
+  it('is nothing to a climber after the key changed, and its staff hear to save it again', async () => {
+    vi.stubEnv('GYM_WIFI_SECRET', 'another-test-only-secret');
+    const error = vi.spyOn(logger, 'error');
+    const admin = await addAdmin();
+    for (const viewer of [climber, admin]) {
+      expect(await reveal(gym.uuid, viewer, { position: PIN })).toBeNull();
+    }
+    const editor = await addStaff(gym.id, await addPerson('editor'));
+    for (const staff of [owner, editor]) {
+      await expect(reveal(gym.uuid, staff)).rejects.toEqual(UNREADABLE);
+    }
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('could not be decrypted'), { gymUuid: gym.uuid });
+    expect(inspect(error.mock.calls)).not.toContain(SSID);
+
+    await save(gym.uuid, owner);
+    expect(await reveal(gym.uuid, climber, { position: PIN })).toMatchObject(ANSWER);
+  });
+
+  it('is not one to save again while the key itself is missing', async () => {
+    vi.stubEnv('GYM_WIFI_SECRET', '');
+    expect(await reveal(gym.uuid, climber, { position: PIN })).toBeNull();
+    await expect(reveal(gym.uuid, owner)).rejects.toEqual(code('SERVICE_UNAVAILABLE'));
+  });
+
+  it('is one copied from another gym', async () => {
+    const otherGym = await addGymOnMap(owner);
+    await save(otherGym.uuid, owner, { password: 'another password' });
+    const { passwordEncrypted } = (await stored(gym.id))!;
+    await db.update(schema.gymGuestWifi).set({ passwordEncrypted }).where(eq(schema.gymGuestWifi.gymId, otherGym.id));
+    expect(await reveal(otherGym.uuid, climber, { position: PIN })).toBeNull();
+    await expect(reveal(otherGym.uuid, owner)).rejects.toEqual(UNREADABLE);
+  });
+});
+
 describe('the allowance', () => {
+  const waiting = async (asked: Promise<unknown>) => {
+    const failure = (await asked.then(
+      () => null,
+      (error: unknown) => error,
+    )) as {
+      message: string;
+      extensions: { code: string; retryAfterSeconds: number };
+    } | null;
+    expect(failure?.extensions.code).toBe('RATE_LIMITED');
+    return failure!.extensions.retryAfterSeconds;
+  };
   // The per-minute limit would answer first.
   const ask = (gymUuid: string, viewer = climber) => {
     resetAllRateLimits();
@@ -194,11 +247,38 @@ describe('the allowance', () => {
       expect(await reveal(gymUuid, climber, metresAway(900))).toBeNull();
     }
     expect(await ask(gym.uuid)).toMatchObject(ANSWER);
-    expect(await ask(gymUuids[0])).toBeNull();
+    expect(await waiting(ask(gymUuids[0]))).toBeLessThanOrEqual(HOUR / 1000);
     expect(await ask(gym.uuid)).toMatchObject(ANSWER);
     // Somebody else has their own, and staff need none.
     expect(await ask(gymUuids[0], await addPerson('second'))).toMatchObject(ANSWER);
     expect(await ask(gymUuids[0], owner)).toMatchObject(ANSWER);
+  });
+
+  it('says it is used up the same way whatever is true of the gym', async () => {
+    at(Date.UTC(2031, 4, 1, 8, 10));
+    const [withPassword, atDesk, without] = await addGyms(3);
+    const unreadable = gym.uuid;
+    await save(atDesk, owner, { passwordAccess: 'ASK_STAFF', password: null });
+    await remove(without, owner);
+    await db
+      .update(schema.gymGuestWifi)
+      .set({ passwordEncrypted: 'AAAA' })
+      .where(eq(schema.gymGuestWifi.gymId, gym.id));
+    for (let asked = 0; asked < WIFI_GYMS_PER_HOUR; asked += 1) {
+      await spendGuestWifiAsk(climber, crypto.randomUUID());
+    }
+    const answers = [];
+    // Eight asks: the limit of 10 a minute would say something else.
+    for (const gymUuid of [withPassword, atDesk, unreadable, without]) {
+      for (const whereabouts of [{ position: PIN }, heard({ boardType: 'kilter', serialNumber: 'X' })]) {
+        resetAllRateLimits();
+        const failure = await reveal(gymUuid, climber, whereabouts).catch((error: unknown) => error);
+        const { message, extensions } = failure as { message: string; extensions: unknown };
+        answers.push(JSON.stringify({ message, extensions }));
+      }
+    }
+    expect(new Set(answers).size).toBe(1);
+    expect(JSON.parse(answers[0]).extensions).toEqual({ code: 'RATE_LIMITED', retryAfterSeconds: 50 * 60 });
   });
 
   it('costs nothing when the phone says nothing about where it is', async () => {
@@ -214,15 +294,22 @@ describe('the allowance', () => {
     const claimed = async (from: number, to: number) => {
       let count = 0;
       for (const gymUuid of gymUuids.slice(from, to)) {
-        count += (await claimGuestWifiReveal(climber, gymUuid)) ? 1 : 0;
+        count += await spendGuestWifiAsk(climber, gymUuid).then(
+          () => 1,
+          () => 0,
+        );
       }
       return count;
     };
+    const wait = (index: number) => waiting(spendGuestWifiAsk(climber, gymUuids[index]));
     const start = Date.UTC(2031, 4, 1, 8, 10);
     at(start);
     expect(await claimed(0, WIFI_GYMS_PER_DAY)).toBe(WIFI_GYMS_PER_HOUR);
+    expect(await wait(WIFI_GYMS_PER_HOUR)).toBe(50 * 60);
     at(start + HOUR);
     expect(await claimed(WIFI_GYMS_PER_HOUR, WIFI_GYMS_PER_DAY + 1)).toBe(WIFI_GYMS_PER_DAY - WIFI_GYMS_PER_HOUR);
+    // Until midnight UTC.
+    expect(await wait(WIFI_GYMS_PER_DAY)).toBe((14 * 60 + 50) * 60);
     for (let day = 1; day * WIFI_GYMS_PER_DAY < WIFI_GYMS_PER_30_DAYS; day += 1) {
       const first = day * WIFI_GYMS_PER_DAY;
       at(start + day * DAY);
@@ -232,6 +319,8 @@ describe('the allowance', () => {
     }
     at(start + 10 * DAY);
     expect(await claimed(WIFI_GYMS_PER_30_DAYS, WIFI_GYMS_PER_30_DAYS + 1)).toBe(0);
+    // Until the gym that was asked about the longest ago drops out.
+    expect(await wait(WIFI_GYMS_PER_30_DAYS)).toBe((20 * DAY) / 1000);
     expect(await claimed(WIFI_GYMS_PER_30_DAYS - 1, WIFI_GYMS_PER_30_DAYS)).toBe(1);
     // The first gym was last asked about over 30 days ago.
     at(start + 30 * DAY + 2 * HOUR);
@@ -241,16 +330,21 @@ describe('the allowance', () => {
   it(`is ${WIFI_TRIES_PER_HOUR} tries an hour at one gym`, async () => {
     at(Date.UTC(2031, 4, 1, 8, 10));
     for (let tries = 0; tries < WIFI_TRIES_PER_HOUR; tries += 1) {
-      expect(await claimGuestWifiReveal(climber, gym.uuid)).toBe(true);
+      await spendGuestWifiAsk(climber, gym.uuid);
     }
-    expect(await ask(gym.uuid)).toBeNull();
+    expect(await waiting(ask(gym.uuid))).toBe(50 * 60);
     at(Date.UTC(2031, 4, 1, 9, 10));
     expect(await ask(gym.uuid)).toMatchObject(ANSWER);
   });
 
   it('gives no password while Redis is away, except to staff', async () => {
+    const withoutWifi = (await addGymOnMap(owner)).uuid;
+    const UNAVAILABLE = code('SERVICE_UNAVAILABLE');
     vi.spyOn(redisClientManager, 'isRedisConnected').mockReturnValue(false);
-    expect(await ask(gym.uuid)).toBeNull();
+    for (const gymUuid of [gym.uuid, withoutWifi]) {
+      await expect(ask(gymUuid)).rejects.toEqual(UNAVAILABLE);
+    }
+    await expect(reveal(gym.uuid, climber, metresAway(900))).rejects.toEqual(UNAVAILABLE);
     expect(await ask(gym.uuid, owner)).toMatchObject(ANSWER);
 
     vi.spyOn(redisClientManager, 'isRedisConnected').mockReturnValue(true);
@@ -262,7 +356,7 @@ describe('the allowance', () => {
         String(args[0]).includes('hourRoom')
           ? Promise.reject(new Error('READONLY'))
           : realEval(...args)) as unknown as typeof redis.eval);
-    expect(await ask(gym.uuid)).toBeNull();
+    await expect(ask(gym.uuid)).rejects.toEqual(UNAVAILABLE);
     evalSpy.mockRestore();
     expect(await ask(gym.uuid)).toMatchObject(ANSWER);
   });

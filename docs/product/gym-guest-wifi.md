@@ -36,6 +36,17 @@ fewer people can than can edit the gym:
 - **Not in the 14 days after a claim that approved itself** ([probation](gym-claims.md#probation)). `GYM_CLAIM_PROBATION`
   with `endsAt`. Unlike [a notice](gym-notices.md), a wrong network can't be taken back from the phones that joined it.
 
+The last rule follows the people, not only the gym (`standing.ts`). The gym can move to somebody else within those 14 days,
+because our team hands it over or approves another claim, and whoever claimed it first stays on as an admin. So until the 14
+days are over:
+
+- The claimant waits, whoever owns the gym now.
+- So do all its admins and editors. A claim only approves itself at a gym that has none, so each of them was let in after it,
+  maybe by the claimant. We don't store by whom.
+- An owner who got the gym from our team or through a claim we approved can save at once. Their own editors wait with the rest.
+
+Whoever has to wait is no staff for the password either: they have to be at the gym and spend their allowance.
+
 It is read again under the gym's lock (`lockGymSettings`), so nobody saves at a gym that stopped being theirs a moment ago.
 
 `Gym.viewerCanShareGuestWifi` tells an app whether to show the form. It has its own resolver, outside `GYM_FIELDS` and
@@ -59,13 +70,20 @@ case too. Otherwise they would save over a network they never knew was there.
   linked to this gym now. Makers reuse serials, so the same serial at another gym or on another type says nothing.
 - **It is within 150 m of the gym's pin** (`PROXIMITY_MATCH_RADIUS_METERS`).
 
-The gym's own staff need neither. Our admins do.
+The phone can send at most 10 serials, so an app with more around it sends the nearest. The gym's own staff need neither, unless
+they still have to wait to save one. Our admins do.
 
 It is a mutation although it changes nothing at the gym: every read is counted, and no cache, URL or access log keeps one.
 
-**Every no is the same null**: the flag, a gym they can't see, no password, a block, not at the gym, too many gyms, and a
-password we can't decrypt. The answer never says which, so it is no help in trying again. Only a malformed request, somebody
-signed out and the limit per minute get an error.
+**Every no that has to do with the gym is the same null**: the flag, a gym they can't see, no password, a block, not at the gym,
+and a password we can't decrypt. The answer never says which, so it is no help in trying again.
+
+Errors are for what has nothing to do with it: a malformed request, somebody signed out, the limit per minute, and a used-up
+allowance (`RATE_LIMITED` with `retryAfterSeconds`) or one that can't be counted (`SERVICE_UNAVAILABLE`). The allowance is
+decided before anything looks at the password or at what the phone said, so both are the same with and without one.
+
+Staff hear more, because they can do something about it: `GYM_WIFI_PASSWORD_UNREADABLE` when theirs has to be saved again, and
+`SERVICE_UNAVAILABLE` while we have no usable key.
 
 ### A speed bump, not a lock
 
@@ -88,16 +106,19 @@ spend the last one:
 | Different gyms | 3 an hour, 5 a UTC day, 20 in any 30 days |
 | Tries, whatever the gym | 30 an hour |
 
-- An ask counts before it is judged. A wrong guess costs as much as a right one.
+- An ask counts before it is judged, so asking at the wrong gym costs as much as at the right one. More guesses at one gym
+  cost only tries. With 10 serials an ask that is 300 serials an hour, which is why the number of serials is low.
 - A gym that was counted costs nothing more in that window, so a climber can ask again where they are.
 - An ask that says nothing about where the phone is can't get a password, and costs nothing.
 - Staff spend nothing at their own gym.
+- Used up, it says when the climber can ask at that gym. The caps are public and the count is their own.
 - **It fails closed.** Without Redis nobody but staff gets a password.
 
 These are on top of the limits per minute: 60 reads of the name, 10 asks for the password, 10 saves and 10 removals.
 
 Redis holds the uuids of the gyms a climber asked at, for 30 days after the last ask. That is the only trace of it: no log, table
-or event says who read a password, because that would be a list of where climbers were.
+or event says who read a password, because that would be a list of where climbers were. Sentry traces every Redis command, and
+keeps only its name (`packages/backend/src/lib/redact-redis-spans.ts`).
 
 ## When it is deleted
 
@@ -122,7 +143,8 @@ A database backup from before still has the encrypted password until the backup 
 
 - **A table of its own**, `gym_guest_wifi`. Never add a column to `gyms`: whole-row reads, the gym MCP and the map would
   carry it. Never add it to `GYM_FIELDS`, `enrichGym` or `UpdateGymInput` either.
-- **Encrypted** with AES-256-GCM under a key of its own ([below](#the-key)). Only the reveal decrypts it.
+- **Encrypted** with AES-256-GCM under a key of its own ([below](#the-key)). Only the reveal decrypts it. The gym's uuid is
+  part of what is authenticated, so a ciphertext copied to another gym's row can't be read there. A gym's uuid never changes.
 - **No error repeats it.** GraphQL echoes what it can't parse or coerce, and an error keeps the whole document. So
   `packages/backend/src/graphql/guest-wifi-privacy.ts` replaces every such error of the save and the reveal with "Wi-Fi
   request could not be processed", on HTTP and on the socket, in the answer, the logs and Sentry. It keeps the code. That
@@ -151,7 +173,7 @@ Without a usable key the backend still starts. Saving a password answers `SERVIC
 keys: nobody can read the stored passwords without it.
 
 **Changing it** makes every stored password unreadable. Climbers get null, the log says `could not be decrypted` with the gym's
-uuid, and staff have to save theirs again. There is no second key to move over with.
+uuid, and staff who ask for theirs get `GYM_WIFI_PASSWORD_UNREADABLE` and have to save it again. There is no second key to move over with.
 
 ## The flag
 
@@ -170,9 +192,11 @@ keeps fresh.
 | `GYM_WIFI_NAME` | The name is empty, over 32 bytes or can't be used |
 | `GYM_WIFI_PASSWORD` | The password isn't 8 to 63 printable ASCII characters, is missing with `SHARED`, or came with another choice |
 | `GYM_HAS_NO_STAFF` | The gym is unclaimed, or listed by a climber |
-| `GYM_CLAIM_PROBATION` | The 14 days after the claim. `endsAt` says until when |
+| `GYM_CLAIM_PROBATION` | The 14 days after a claim that approved itself. `endsAt` says until when |
 | `FORBIDDEN` | They aren't staff of the gym. For removing: they can't edit the gym |
-| `SERVICE_UNAVAILABLE` | There is no usable key |
+| `GYM_WIFI_PASSWORD_UNREADABLE` | For staff: the stored password can't be decrypted any more. Save it again |
+| `RATE_LIMITED` | The climber's allowance is used up, or the limit per minute. `retryAfterSeconds` says until when |
+| `SERVICE_UNAVAILABLE` | For saving and for staff: there is no usable key. For climbers: Redis can't count the ask. Try again later |
 | `FEATURE_DISABLED` | The flag is off |
 
 ## Where it is

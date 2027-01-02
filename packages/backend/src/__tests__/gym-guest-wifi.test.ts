@@ -1,7 +1,7 @@
 import { inspect } from 'node:util';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { decryptWithSecret } from '@boardsesh/crypto';
+import { decryptGymWifiPassword } from '@boardsesh/crypto';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { logger } from '../utils/logger';
@@ -19,7 +19,6 @@ import {
   SSID,
   stored,
   tearDown,
-  TEST_SECRET,
   turn,
 } from './helpers/gym-guest-wifi-world';
 import { addAdmin, addPerson, code } from './helpers/gym-notice-world';
@@ -82,7 +81,7 @@ describe("saving a gym's guest Wi-Fi", () => {
     await save(gym.uuid, owner);
     const row = await stored(gym.id);
     expect(JSON.stringify(row)).not.toContain(PASSWORD);
-    expect(decryptWithSecret(TEST_SECRET, row!.passwordEncrypted!)).toBe(PASSWORD);
+    expect(decryptGymWifiPassword(row!.passwordEncrypted!, gym.uuid)).toBe(PASSWORD);
     expect(info).toHaveBeenCalledWith('[GymGuestWifi] Network saved', { gymUuid: gym.uuid });
     expect(inspect(info.mock.calls)).not.toContain(SSID);
   });
@@ -164,7 +163,7 @@ describe('what a network can be called and its password be', () => {
     ['spaces at both ends', ' abcd1234 '],
   ])('takes a password with %s, as it is', async (_what, password) => {
     await save(gym.uuid, owner, { password });
-    expect(decryptWithSecret(TEST_SECRET, (await stored(gym.id))!.passwordEncrypted!)).toBe(password);
+    expect(decryptGymWifiPassword((await stored(gym.id))!.passwordEncrypted!, gym.uuid)).toBe(password);
   });
 
   it.each([
