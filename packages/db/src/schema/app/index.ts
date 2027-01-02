@@ -90,6 +90,7 @@ export * from './climber-reports';
 export * from './beta-link-reports';
 export * from './comment-reports';
 export * from './gym-notices';
+export * from './gym-guest-wifi';
 export * from './referrals';
 export * from './contribution-points';
 export * from './user-board-levels';

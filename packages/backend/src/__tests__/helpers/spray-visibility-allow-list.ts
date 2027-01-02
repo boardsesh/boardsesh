@@ -180,6 +180,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
     'staff picker for gym picks. selectableGymBoard rejects spray before the playlist lookup, and it lists only lists public to a signed-out climber, never a climb.',
   'Query.gymNotice':
     "a gym's own short text and its dates. It reads no board, wall or climb row, and the seed posts no notice. gym-notices.test.ts pins who may read it.",
+  'Query.gymGuestWifi':
+    "the name of a gym's guest Wi-Fi network. It reads no board, wall or climb row, and the seed saves none. gym-guest-wifi.test.ts pins who may read it.",
   'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',
 
   // --- moderation queue -------------------------------------------------------

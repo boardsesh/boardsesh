@@ -38,6 +38,7 @@ import * as sharedClimbVideoWatches from '@boardsesh/graphql/operations/climb-vi
 import * as sharedClimberReports from '@boardsesh/graphql/operations/climber-reports';
 import * as sharedCommentReports from '@boardsesh/graphql/operations/comment-reports';
 import * as sharedBetaLinkReports from '@boardsesh/graphql/operations/beta-link-reports';
+import * as sharedGymGuestWifi from '@boardsesh/graphql/operations/gym-guest-wifi';
 import * as sharedGymNotices from '@boardsesh/graphql/operations/gym-notices';
 import * as sharedGymToday from '@boardsesh/graphql/operations/gym-today';
 import * as sharedUserBlocks from '@boardsesh/graphql/operations/user-blocks';
@@ -84,6 +85,7 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/climber-reports': sharedClimberReports,
   '@boardsesh/graphql/operations/comment-reports': sharedCommentReports,
   '@boardsesh/graphql/operations/beta-link-reports': sharedBetaLinkReports,
+  '@boardsesh/graphql/operations/gym-guest-wifi': sharedGymGuestWifi,
   '@boardsesh/graphql/operations/gym-notices': sharedGymNotices,
   '@boardsesh/graphql/operations/gym-today': sharedGymToday,
   '@boardsesh/graphql/operations/user-blocks': sharedUserBlocks,

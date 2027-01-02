@@ -117,3 +117,52 @@ export function getStravaCredentialsSecret(): string {
 
   return secret;
 }
+
+export const GYM_WIFI_ENV_VAR_NAME = 'GYM_WIFI_SECRET';
+
+/**
+ * The public development value in packages/backend/.env.development. Accepted
+ * only when NODE_ENV is 'development', like {@link MOONBOARD_DEV_KEY}.
+ */
+export const GYM_WIFI_DEV_KEY = 'dev-gym-wifi-key-change-me';
+
+/** The keys this package knows: no stored secret may share one with another kind. */
+const OTHER_KEYS = [
+  { name: ENV_VAR_NAME, devKey: DEFAULT_DEV_KEY },
+  { name: MOONBOARD_ENV_VAR_NAME, devKey: MOONBOARD_DEV_KEY },
+  { name: STRAVA_ENV_VAR_NAME, devKey: STRAVA_DEV_KEY },
+] as const;
+
+/**
+ * Get the secret for stored guest Wi-Fi passwords of gyms.
+ *
+ * Same fail-closed rules as {@link getStravaCredentialsSecret}: no fallback to
+ * any other key, no whitespace padding, and it must differ from every other key
+ * above and from all of their development values.
+ *
+ * @throws Error if the secret is missing, empty, padded with whitespace, equal
+ * to another credential key, or the public development value outside development
+ */
+export function getGymWifiSecret(): string {
+  const secret = process.env[GYM_WIFI_ENV_VAR_NAME];
+
+  if (!secret || secret.trim().length === 0) {
+    throw new Error(`${GYM_WIFI_ENV_VAR_NAME} environment variable is not set`);
+  }
+
+  if (secret !== secret.trim()) {
+    throw new Error(`${GYM_WIFI_ENV_VAR_NAME} must not start or end with whitespace`);
+  }
+
+  for (const { name, devKey } of OTHER_KEYS) {
+    if (secret === process.env[name] || secret === devKey) {
+      throw new Error(`${GYM_WIFI_ENV_VAR_NAME} must differ from ${name}`);
+    }
+  }
+
+  if (secret === GYM_WIFI_DEV_KEY && process.env.NODE_ENV !== 'development') {
+    throw new Error(`${GYM_WIFI_ENV_VAR_NAME} is the public development value; set a real key outside development`);
+  }
+
+  return secret;
+}

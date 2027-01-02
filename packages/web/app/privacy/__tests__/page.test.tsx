@@ -50,7 +50,7 @@ describe('privacy policy, videos on climbs', () => {
   it('says who watches, how long things are kept and what is stored about the rules', async () => {
     render(await PrivacyPolicyPage());
     expect(screen.getByRole('heading', { name: 'Videos you post' })).toBeTruthy();
-    expect(screen.getByText(/Last updated: January 1, 2027/)).toBeTruthy();
+    expect(screen.getByText(/Last updated: January 2, 2027/)).toBeTruthy();
     expect(
       screen.getByText(/anyone who can open the climb can watch it and see your name, even if your account is private/),
     ).toBeTruthy();
