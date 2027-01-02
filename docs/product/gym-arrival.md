@@ -51,8 +51,8 @@ for 5 seconds or more, still running or ended, and every box heard has been look
 up. Until then it may show the card, and nothing may act on its `switch` or `ask`.
 A box heard later unsettles it until the lookup answers, and so does the next
 opening. Two cases never settle: a scan cut short before 5 seconds (another scan
-took the radio), and a failed lookup with a serial in range that this phone
-doesn't know.
+took the radio), and a serial in range that nobody looked up and this phone
+doesn't know. The lookup asks about the strongest 20, and about none when it fails.
 
 ## What counts as being there
 

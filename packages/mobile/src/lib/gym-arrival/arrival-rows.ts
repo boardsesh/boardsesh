@@ -8,7 +8,7 @@ import {
   type QuickstartLookupState,
   type QuickstartRow,
 } from '../../components/board-discovery/quickstart-scan-rows';
-import type { QuickstartScanDevice } from '../ble/quickstart-scan-device';
+import type { QuickstartScanDevice, QuickstartSerialDevice } from '../ble/quickstart-scan-device';
 import {
   indexRecognizedBoardDevices,
   normalizeBoardDeviceId,
@@ -20,15 +20,26 @@ import { boardUuidOrNull } from '../boards/board-identity';
 export const ARRIVAL_MAX_SERIALS = 20;
 
 /**
- * Serials to look up: the strongest, sorted after the cut so the query's key is
- * steady. A box whose name says no board type is left out. Board makers reuse
- * each other's serials, and a scan nobody watches must not guess.
+ * The boxes a lookup can name. One whose name says no board type is left out:
+ * board makers reuse each other's serials, and a scan nobody watches must not guess.
  */
+const typedSerialBoxes = (devices: readonly QuickstartScanDevice[]): QuickstartSerialDevice[] =>
+  devices.filter((device): device is QuickstartSerialDevice => device.kind === 'serial' && device.boardType !== null);
+
+/** Serials to look up: the strongest, sorted after the cut so the query's key is steady. */
 export function serialsToLookUp(devices: readonly QuickstartScanDevice[]): string[] {
-  return devices
-    .flatMap((device) => (device.kind === 'serial' && device.boardType !== null ? [device.serial] : []))
+  return typedSerialBoxes(devices)
     .slice(0, ARRIVAL_MAX_SERIALS)
+    .map((device) => device.serial)
     .sort();
+}
+
+/** The boxes with a serial the server said nothing about: past the cut, or all of them when the lookup failed. */
+export function notLookedUp(
+  devices: readonly QuickstartScanDevice[],
+  lookup: QuickstartLookupState,
+): QuickstartSerialDevice[] {
+  return typedSerialBoxes(devices).slice(lookup === 'failed' ? 0 : ARRIVAL_MAX_SERIALS);
 }
 
 /**
@@ -58,8 +69,8 @@ export function isBoardHeard(
 }
 
 /**
- * Whether a box says a serial this phone doesn't know the board of. When the
- * lookup failed, such a box may be any board, the climber's own gym's too.
+ * Whether a box says a serial this phone doesn't know the board of. When nobody
+ * looked it up, such a box may be any board, the climber's own gym's too.
  */
 export function hasUnknownSerial(
   devices: readonly QuickstartScanDevice[],
@@ -90,18 +101,17 @@ export function buildArrivalRows({
   knownBoards: readonly UserBoard[];
 }): QuickstartRow[] {
   const recognizedById = indexRecognizedBoardDevices(recognizedDevices);
-  // With no signal (most gyms have a dead corner) the lookup can't answer, but
-  // this phone still knows the boxes it has connected to, whatever they say
-  // their serial is. Read as serial-less, they are named by their Bluetooth id.
-  const named =
-    lookup !== 'failed'
-      ? devices
-      : devices.map((device): QuickstartScanDevice => {
-          const recognized = recognizedById.get(normalizeBoardDeviceId(device.deviceId));
-          return device.kind === 'serial' && recognized !== undefined && recognized.boardType === device.boardType
-            ? { ...device, kind: 'bare_name', serial: null, boardType: recognized.boardType }
-            : device;
-        });
+  // With no signal (most gyms have a dead corner), or for a box past the cut, the
+  // lookup can't answer, but this phone still knows the boxes it has connected
+  // to, whatever they say their serial is. Read as serial-less, they are named by
+  // their Bluetooth id.
+  const unanswered = new Set<QuickstartScanDevice>(notLookedUp(devices, lookup));
+  const named = devices.map((device): QuickstartScanDevice => {
+    const recognized = unanswered.has(device) ? recognizedById.get(normalizeBoardDeviceId(device.deviceId)) : undefined;
+    return device.kind === 'serial' && recognized !== undefined && recognized.boardType === device.boardType
+      ? { ...device, kind: 'bare_name', serial: null, boardType: recognized.boardType }
+      : device;
+  });
   return buildQuickstartRows({
     devices: named,
     boards: lookupBoards,

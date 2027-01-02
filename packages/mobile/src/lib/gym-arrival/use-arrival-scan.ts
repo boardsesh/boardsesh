@@ -39,7 +39,7 @@ import { getCredentialGeneration } from '../privacy/privacy-cache';
 import { scheduleIdleTask } from '../schedule-idle-task';
 import { decideArrival } from './arrival-decision';
 import { placeOfActiveBoard } from './arrival-place';
-import { hasUnknownSerial, isBoardHeard } from './arrival-rows';
+import { hasUnknownSerial, isBoardHeard, notLookedUp } from './arrival-rows';
 import {
   ARRIVAL_MAX_AGE_MS,
   beginArrivalOpening,
@@ -64,7 +64,7 @@ function isEveryBoxNamed(
   devices: readonly QuickstartScanDevice[],
   recognizedDevices: RecognizedBoardDevices,
 ): boolean {
-  return lookup !== 'pending' && (lookup !== 'failed' || !hasUnknownSerial(devices, recognizedDevices));
+  return lookup !== 'pending' && !hasUnknownSerial(notLookedUp(devices, lookup), recognizedDevices);
 }
 
 /** When the scan behind the devices listened, and for which opening it counts. */

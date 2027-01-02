@@ -17,6 +17,7 @@ import {
   setUpArrivalRuntimeWorld,
   wait,
 } from './arrival-runtime-driver';
+import { ARRIVAL_MAX_SERIALS } from '../arrival-rows';
 import { clearArrival, getArrival, getArrivalVisit } from '../arrival-store';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, noteBleScanStarted } from '../../ble/ble-scan-slot';
@@ -209,6 +210,35 @@ describe('settled', () => {
     hear('333');
     await wait(SCAN_MS);
     expect(found()).toMatchObject({ outcome: 'switch', evidence: 'known_box', settled: false });
+  });
+
+  describe('with more boxes in range than one lookup asks about', () => {
+    const LEFT_OUT = '900';
+    async function hearTooMany() {
+      await open();
+      hear('222');
+      for (let serial = 401; serial < 401 + ARRIVAL_MAX_SERIALS - 1; serial += 1) {
+        hear(String(serial));
+      }
+      hear(LEFT_OUT);
+      await wait(SCAN_MS);
+      expect(world.lookups.at(-1)?.serials).toHaveLength(ARRIVAL_MAX_SERIALS);
+      expect(world.lookups.at(-1)?.serials).not.toContain(LEFT_OUT);
+    }
+
+    it('not while nobody knows the one left out', async () => {
+      await hearTooMany();
+      expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+    });
+
+    it('once this phone knows the one left out, which then counts as heard', async () => {
+      world.myBoards = [mine, secondAtB];
+      world.recognizedDevices = [
+        { deviceId: normalizeBoardDeviceId(`box-${LEFT_OUT}`), boardUuid: 'b2', boardType: 'kilter', savedAt: 1 },
+      ];
+      await hearTooMany();
+      expect(found()).toMatchObject({ outcome: 'ask', boards: [boardAtB, secondAtB], settled: true });
+    });
   });
 
   it('not on the next opening until its own scan has listened', async () => {
