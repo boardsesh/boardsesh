@@ -293,7 +293,7 @@ proof the join keeps the name only.
 
 What is left: someone proven to be in one gym who, within 15 minutes, is in the chain's
 other gym, where nothing tells the app so, and joins from the first one's page. A board
-heard there by its serial, later on, puts it right, unless it is the active one.
+heard there by its serial, later on, puts it right.
 
 **A serial teaches the rest.** When a settled scan proves by serial which gym it is, the
 access point the phone is on is kept for that gym, up to 12 a gym, if the climber has
@@ -301,8 +301,11 @@ joined its network. It is dropped from any other gym it was kept under, unless t
 is a duplicate listing or couldn't be read. At a gym with MoonBoards only, nothing is
 learned after the join, and an access point across the hall gives the card.
 
-At the climber's own gym it is learned at the join, not by serial: hearing the active
-board ends the scan before the Wi-Fi is read.
+The climber's own board teaches too. Hearing it ends the scan at once, and from then on
+the Wi-Fi says nothing about where they are. What was read is only kept for that board's
+gym, whenever it comes. It isn't when another board on their list, at another gym or none,
+fits what was heard, nor taken from another gym that may be the same place. A session or a
+board link that starts first ends it.
 
 A name or an access point that fits two gyms on the list names neither. If the gym
 changes its boxes, it is the card until they are learned.
