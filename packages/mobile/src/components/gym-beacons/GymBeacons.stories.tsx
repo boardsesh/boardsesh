@@ -97,6 +97,7 @@ const list = (name: string, props: Partial<GymBeaconsViewProps> = {}): Component
       status="idle"
       heardKeys={new Set()}
       trouble={null}
+      isSaving={false}
       onCheck={noop}
       onMove={noop}
       onRemove={noop}

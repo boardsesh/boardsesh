@@ -42,7 +42,7 @@ export const beaconKey = (kind: BeaconKind, identity: string): string => `${kind
 
 /** Things people carry or wear. They leave with them, so they can't say where a climber is. */
 const CARRIED =
-  /\b(?:iphone|ipad|macbook|airpods|(?:ear)?buds|headphones?|headset|(?:smart)?watch|fitbit|garmin|forerunner|f[eē]nix|whoop|oura|polar|coros|suunto|amazfit|mi band|smart band|pixel \d|galaxy [aszn]\d|w[hf]-1000x|hrm)/i;
+  /\b(?:(?:iphone|ipad|macbook|airpods|(?:ear)?buds|headphones?|headset|(?:smart)?watch|fitbit|garmin|forerunner|f[eē]nix|whoop|oura|polar|coros|suunto|amazfit|mi band|smart band|hrm)(?![a-z])|pixel \d|galaxy [aszn]\d|w[hf]-1000x)/i;
 
 /** How much a new reading counts. One reading jumps by 10 dB when somebody walks past. */
 const NEW_READING = 0.3;

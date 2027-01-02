@@ -19,7 +19,7 @@ vi.mock('../../ble/bluetooth-unavailable', () => ({ readBluetoothUnavailableReas
 vi.mock('../../ble/scan-options', () => ({ HIGH_POWER_BOARD_SCAN_OPTIONS: {} }));
 vi.mock('../../ble/use-ble-permissions', () => ({ requestBleRuntimePermissionStatus: async () => radio.permission }));
 
-import { appGoes, resetNative } from '../../../components/video-post/__tests__/fake-native';
+import { appGoes, native, resetNative } from '../../../components/video-post/__tests__/fake-native';
 import { claimBleScan, currentBleScanOwner, releaseBleScan } from '../../ble/ble-scan-slot';
 import { LISTENING_MS, REDRAW_MS, useDeviceListening } from '../use-device-listening';
 
@@ -93,19 +93,33 @@ describe('listening for devices', () => {
     const { result } = await listening();
     radio.send(null, tv());
     act(() => result.current.stop());
-    expect(result.current.status).toBe('over');
+    expect(result.current.status).toBe('stopped');
     expect(result.current.heard).toHaveLength(1);
   });
 
   it('stops when the app goes to the background and when the page goes', async () => {
     const { result, unmount } = await listening();
-    await appGoes('background');
-    expect(result.current.status).toBe('over');
+    appGoes('background');
+    expect(result.current.status).toBe('stopped');
+    appGoes('active');
     act(() => result.current.listen());
     await pass(0);
     unmount();
     expect(radio.stopDeviceScan).toHaveBeenCalledTimes(2);
     expect(currentBleScanOwner()).toBeNull();
+  });
+
+  it('goes on after Android’s permission dialog, which puts the app in the background', async () => {
+    const { result } = renderHook(() => useDeviceListening());
+    act(() => result.current.listen());
+    appGoes('background');
+    await pass(0);
+    expect(result.current.status).toBe('listening');
+    expect(radio.startDeviceScan).not.toHaveBeenCalled();
+    appGoes('active');
+    await pass(0);
+    expect(radio.startDeviceScan).toHaveBeenCalledTimes(1);
+    expect(native.appState.size).toBe(1);
   });
 
   it('never starts when the page went while the phone was asking for Bluetooth', async () => {

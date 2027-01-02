@@ -74,7 +74,7 @@ describe('what can be registered', () => {
         'JBL Headphones',
       ),
     ).toEqual([]);
-    expect(names(TV, 'Chromecast', 'Shelly Plug', 'LG webOS TV')).toHaveLength(4);
+    expect(names(TV, 'Chromecast', 'Shelly Plug', 'Polaris TV', 'Watchtower')).toHaveLength(5);
   });
 });
 

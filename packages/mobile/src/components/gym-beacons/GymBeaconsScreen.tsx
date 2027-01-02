@@ -65,7 +65,7 @@ function Closed() {
 
 function BeaconsForViewer({ gymUuid, viewerId }: { gymUuid: string; viewerId: string | null }) {
   const query = useGymBeacons(gymUuid, { viewerId });
-  const { data, isPending, refetch } = query;
+  const { data, refetch } = query;
   const offline = useOfflineQueryState(query);
   if (data) {
     return data.canManage ? <Beacons gymUuid={gymUuid} viewerId={viewerId} beacons={data.beacons} /> : <Closed />;
@@ -73,12 +73,10 @@ function BeaconsForViewer({ gymUuid, viewerId }: { gymUuid: string; viewerId: st
   if (offline.isBlocked && offline.reason) {
     return <OfflineState reason={offline.reason} onRetry={() => void refetch()} />;
   }
-  return isPending ? (
+  return (
     <View style={styles.loading}>
       <ActivityIndicator size="large" />
     </View>
-  ) : (
-    <Closed />
   );
 }
 
@@ -140,23 +138,28 @@ function Beacons({
         return;
       }
       setTrouble(null);
-      mutate(next, { onSuccess: close, onError: (error) => setTrouble(gymBeaconTrouble(error)) });
+      // Removing has no sheet of its own to close.
+      const onSuccess = next.do === 'remove' ? undefined : close;
+      mutate(next, { onSuccess, onError: (error) => setTrouble(gymBeaconTrouble(error)) });
     },
     [isOffline, mutate, close],
   );
   const move = useCallback((beacon: GymBeacon) => open({ kind: 'move', beacon }), [open]);
-  const remove = async (beacon: GymBeacon) => {
-    const isSure = await confirm({
-      title: t('mobile.gymBeacons.removeConfirm.title', { device: deviceTitle(beacon) }),
-      message: t('mobile.gymBeacons.removeConfirm.body'),
-      confirmLabel: t('mobile.gymBeacons.remove'),
-      cancelLabel: common('actions.cancel'),
-      destructive: true,
-    });
-    if (isSure) {
-      save({ do: 'remove', uuid: beacon.uuid });
-    }
-  };
+  const remove = useCallback(
+    async (beacon: GymBeacon) => {
+      const isSure = await confirm({
+        title: t('mobile.gymBeacons.removeConfirm.title', { device: deviceTitle(beacon) }),
+        message: t('mobile.gymBeacons.removeConfirm.body'),
+        confirmLabel: t('mobile.gymBeacons.remove'),
+        cancelLabel: common('actions.cancel'),
+        destructive: true,
+      });
+      if (isSure) {
+        save({ do: 'remove', uuid: beacon.uuid });
+      }
+    },
+    [confirm, t, common, deviceTitle, save],
+  );
 
   useHeaderActions({
     trailing: {
@@ -175,9 +178,10 @@ function Beacons({
         status={status}
         heardKeys={heardKeys}
         trouble={target ? null : trouble}
+        isSaving={isSaving}
         onCheck={listen}
         onMove={move}
-        onRemove={(beacon) => void remove(beacon)}
+        onRemove={remove}
       />
       {target ? (
         <GymBeaconSheet

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getRandomBytes } from 'expo-crypto';
+import { PostHogMaskView } from 'posthog-react-native';
 import { createBoardseshBeaconUid } from '@boardsesh/gym-beacons';
 import { androidHidesBeacons } from '../../lib/gym-beacons/android-hides-beacons';
 import type { GymBeacon } from '../../lib/gym-beacons/gym-beacon-requests';
@@ -114,22 +115,24 @@ export function GymBeaconSheet({
       const isUnchanged = moved !== null && place === placeOf(moved);
       return {
         header: (
-          <SheetTopBar
-            title={deviceTitle(placed)}
-            leading={{
-              kind: moved ? 'cancel' : 'back',
-              onPress: moved ? onClose : backToListening,
-              disabled: isSaving,
-            }}
-            trailing={{
-              label: moved ? t('mobile.gymBeacons.place.save') : t('mobile.gymBeacons.place.add'),
-              kind: 'confirm',
-              prominent: true,
-              onPress: save,
-              disabled: place === null || isUnchanged,
-              loading: isSaving,
-            }}
-          />
+          <PostHogMaskView>
+            <SheetTopBar
+              title={deviceTitle(placed)}
+              leading={{
+                kind: moved ? 'cancel' : 'back',
+                onPress: moved ? onClose : backToListening,
+                disabled: isSaving,
+              }}
+              trailing={{
+                label: moved ? t('mobile.gymBeacons.place.save') : t('mobile.gymBeacons.place.add'),
+                kind: 'confirm',
+                prominent: true,
+                onPress: save,
+                disabled: place === null || isUnchanged,
+                loading: isSaving,
+              }}
+            />
+          </PostHogMaskView>
         ),
         body: (
           <BeaconPlaceStep

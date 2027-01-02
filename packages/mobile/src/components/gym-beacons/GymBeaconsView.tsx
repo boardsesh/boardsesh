@@ -25,9 +25,11 @@ export type GymBeaconsViewProps = {
   /** `beaconKey` of everything this phone heard in it. */
   heardKeys: ReadonlySet<string>;
   trouble: BeaconChangeTrouble | null;
+  /** One change at a time. */
+  isSaving: boolean;
   onCheck: () => void;
   onMove: (beacon: GymBeacon) => void;
-  onRemove: (beacon: GymBeacon) => void;
+  onRemove: (beacon: GymBeacon) => void | Promise<void>;
 };
 
 function checkOf(beacon: GymBeacon, status: ListeningStatus, heardKeys: ReadonlySet<string>): BeaconCheck {
@@ -43,25 +45,32 @@ export function GymBeaconsView({
   status,
   heardKeys,
   trouble,
+  isSaving,
   onCheck,
   onMove,
   onRemove,
 }: GymBeaconsViewProps) {
   const { t } = useTranslation('boards');
   const troubleWords = useTroubleWords();
+  const error = (
+    <InlineSheetError message={trouble && troubleWords[trouble]} visible={trouble !== null} scope="gym-beacons" />
+  );
   if (beacons.length === 0) {
     return (
-      <EmptyState
-        size="screen"
-        icon="bluetooth"
-        title={t('mobile.gymBeacons.empty.title')}
-        body={t('mobile.gymBeacons.empty.body')}
-      />
+      <>
+        {error}
+        <EmptyState
+          size="screen"
+          icon="bluetooth"
+          title={t('mobile.gymBeacons.empty.title')}
+          body={t('mobile.gymBeacons.empty.body')}
+        />
+      </>
     );
   }
   return (
     <CompFormScroll testID="gym-beacons">
-      <InlineSheetError message={trouble && troubleWords[trouble]} visible={trouble !== null} scope="gym-beacons" />
+      {error}
       <PostHogMaskView>
         <InsetGroupedList>
           {beacons.map((beacon) => (
@@ -69,6 +78,7 @@ export function GymBeaconsView({
               key={beacon.uuid}
               beacon={beacon}
               check={checkOf(beacon, status, heardKeys)}
+              isSaving={isSaving}
               onMove={onMove}
               onRemove={onRemove}
             />

@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GymBeacon } from '../../lib/gym-beacons/gym-beacon-requests';
 import type { GymBeaconTrouble } from '../../lib/gym-beacons/gym-beacon-trouble';
@@ -35,7 +36,10 @@ export function useStrengthWords(): Record<RssiStrength, string> {
 /** What a device is called on screen. A beacon without a name goes by the end of its ID, which is the part that differs. */
 export function useDeviceTitle(): (device: GymBeacon | HeardDevice) => string {
   const { t } = useTranslation('boards');
-  return ({ kind, identity, deviceName }) =>
-    deviceName ??
-    (kind === 'NAME' || kind === 'name' ? identity : t('mobile.gymBeacons.beacon', { end: identity.slice(-4) }));
+  return useCallback(
+    ({ kind, identity, deviceName }) =>
+      deviceName ??
+      (kind === 'NAME' || kind === 'name' ? identity : t('mobile.gymBeacons.beacon', { end: identity.slice(-4) })),
+    [t],
+  );
 }

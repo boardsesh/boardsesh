@@ -22,8 +22,9 @@ import { useDeviceTitle, useStrengthWords } from './beacon-words';
 import { isListeningBlock } from './GymBeaconsView';
 import { ListeningBlockNotice } from './ListeningBlockNotice';
 
-const DeviceList = BottomSheetFlatList as ComponentType<FlatListProps<HeardDevice>>;
-const deviceKey = (device: HeardDevice) => device.key;
+type DeviceCell = { device: HeardDevice; position: GroupedCellPosition };
+const DeviceList = BottomSheetFlatList as ComponentType<FlatListProps<DeviceCell>>;
+const cellKey = ({ device }: DeviceCell) => device.key;
 
 export type BeaconListenStepProps = {
   status: ListeningStatus;
@@ -50,17 +51,15 @@ export const BeaconListenStep = memo(function BeaconListenStep({
 }: BeaconListenStepProps) {
   const { t } = useTranslation('boards');
   const bottomInset = useWindowBottomInset();
-  const count = devices.length;
-  const renderDevice = useCallback<NonNullable<FlatListProps<HeardDevice>['renderItem']>>(
-    ({ item, index }) => (
-      <HeardDeviceRow
-        device={item}
-        position={groupedCellPosition(index, count)}
-        isAdded={registered.has(item.key)}
-        onPick={onPick}
-      />
+  const cells = useMemo<DeviceCell[]>(
+    () => devices.map((device, index) => ({ device, position: groupedCellPosition(index, devices.length) })),
+    [devices],
+  );
+  const renderDevice = useCallback<NonNullable<FlatListProps<DeviceCell>['renderItem']>>(
+    ({ item: { device, position } }) => (
+      <HeardDeviceRow device={device} position={position} isAdded={registered.has(device.key)} onPick={onPick} />
     ),
-    [count, registered, onPick],
+    [registered, onPick],
   );
   const content = useMemo(() => ({ paddingBottom: bottomInset + spacing[4] }), [bottomInset]);
   return (
@@ -68,8 +67,9 @@ export const BeaconListenStep = memo(function BeaconListenStep({
       <DeviceList
         style={styles.list}
         contentContainerStyle={content}
-        data={devices as HeardDevice[]}
-        keyExtractor={deviceKey}
+        data={cells}
+        extraData={registered}
+        keyExtractor={cellKey}
         renderItem={renderDevice}
         ListHeaderComponent={
           <View style={styles.header}>
@@ -94,12 +94,12 @@ export const BeaconListenStep = memo(function BeaconListenStep({
                 </Text>
               </View>
             ) : null}
-            {status === 'over' && count === 0 ? (
+            {status === 'over' && devices.length === 0 ? (
               <Text variant="subheadline" tone="secondary" style={styles.centered}>
                 {t('mobile.gymBeacons.listen.none')}
               </Text>
             ) : null}
-            {status === 'over' ? (
+            {status === 'over' || status === 'stopped' ? (
               <Button
                 title={t('mobile.gymBeacons.listen.again')}
                 variant="tonal"
@@ -122,17 +122,18 @@ export const BeaconListenStep = memo(function BeaconListenStep({
   );
 });
 
-const HeardDeviceRow = memo(function HeardDeviceRow({
-  device,
-  position,
-  isAdded,
-  onPick,
-}: {
-  device: HeardDevice;
-  position: GroupedCellPosition;
-  isAdded: boolean;
-  onPick: (device: HeardDevice) => void;
-}) {
+type HeardDeviceRowProps = DeviceCell & { isAdded: boolean; onPick: (device: HeardDevice) => void };
+
+/** Every redraw brings new objects, twice a second. The signal only shows as one of three words. */
+const isDrawnTheSame = (before: HeardDeviceRowProps, after: HeardDeviceRowProps): boolean =>
+  before.device.key === after.device.key &&
+  before.device.deviceName === after.device.deviceName &&
+  classifyRssiStrength(before.device.rssi) === classifyRssiStrength(after.device.rssi) &&
+  before.position === after.position &&
+  before.isAdded === after.isAdded &&
+  before.onPick === after.onPick;
+
+const HeardDeviceRow = memo(function HeardDeviceRow({ device, position, isAdded, onPick }: HeardDeviceRowProps) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
   const title = useDeviceTitle()(device);
@@ -161,7 +162,7 @@ const HeardDeviceRow = memo(function HeardDeviceRow({
       />
     </InsetGroupedCell>
   );
-});
+}, isDrawnTheSame);
 
 const styles = StyleSheet.create({
   list: { flex: 1 },

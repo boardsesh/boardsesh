@@ -18,7 +18,7 @@ import { Text } from '../Text';
 export type BeaconPlace = string;
 export const RECEPTION: BeaconPlace = 'reception';
 
-type PlaceRow = { place: BeaconPlace; board: DiscoveryBoardItem | null };
+type PlaceRow = { place: BeaconPlace; board: DiscoveryBoardItem | null; position: GroupedCellPosition };
 const PlaceList = BottomSheetFlatList as ComponentType<FlatListProps<PlaceRow>>;
 const placeKey = (row: PlaceRow) => row.place;
 
@@ -41,20 +41,17 @@ export const BeaconPlaceStep = memo(function BeaconPlaceStep({
   const { t } = useTranslation('boards');
   const bottomInset = useWindowBottomInset();
   const rows = useMemo<PlaceRow[]>(
-    () => [{ place: RECEPTION, board: null }, ...boards.map((board) => ({ place: board.key, board }))],
+    () =>
+      [null, ...boards].map((board, index) => ({
+        place: board?.key ?? RECEPTION,
+        board,
+        position: groupedCellPosition(index, boards.length + 1),
+      })),
     [boards],
   );
   const renderPlace = useCallback<NonNullable<FlatListProps<PlaceRow>['renderItem']>>(
-    ({ item, index }) => (
-      <PlaceChoiceRow
-        row={item}
-        position={groupedCellPosition(index, rows.length)}
-        isChosen={item.place === chosen}
-        onChoose={onChoose}
-      />
-    ),
-    // `rows` is the data itself; its count decides each row's corners.
-    [rows, chosen, onChoose],
+    ({ item }) => <PlaceChoiceRow row={item} isChosen={item.place === chosen} onChoose={onChoose} />,
+    [chosen, onChoose],
   );
   const content = useMemo(() => ({ paddingBottom: bottomInset + spacing[4] }), [bottomInset]);
   return (
@@ -85,13 +82,11 @@ export const BeaconPlaceStep = memo(function BeaconPlaceStep({
 });
 
 const PlaceChoiceRow = memo(function PlaceChoiceRow({
-  row: { place, board },
-  position,
+  row: { place, board, position },
   isChosen,
   onChoose,
 }: {
   row: PlaceRow;
-  position: GroupedCellPosition;
   isChosen: boolean;
   onChoose: (place: BeaconPlace) => void;
 }) {

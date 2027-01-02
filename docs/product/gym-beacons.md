@@ -74,7 +74,7 @@ server says yes (`Gym.viewerCanManageGymBeacons`).
   background. It never starts by itself on the list, only in the Add sheet or after a tap.
 - **What it hears stays on the phone** until staff add something. It is in no event, no log and no screen recording.
 - **Set up a new beacon** gives an ID of ours to paste into the beacon maker's app.
-- **The check** listens once for all saved devices and says "Heard now" or, when the time is up, "Not heard".
+- **The check** listens once for all saved devices and says "Heard now". "Not heard" only comes after the whole 30 seconds.
 - **Android 12 and newer** drop beacons before a build that promises not to work out a location from Bluetooth sees them
   (`androidHidesBeacons`). The sheet says so. Names, such as a TV's, still come through.
 

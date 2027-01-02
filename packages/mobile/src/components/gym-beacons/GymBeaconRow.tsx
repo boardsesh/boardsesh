@@ -20,13 +20,15 @@ export type BeaconCheck = 'heard' | 'notHeard' | null;
 export const GymBeaconRow = memo(function GymBeaconRow({
   beacon,
   check,
+  isSaving,
   onMove,
   onRemove,
 }: {
   beacon: GymBeacon;
   check: BeaconCheck;
+  isSaving: boolean;
   onMove: (beacon: GymBeacon) => void;
-  onRemove: (beacon: GymBeacon) => void;
+  onRemove: (beacon: GymBeacon) => void | Promise<void>;
 }) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
@@ -40,8 +42,14 @@ export const GymBeaconRow = memo(function GymBeaconRow({
     ? t('mobile.gymBeacons.nextTo', { board: beacon.board.name })
     : t('mobile.gymBeacons.atReception');
   const menu: AppMenuAction[] = [
-    { label: t('mobile.gymBeacons.move'), systemIcon: 'arrow.left.arrow.right' },
-    { label: t('mobile.gymBeacons.remove'), systemIcon: 'minus.circle', destructive: true, dividerBefore: true },
+    { label: t('mobile.gymBeacons.move'), systemIcon: 'arrow.left.arrow.right', disabled: isSaving },
+    {
+      label: t('mobile.gymBeacons.remove'),
+      systemIcon: 'minus.circle',
+      destructive: true,
+      dividerBefore: true,
+      disabled: isSaving,
+    },
   ];
   return (
     <ArtRow
@@ -83,7 +91,7 @@ export const GymBeaconRow = memo(function GymBeaconRow({
             anchorSize={BOARD_MENU_BUTTON_SIZE}
             accessibilityLabel={t('mobile.gymBeacons.options', { device: title })}
             actions={menu}
-            onSelectIndex={(index) => (index === 0 ? onMove(beacon) : onRemove(beacon))}
+            onSelectIndex={(index) => void (index === 0 ? onMove(beacon) : onRemove(beacon))}
           />
         </View>
       }

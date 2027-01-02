@@ -268,8 +268,8 @@ export const controls = {
   AppMenu: {
     AppMenu: ({ actions, accessibilityLabel, onSelectIndex }: AppMenuProps) => (
       <div role="menu" aria-label={accessibilityLabel}>
-        {actions.map(({ label }, index) => (
-          <button key={label} role="menuitem" onClick={() => onSelectIndex(index)}>
+        {actions.map(({ label, disabled }, index) => (
+          <button key={label} role="menuitem" disabled={disabled} onClick={() => onSelectIndex(index)}>
             {label}
           </button>
         ))}
