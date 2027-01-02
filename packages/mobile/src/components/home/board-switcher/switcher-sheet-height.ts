@@ -15,6 +15,8 @@ const SHARE_OF_WINDOW = 0.57;
 const MOST_OF_WINDOW = 0.9;
 /** The gym's name and "Your other boards": a line of 22 each, with their padding. */
 const HEADINGS_HEIGHT = 46 + 54;
+/** How much of the first other board always shows. Its heading alone reads as an empty list. */
+const FIRST_ROW_SHARE = 0.75;
 /** What @expo/ui puts above the content on iOS. */
 const IOS_HANDLE_HEIGHT = 16;
 /** From iOS 26 a sheet below its large height floats this far from the screen's edges, drawn smaller to fit. */
@@ -22,7 +24,12 @@ const IOS_FLOATING_MARGIN = 8;
 
 function opensAt(window: Window, handleHeight: number, bottomInset: number): number {
   const toTheOtherBoards =
-    handleHeight + SHEET_TOP_BAR_HEIGHT + HEADINGS_HEIGHT + coversHeightFor(window.width) + bottomInset;
+    handleHeight +
+    SHEET_TOP_BAR_HEIGHT +
+    HEADINGS_HEIGHT +
+    coversHeightFor(window.width) +
+    FIRST_ROW_SHARE * SWITCHER_ROW_HEIGHT +
+    bottomInset;
   return Math.min(Math.max(window.height * SHARE_OF_WINDOW, toTheOtherBoards), window.height * MOST_OF_WINDOW);
 }
 

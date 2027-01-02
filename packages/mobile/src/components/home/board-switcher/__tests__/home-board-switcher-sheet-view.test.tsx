@@ -275,7 +275,9 @@ it('opens higher in a short window, where the climber’s other boards would be 
   // A phone on its side only has room for the large height.
   expect(switcherDetent({ width: 874, height: 402 }, 21)).toBeNull();
   const listIn = (width: number, height: number) => switcherListMaxHeight({ width, height }, 24, 56);
-  expect(listIn(411, 731) + 48 + 56 + 24).toBe(Math.round(731 * 0.57));
+  expect(listIn(411, 915) + 48 + 56 + 24).toBe(Math.round(915 * 0.57));
+  // A short phone opens further, for most of the first other board and not only its heading.
+  expect(listIn(411, 731) + 48 + 56 + 24).toBe(460);
   // On its side, half of a split screen, and a strip that has no room for more than two rows.
   expect(listIn(915, 412)).toBeGreaterThan(226);
   expect(listIn(411, 300)).toBeGreaterThanOrEqual(136);
