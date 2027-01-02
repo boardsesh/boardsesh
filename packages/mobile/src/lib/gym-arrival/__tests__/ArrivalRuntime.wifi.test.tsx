@@ -20,12 +20,12 @@ import {
 import { MIN_TRUSTED_LISTEN_MS } from '../../ble/recent-board-scan';
 import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
 import { gymBoardsQueryKey } from '../../graphql/query-keys';
-import { getCredentialGeneration } from '../../privacy/privacy-cache';
+import { getCredentialGeneration, invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import { getArrivalVisit, isShownToBeAt } from '../arrival-store';
 import { forgetGymWifi, matchCurrentWifi, rememberGymWifi } from '../gym-wifi-memory';
 import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
 import { WIFI_ANSWER_TIMEOUT_MS } from '../use-arrival-wifi';
-import { location, server, track, wifiNetwork, world } from './arrival-runtime-harness';
+import { location, radio, server, track, wifiNetwork, world } from './arrival-runtime-harness';
 import { GYM_A, GYM_B, NO_GYM, testBoard } from './arrival-test-boards';
 
 setUpArrivalRuntimeWorld();
@@ -265,6 +265,81 @@ describe('an access point kept under the wrong gym', () => {
     hearBox(MOONBOARD_BOX);
     await wait(SCAN_MS);
     expect(location.getCurrentPositionAsync).toHaveBeenCalled();
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: true });
+  });
+});
+
+describe('with the climber’s own board heard', () => {
+  const GYM_C = { gymUuid: 'gym-c', gymName: 'Charlie', latitude: 51.53, longitude: -0.1 };
+
+  it('learns an access point nobody has seen, though the scan ended first and the answer came after', async () => {
+    onGymWifi({ gymUuid: 'gym-a', accessPoint: AP_ELSEWHERE });
+    serverKnows(GYM_A, [mine]);
+    let answer: () => void = () => {};
+    server.gymBoards.mockReturnValue(new Promise((resolve) => (answer = () => resolve([mine]))));
+    await open();
+    hear('111');
+    await wait(0);
+    expect(radio.stopDeviceScan).toHaveBeenCalled();
+    expect(getArrivalVisit('me')).toMatchObject({ place: { gymUuid: 'gym-a' } });
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ isKnownAccessPoint: false });
+    answer();
+    await wait(0);
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-a', isKnownAccessPoint: true });
+    expect(found()).toBeNull();
+  });
+
+  it('finds nothing by an access point seen at another gym, which is taken from there', async () => {
+    onGymWifi({ gymUuid: 'gym-c' });
+    serverKnows(GYM_C, [testBoard('c1', GYM_C)]);
+    await open();
+    hear('111');
+    await wait(SCAN_MS);
+    expect(server.gym).toHaveBeenCalledExactlyOnceWith('gym-c');
+    expect(found()).toBeNull();
+    expect(getArrivalVisit('me')).toMatchObject({ place: { gymUuid: 'gym-a' } });
+    await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: false });
+  });
+
+  it.each([
+    [
+      'its gym has no position to tell the two apart by',
+      () => {
+        world.activeBoard = { ...mine, latitude: null, longitude: null };
+        world.myBoards = [];
+      },
+    ],
+    [
+      'another of their boards, somewhere else, is heard too',
+      () => void (world.myBoards = [mine, testBoard('home', NO_GYM, { serialNumber: '111' })]),
+    ],
+    [
+      'only its Bluetooth id is known',
+      () => {
+        world.activeBoard = { ...mine, serialNumber: null };
+        world.myBoards = [world.activeBoard];
+        world.recognizedDevices = [
+          { deviceId: normalizeBoardDeviceId('box-111'), boardUuid: 'mine', boardType: 'kilter', savedAt: 1 },
+        ];
+      },
+    ],
+    [
+      'the climber signs out meanwhile',
+      () => {
+        server.gymBoards.mockImplementation(async () => {
+          invalidateCredentialSnapshots();
+          return [];
+        });
+      },
+    ],
+  ])('moves nothing when %s', async (_name, arrange) => {
+    onGymWifi({ gymUuid: 'gym-c' });
+    serverKnows(GYM_C, [testBoard('c1', GYM_C)]);
+    arrange();
+    await open();
+    hear('111');
+    await wait(SCAN_MS);
+    expect(found()).toBeNull();
     await expect(matchCurrentWifi('me')).resolves.toMatchObject({ gymUuid: 'gym-c', isKnownAccessPoint: true });
   });
 });

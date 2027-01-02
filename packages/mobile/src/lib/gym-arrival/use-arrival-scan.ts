@@ -16,7 +16,8 @@
 //   - A box with no serial, or no board named at all, also reads the position once
 //     (use-arrival-gps.ts). A serial's answer never waits for it.
 //   - On an iPhone it also asks which known gym Wi-Fi the phone is on
-//     (use-arrival-wifi.ts). A serial's answer never waits for it.
+//     (use-arrival-wifi.ts). A serial's answer never waits for it. With the climber's
+//     own board heard it names no gym any more, and only learns from that board.
 //   - What it finds early is a guess: `settled` says when the scan has listened for
 //     5 seconds and every box heard is looked up, and nothing may act before that.
 //   - Unmounting (sign-out, another account, a kill switch) takes the finding down.
@@ -41,7 +42,7 @@ import { useBoardScan } from '../ble/use-board-scan';
 import { useActiveBoard } from '../graphql/use-active-board';
 import { scheduleIdleTask } from '../schedule-idle-task';
 import { decideArrival, type ArrivalWifiGym } from './arrival-decision';
-import { isSamePlace, placeOfActiveBoard, placeOfBoard } from './arrival-place';
+import { isKnownToBeApart, isSamePlace, placeOfActiveBoard, placeOfBoard, type ArrivalPlace } from './arrival-place';
 import { isOutOfReach } from './arrival-gyms';
 import { gymBySerial, presenceAt } from './arrival-presence';
 import { hasUnknownSerial, isBoardHeard, positionNeed } from './arrival-rows';
@@ -191,15 +192,13 @@ export function useArrivalScan(userId: string): void {
   }, [isActiveBoardHeard, activeBoard, devices, rows]);
 
   const {
-    gym: wifiGym,
-    isPending: isWifiPending,
+    gym: networkGym,
+    isPending: isNetworkPending,
     learnFrom,
-  } = useArrivalWifi({
-    userId,
-    opening,
-    enabled: isCurrentRun && mayListen && !isActiveBoardHeard,
-    knownBoards,
-  });
+  } = useArrivalWifi({ userId, opening, enabled: isCurrentRun && mayListen, knownBoards });
+  // The climber's own board has the last word on where they are, and waits for nothing.
+  const wifiGym = isActiveBoardHeard ? null : networkGym;
+  const isWifiPending = isNetworkPending && !isActiveBoardHeard;
 
   // A gym known by its Wi-Fi counts as a first box: its boards may say no serial.
   const hasFirstSign = isCurrentRun && isScanning && (devices.length > 0 || wifiGym !== null);
@@ -296,17 +295,38 @@ export function useArrivalScan(userId: string): void {
       return;
     }
     // The gym the Wi-Fi names may be out of reach, or be listed twice. Then nothing is moved.
+    const isListedTwice = (gym: ArrivalPlace) => {
+      if (!isActiveBoardHeard) {
+        return heard.some((row) => row.kind === 'board' && isSamePlace(placeOfBoard(row.board), gym));
+      }
+      // The active board can come without its position.
+      const activePlace = placeOfActiveBoard(activeBoard, myBoards);
+      return activePlace === null || !isKnownToBeApart(activePlace, gym);
+    };
     const isUnsure =
-      wifi !== null &&
-      (wifi.gymUuid === serialGymUuid
-        ? wifi.isOutOfReach
-        : heard.some(
-            (row) => row.kind === 'board' && isSamePlace(placeOfBoard(row.board), { ...wifi, boardUuid: null }),
-          ));
-    if (!isUnsure) {
+      networkGym !== null &&
+      (networkGym.gymUuid === serialGymUuid
+        ? position !== null && isOutOfReach(position, networkGym)
+        : isListedTwice({ ...networkGym, boardUuid: null }));
+    // `heard` is the active board alone then, and serials are used twice.
+    const isOtherBoardHeard =
+      isActiveBoardHeard &&
+      myBoards.some((board) => board.gymUuid !== serialGymUuid && isBoardHeard(board, devices, recognizedDevices));
+    if (!isUnsure && !isOtherBoardHeard) {
       learnFrom(serialGymUuid);
     }
-  }, [serialGymUuid, learnFrom, wifi, heard]);
+  }, [
+    serialGymUuid,
+    learnFrom,
+    networkGym,
+    position,
+    heard,
+    isActiveBoardHeard,
+    activeBoard,
+    myBoards,
+    devices,
+    recognizedDevices,
+  ]);
 
   const hasAnswer = isActiveBoardHeard || (lookup !== 'pending' && (!isScanning || holdIsOver));
   useEffect(() => {
