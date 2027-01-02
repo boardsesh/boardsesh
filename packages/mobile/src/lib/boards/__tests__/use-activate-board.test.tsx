@@ -182,7 +182,7 @@ describe('useActivateBoard', () => {
     });
     const result = activate({ writeFailure: 'rethrow' });
 
-    await expect(result.current(BOARD)).resolves.toBeUndefined();
+    await expect(result.current(BOARD)).resolves.toBe(true);
     expect(reportErrorMock).toHaveBeenCalled();
     expect(adoptFoundBoardMock).toHaveBeenCalled();
   });
@@ -447,7 +447,7 @@ describe('refused board activation', () => {
     const { result } = renderHook(() =>
       useActivateBoard({ source: 'onboarding', returnTo: '/(tabs)/climbs', onBound }),
     );
-    await act(async () => result.current(BOARD));
+    await act(async () => expect(await result.current(BOARD)).toBe(false));
     expect(adoptFoundBoardMock).not.toHaveBeenCalled();
     expect(markOnboardingSeenMock).not.toHaveBeenCalled();
     expect(trackMock).not.toHaveBeenCalled();

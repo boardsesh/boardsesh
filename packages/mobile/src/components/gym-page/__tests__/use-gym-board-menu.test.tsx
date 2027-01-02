@@ -52,6 +52,7 @@ vi.mock('../../../lib/boards/use-activate-board', () => ({
     async (board: UserBoard) => {
       did.bind(board, offersDownload);
       await onBound?.(board, { pickSource: undefined, followed: false });
+      return true;
     },
 }));
 

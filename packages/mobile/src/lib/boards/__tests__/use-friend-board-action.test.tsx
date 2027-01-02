@@ -7,6 +7,10 @@ import type { FriendBoard, FriendBoardAccess, UserBoard } from '@boardsesh/share
 
 const activateMock = vi.hoisted(() => vi.fn(async (_board: UserBoard, _pick?: unknown) => true));
 const homePicker = vi.hoisted(() => ({ isFromHome: false, isInSession: false }));
+const ownBoards = vi.hoisted(() => ({
+  data: undefined as { boards: UserBoard[] } | undefined,
+  askedWith: [] as unknown[],
+}));
 const activateOptionsSeen = vi.hoisted(() => ({ value: undefined as Record<string, unknown> | undefined }));
 const followMock = vi.hoisted(() => vi.fn(async (_board: UserBoard): Promise<unknown> => true));
 const offerDownloadMock = vi.hoisted(() => vi.fn(async (_board: UserBoard) => {}));
@@ -30,6 +34,10 @@ vi.mock('../use-picker-activation', () => ({
   },
 }));
 vi.mock('../../graphql/hooks', () => ({
+  useMyBoards: (...args: unknown[]) => {
+    ownBoards.askedWith = args;
+    return { data: ownBoards.data };
+  },
   useFollowBoard: (options: typeof followOptionsSeen.value) => {
     followOptionsSeen.value = options;
     return { mutateAsync: followMock };
@@ -126,6 +134,7 @@ describe('useFriendBoardAction', () => {
     Object.assign(homePicker, { isFromHome: false, isInSession: false });
     followMock.mockResolvedValue(true);
     accessMock.mockResolvedValue(true);
+    ownBoards.data = undefined;
     connectivity.effectiveOffline = false;
   });
 
@@ -154,7 +163,16 @@ describe('useFriendBoardAction', () => {
     expect(adoptOptionsSeen.value).toEqual({ follow: false, offerOffline: false });
   });
 
-  it('saves and reports nothing when the pick was dropped', async () => {
+  it('knows the gyms of the boards the picker has loaded, and never asks for them', () => {
+    render();
+    expect(activateOptionsSeen.value).toMatchObject({ knownBoards: [] });
+    ownBoards.data = { boards: [BOARD] };
+    render();
+    expect(activateOptionsSeen.value).toMatchObject({ knownBoards: [BOARD] });
+    expect(ownBoards.askedWith).toEqual([{ includeUnfinishedSprayWalls: true }, { enabled: false }]);
+  });
+
+  it('saves and reports nothing when the pick was dropped or refused', async () => {
     activateMock.mockResolvedValue(false);
     const onBound = vi.fn(async () => {});
     const { hook } = render({ onBound });

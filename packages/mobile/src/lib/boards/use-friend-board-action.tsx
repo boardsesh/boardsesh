@@ -26,10 +26,11 @@ import {
   type FriendBoardAccessError,
 } from '../../components/board-discovery/FriendBoardAccessSheet';
 import { useToast } from '../../providers/toast-provider';
-import { useFollowBoard } from '../graphql/hooks';
+import { useFollowBoard, useMyBoards } from '../graphql/hooks';
 import { useActiveBoard } from '../graphql/use-active-board';
 import { FRIENDS_BOARDS_QUERY_KEY } from '../graphql/hooks/use-friends-boards';
 import { useResourceAccessAction } from '../graphql/hooks/use-resource-privacy';
+import { MY_BOARDS_WITH_IMPORTS_INPUT } from '../graphql/query-keys';
 import { readGraphqlRateLimit } from '../graphql/extract-error-message';
 import { useAdoptFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { getConnectivitySnapshot } from '../connectivity/connectivity-store';
@@ -112,9 +113,11 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
   // adoption is off (it never follows a private board), so the bind can't say
   // whether the board was saved; the pick is reported once the save settles.
   const { data: activeBoard } = useActiveBoard();
+  // The picker's own list, for the gym of a stored board that lost it. Never asked for here: it is there or it isn't.
+  const { data: ownBoards } = useMyBoards(MY_BOARDS_WITH_IMPORTS_INPUT, { enabled: false });
   const activate = usePickerActivation({
     activeBoard: activeBoard ?? null,
-    knownBoards: NO_BOARDS,
+    knownBoards: ownBoards?.boards ?? NO_BOARDS,
     returnTo,
     adopt: false,
     recognizesHeldBox: false,

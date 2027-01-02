@@ -44,6 +44,7 @@ vi.mock('../use-activate-board', () => ({
       if (!phone.isBindRefused) {
         await onBound?.(board, { pickSource: pick?.pickSource, followed: false });
       }
+      return !phone.isBindRefused;
     },
 }));
 
@@ -132,7 +133,7 @@ it('tells a screen reader once the picker is out of the way', async () => {
 
 it('does none of it for a bind that was refused', async () => {
   phone.isBindRefused = true;
-  await open()(MOON, PICK);
+  expect(await open()(MOON, PICK)).toBe(false);
   act(() => void vi.runAllTimers());
   expect(did.clearBoardOverride).not.toHaveBeenCalled();
   expect(did.tellCrew).not.toHaveBeenCalled();
@@ -167,11 +168,16 @@ it('gives way to a board that was chosen while the angle was read', async () => 
 
 it('binds as it always did when the picker was opened from anywhere else', async () => {
   phone.params = { returnTo: '/(tabs)/climbs' };
-  await open()(MOON, PICK);
+  expect(await open()(MOON, PICK)).toBe(true);
   act(() => void vi.runAllTimers());
   expect(did.bind.mock.calls).toEqual([[MOON, PICK]]);
   expect(onBound).toHaveBeenCalledOnce();
   expect(did.clearBoardOverride).not.toHaveBeenCalled();
   expect(did.tellCrew).not.toHaveBeenCalled();
   expect(did.announce).not.toHaveBeenCalled();
+});
+
+it('says so when the bind was refused in a picker opened from anywhere else', async () => {
+  Object.assign(phone, { params: {}, isBindRefused: true });
+  expect(await open()(MOON, PICK)).toBe(false);
 });

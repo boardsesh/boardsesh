@@ -159,6 +159,8 @@ export type ActivateBoardOptions = {
  * Returns the bind action. It persists the board FIRST and only navigates once
  * that write succeeds — a failed write must not strand the climber on a board
  * that won't survive the next cold start.
+ *
+ * Resolves to whether the board was bound: false when the write failed or gave way to a newer pick.
  */
 export function useActivateBoard({
   source,
@@ -184,7 +186,7 @@ export function useActivateBoard({
   const shouldShowLink = useOnboardingLinkOffer(source === 'onboarding');
 
   return useCallback(
-    async (board: UserBoard, pick?: ActivateBoardPick) => {
+    async (board: UserBoard, pick?: ActivateBoardPick): Promise<boolean> => {
       if (haptic) {
         hapticSelection();
       }
@@ -192,7 +194,7 @@ export function useActivateBoard({
         // Persists to AsyncStorage + the ['activeBoard'] cache.
         const activated = await setActiveBoard(board);
         if (activated === false) {
-          return;
+          return false;
         }
 
         if (source === 'onboarding') {
@@ -218,7 +220,7 @@ export function useActivateBoard({
           throw error;
         }
         showToast(t('mobile.boardSwitchError'), 'error');
-        return;
+        return false;
       }
 
       // A box the picker's In range slot heard but could not name, which the
@@ -279,6 +281,7 @@ export function useActivateBoard({
       if (adopt && !isLocalOnly) {
         void adoptFoundBoard(board);
       }
+      return true;
     },
     [
       setActiveBoard,

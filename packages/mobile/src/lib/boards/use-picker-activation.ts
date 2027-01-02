@@ -32,17 +32,16 @@ type PickerActivationOptions = ActivateBoardOptions & {
  * The list, the gym page and a friend's board bind with this. Opened from anywhere else than Home, and on a gym page
  * outside the picker, it is `useActivateBoard`.
  *
- * Resolves to false when a pick was dropped, for a newer one or while another runs: nothing may follow it.
+ * Resolves to whether the board was bound. False when the pick was dropped, for a newer one or while another runs,
+ * or when its write was refused: nothing may follow it.
  */
 export function usePickerActivation({ activeBoard, knownBoards, onBound, ...options }: PickerActivationOptions) {
   const { isFromHome, isInSession, clearBoardOverride, tellCrew } = useHomePicker();
   const { showToast } = useToast();
   const { t } = useTranslation('boards');
-  const wasBound = useRef(false);
 
   const onPickBound = useCallback(
     async (board: UserBoard, bound: BoundBoard) => {
-      wasBound.current = true;
       if (isFromHome) {
         clearBoardOverride();
         const gymOf = ({ uuid, gymUuid }: UserBoard) =>
@@ -67,14 +66,12 @@ export function usePickerActivation({ activeBoard, knownBoards, onBound, ...opti
   return useCallback(
     async (board: UserBoard, pick?: ActivateBoardPick): Promise<boolean> => {
       if (!isFromHome) {
-        await activateBoard(board, pick);
-        return true;
+        return activateBoard(board, pick);
       }
       if (isPicking.current) {
         return false;
       }
       isPicking.current = true;
-      wasBound.current = false;
       try {
         const isCurrent = board.uuid === activeBoard?.uuid;
         const generation = getActiveBoardWriteGeneration();
@@ -85,14 +82,14 @@ export function usePickerActivation({ activeBoard, knownBoards, onBound, ...opti
           showToast(t('mobile.boardSwitchError'), 'error');
           return false;
         }
-        await activateBoard({ ...board, angle }, pick);
-        if (wasBound.current && !isCurrent) {
+        const wasBound = await activateBoard({ ...board, angle }, pick);
+        if (wasBound && !isCurrent) {
           setTimeout(() => announceQueued(t('mobile.gymPicks.switchedTo', { board: board.name })), ANNOUNCE_DELAY_MS);
         }
+        return wasBound;
       } finally {
         isPicking.current = false;
       }
-      return true;
     },
     [isFromHome, activateBoard, activeBoard, showToast, t],
   );
