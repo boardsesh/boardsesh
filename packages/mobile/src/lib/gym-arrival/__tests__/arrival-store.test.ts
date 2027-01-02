@@ -21,8 +21,10 @@ import {
   getArrivalVisit,
   getUndoneSwitches,
   hasPickedThisOpening,
+  isShownToBeAt,
   noteArrivalUndone,
   noteExplicitBoardPick,
+  notePresence,
   noteStillAtVisit,
   openArrivalsFor,
   publishArrival,
@@ -373,5 +375,52 @@ describe('the event', () => {
     publish(stayedAtA, START);
     publish(nothingFound, START);
     expect(analytics.track).not.toHaveBeenCalled();
+  });
+});
+
+describe('the proof that the climber is at a gym', () => {
+  const visitB = () => publish(switchToB, START);
+
+  it('needs more than a visit, outlives a restart, and is for that gym and climber only', () => {
+    visitB();
+    notePresence(ME, 'unknown', START);
+    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
+    notePresence(ME, 'here', START);
+    coldStart();
+    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(true);
+    expect(isShownToBeAt(ME, 'gym-a', START)).toBe(false);
+    expect(isShownToBeAt('somebody-else', 'gym-b', START)).toBe(false);
+  });
+
+  it('lasts 15 minutes from the proof, however long weaker signs carry the visit on', () => {
+    visitB();
+    notePresence(ME, 'here', START);
+    const later = START + 15 * 60_000;
+    publish(switchToB, later);
+    notePresence(ME, 'unknown', later);
+    expect(isShownToBeAt(ME, 'gym-b', later)).toBe(true);
+    expect(isShownToBeAt(ME, 'gym-b', later + 1)).toBe(false);
+    // The visit itself has its 4 hours, and a new proof its own 15 minutes.
+    expect(getArrivalVisit(ME, later + VISIT_MAX_GAP_MS - 1)).not.toBeNull();
+    notePresence(ME, 'here', later + 1);
+    expect(isShownToBeAt(ME, 'gym-b', later + 1)).toBe(true);
+    // The same scan read again later is no newer.
+    notePresence(ME, 'here', later + 60_000, later + 1);
+    expect(isShownToBeAt(ME, 'gym-b', later + 1 + 15 * 60_000)).toBe(true);
+    expect(isShownToBeAt(ME, 'gym-b', later + 2 + 15 * 60_000)).toBe(false);
+  });
+
+  it('goes when a position says elsewhere, when another gym is found, and at sign-out', () => {
+    for (const leave of [() => notePresence(ME, 'elsewhere', START), () => publish(stayedAtA, START), clearArrival]) {
+      openArrivalsFor(ME);
+      visitB();
+      notePresence(ME, 'here', START);
+      expect(isShownToBeAt(ME, 'gym-b', START)).toBe(true);
+      leave();
+      expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
+    }
+    visitB();
+    notePresence(ME, 'here', START);
+    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
   });
 });

@@ -139,7 +139,7 @@ export async function requestSurroundings(
  * Whether a listing's own position says it is out of reach. Without one, or when
  * the real place may be closer than the pin shown, it says nothing.
  */
-function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
+export function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
   const spot = spotOf(listing);
   const meters = metersToListing(from, listing);
   if (spot === null || meters === null) {
@@ -149,7 +149,10 @@ function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitu
 }
 
 /** In reach, and not by a rounded pin, which puts a wall up to 800 m away here as well. */
-function isSurelyInReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
+export function isSurelyInReach(
+  from: Coords,
+  listing: { latitude?: number | null; longitude?: number | null },
+): boolean {
   const spot = spotOf(listing);
   return spot !== null && pinOffsetMeters(spot) === 0 && isInReach(from, spot);
 }

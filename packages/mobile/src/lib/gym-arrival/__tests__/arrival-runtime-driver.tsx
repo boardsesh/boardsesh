@@ -37,6 +37,16 @@ vi.mock('../../ble/ble-manager', async () => {
   return { getBleManager: () => radio };
 });
 vi.mock('../../../../modules/live-activity/src/index', () => ({ boardBleNative: null, sessionPresenceNative: null }));
+vi.mock('../../../../modules/wifi-join/src/guest', async () => {
+  const { wifiNetwork } = await import('./arrival-runtime-harness');
+  return {
+    currentNetworkAmong: async (ssids: readonly string[]) => {
+      wifiNetwork.read(ssids);
+      const { name, accessPoint } = wifiNetwork;
+      return name !== null && ssids.includes(name) ? { ssid: name, accessPoint } : null;
+    },
+  };
+});
 vi.mock('../../analytics', async () => {
   const { track } = await import('./arrival-runtime-harness');
   return { track, capture: track };
@@ -134,6 +144,9 @@ vi.mock('../../graphql/client', async () => {
     if (document.includes('gymBoards(')) {
       return { gymBoards: await server.gymBoards(variables.gymUuid ?? '') };
     }
+    if (document.includes('gym(')) {
+      return { gym: await server.gym(variables.gymUuid ?? '') };
+    }
     throw new Error('not a request the runtime may make');
   };
   return { getHttpClient: () => ({ request }) };
@@ -151,6 +164,7 @@ vi.mock('../../schedule-idle-task', () => ({
 
 import { ArrivalRuntime } from '../ArrivalRuntime';
 import { getArrival, resetArrivalStoreForTests } from '../arrival-store';
+import { resetGymWifiMemoryForTests } from '../gym-wifi-memory';
 import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, releaseBleScan } from '../../ble/ble-scan-slot';
@@ -163,7 +177,7 @@ export const boardAtB = testBoard('b1', GYM_B, { serialNumber: '222' });
 export const secondAtB = testBoard('b2', GYM_B, { serialNumber: '333' });
 
 let view: ReturnType<typeof render>;
-let queryClient: QueryClient;
+export let queryClient: QueryClient;
 
 const runtime = () => (
   <QueryClientProvider client={queryClient}>
@@ -222,6 +236,7 @@ export function setUpArrivalRuntimeWorld(): void {
     resetWorld({ activeBoard: mine, myBoards: [mine], lookup: { boards: [boardAtB], failed: false } });
     resetArrivalStoreForTests(null);
     queryClient = new QueryClient();
+    resetGymWifiMemoryForTests(null);
     resetRecentBoardScansForTests();
     const owner = currentBleScanOwner();
     if (owner) {

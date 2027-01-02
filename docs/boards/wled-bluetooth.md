@@ -37,6 +37,9 @@ hotspot through the local `modules/wifi-join` Expo module (Android 10+
 runs the same inspection, backup, consent, upload and verification, rejoins
 after the restart, and leaves the hotspot on every exit. Requests to `4.3.2.1`
 are refused unless the phone is on the hotspot, because that address is public.
+The same module joins a gym's guest Wi-Fi (`src/guest.ts`,
+[gym arrival](../product/gym-arrival.md#joining-it)). That is a separate path which
+keeps the network, and it is refused while an install holds the hotspot.
 Owner steps, platform prompts and the iOS entitlement are in
 [Installing without Wi-Fi](#installing-without-wi-fi-controller-hotspot) below.
 
@@ -189,7 +192,9 @@ different controller is refused by its hardware ID, as on Wi-Fi.
 Native requirements: the iOS entitlement
 `com.apple.developer.networking.HotspotConfiguration` (in `app.config.ts`),
 which also needs the **Hotspot Configuration** capability enabled on the
-`com.boardsesh.app` App ID in the Apple Developer portal; and Android's
+`com.boardsesh.app` App ID in the Apple Developer portal (the guest Wi-Fi join adds
+**Access Wi-Fi Information**, `plugins/with-wifi-info.js`, which an install doesn't
+need); and Android's
 `CHANGE_NETWORK_STATE` (a normal permission, no prompt) plus a runtime
 permission the installer asks for right before joining: precise location on
 Android 10–12 (asked together with approximate, as Android 12+ requires), and

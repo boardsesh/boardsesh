@@ -18,6 +18,7 @@ public class WifiJoinModule: Module {
     private var subnet: UInt32?
     private var joined = false
     private let requests = HotspotRequestRegistry()
+    private let guestJoin = GuestNetworkJoin(system: HotspotGuestNetworkSystem())
 
     public func definition() -> ModuleDefinition {
         Name("WifiJoin")
@@ -113,7 +114,42 @@ public class WifiJoinModule: Module {
             return Self.hasWifiAddress(in: target)
         }
 
+        Function("canJoinGuest") { () -> Bool in true }
+
+        // A gym's guest Wi-Fi, which stays on the phone. Resolves { outcome, confirmed, accessPoint } and never rejects.
+        AsyncFunction("joinGuest") { (ssid: String, passphrase: String?, confirmWithinMs: Int, promise: Promise) in
+            // Adding a network takes the phone off a hotspot in use, in the middle of an install.
+            guard self.locked({ self.configuredSsid == nil }) else {
+                promise.resolve(["outcome": GuestJoinOutcome.failed.rawValue, "confirmed": false])
+                return
+            }
+            let seconds = Double(confirmWithinMs) / 1000
+            self.guestJoin.join(ssid: ssid, passphrase: passphrase, confirmWithin: seconds) { outcome, accessPoint in
+                var answer: [String: Any] = [
+                    "outcome": outcome.rawValue,
+                    "confirmed": outcome == .joined || outcome == .alreadyJoined,
+                ]
+                answer["accessPoint"] = accessPoint
+                promise.resolve(answer)
+            }
+        }.runOnQueue(.main)
+
+        // Which of these networks the phone is on, as { ssid, accessPoint }, or null. Nothing of any other network
+        // reaches JS.
+        AsyncFunction("currentNetworkAmong") { (ssids: [String], promise: Promise) in
+            HotspotGuestNetworkSystem().currentNetwork { network in
+                guard let network = network, ssids.contains(network.ssid) else {
+                    promise.resolve(nil)
+                    return
+                }
+                var answer = ["ssid": network.ssid]
+                answer["accessPoint"] = network.accessPoint
+                promise.resolve(answer)
+            }
+        }.runOnQueue(.main)
+
         OnDestroy {
+            DispatchQueue.main.async { [guestJoin = self.guestJoin] in guestJoin.cancel() }
             self.forget(generation: nil, removeConfiguration: true)
         }
     }
