@@ -3,7 +3,7 @@ import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
 import { openClimbInPlayDrawer, type OpenClimbDeps } from '../../lib/open-climb-in-play-drawer';
 import type { PlaylistBoardConfig } from '../../lib/playlists/board-details-for-playlist';
 
-/** Back to the wall on a project: Home's row and quick tile both open it this way. */
+/** Back to the wall on a project: how a card on Home opens it. */
 export function openProjectClimb(
   project: ClimbProject<ActivityTick>,
   boardConfig: PlaylistBoardConfig,

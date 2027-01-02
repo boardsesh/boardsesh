@@ -167,18 +167,19 @@ After a start the card waits until it is known whether the last launch left an i
 
 | Tile | Shows | Opens | Left out |
 | --- | --- | --- | --- |
-| Top project | The climb on its board, its name (two lines) and grade. The grade is the one they logged last, else the climb's own. It has its own line, so it is never cut | The climb, as a Back to your projects row does | No project, or neither the phone nor the server knows its board |
+| Your last playlist | The cover it has on Discover, its name and "Last opened", so it says why it is there | The playlist | Signed out |
+| Logbook, in the same place until they opened a playlist | The logbook glyph on slate | Your own logbook, on Home's stack | Signed out |
 | Climb later | Its cover and title. The count is in the screen reader label only, and never "0 climbs" | The Climb later list | Signed out, or a server without Climb later. Kept while the saves load |
 | At your level | Its cover | The At your level smart list, which follows the biggest board the climber has, not always the board in the bar | Signed out |
 | Your videos | A video glyph | `/my-attempts` | Signed out, or a build without the video library |
 
-**No holes, and tiles never move under a thumb** (`home-quick-tile-slots.ts`). The tiles there are fill the grid in a fixed order, and with an odd number the last one is as wide as the row. A tile still on its way (the top project's logbook or board, the video library opening) has a grey box in its place, unless it was not there last time (`src/lib/home-quick-tiles-memory.ts`, one account, on the phone only, dropped at sign-out). One that turns up without a box waits until Home or the app next comes to the front, and so does a first project logged while Home is open. One that is not coming closes up at once, or when the finger on Home lifts (a lift that got lost counts after 5 seconds, or when the app is left).
+**No holes, and tiles never move under a thumb** (`home-quick-tile-slots.ts`). The tiles there are fill the grid in a fixed order, and with an odd number the last one is as wide as the row. A tile still on its way (the account being read, the video library opening) has a grey box in its place, unless it was not there last time (`src/lib/home-quick-tiles-memory.ts`, one account, on the phone only, dropped at sign-out). One that turns up without a box waits until Home or the app next comes to the front. One that is not coming closes up at once, or when the finger on Home lifts (a lift that got lost counts after 5 seconds, or when the app is left).
 
-**Reads.** The projects come from the phone's logbook and the count from the phone's saves. When the phone's board catalogue does not know the top project's climb, the one `homeProjectAttempts` query Back to your projects uses can go to the server; with that section hidden, only the top project is looked up.
+**Why the last playlist.** In the 28 days to 2 January 2027 the playlist screen had more returning climbers than any other screen that had no way in from Home, and it took them about 75 seconds and five screens to get there. The logbook came second. The tile that was here before, the top project, said the same as Back to your projects further down.
 
-Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'topProject' | 'climbLater' | 'atLevel' | 'yourVideos' }`.
+**Reads.** Everything comes from this phone, so no tile costs a request. `usePlaylistOpened` on the playlist screen keeps the name, colour, emoji and grades (`src/lib/playlists/last-playlist-memory.ts`, one account, dropped at sign-out), so the tile is whole on the first frame and without a signal. It follows an edit made on that screen. It goes when the playlist is deleted there, or when opening it finds that the server no longer has it; then the logbook is back. Smart lists are not counted: Climb later and At your level have tiles, and the others have cards on Home.
 
-**New beta on the project tile** (#8250). While the top project has videos by others that the climber has not watched, its tile has a short **New** pill on the grade line, read as "New beta". `useProjectNewBeta` asks what New beta for your projects asks, under the same query key, so the two make one request. It also works with that section off. No project tile, no signal or no right to watch: nothing is asked. A tap on the tile still opens the climb. The mark goes once the server has a watch of every one of the project's unwatched videos; watching only some of them leaves it. Without a watch history the server can't know, so opening the project from the tile marks it on this phone, the same mark the section keeps.
+The playlist and both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tapped { section: 'jumpBackIn', target: 'lastPlaylist' | 'logbook' | 'climbLater' | 'atLevel' | 'yourVideos' }`; the logbook also sends `Logbook Opened` with the source `home_tile`.
 
 ### New beta for your projects
 
@@ -189,7 +190,6 @@ Both lists are pushed with `{ withAnchor: true }`. A tap sends `Home Section Tap
 - The still, Watch and a whole row play the videos. The name on the card opens the climb in the play drawer.
 - Climbers without a name are in the number only.
 - Signed out, not allowed to watch videos, or switched off: nothing is asked for.
-- `useProjectNewBeta(project)` answers the same for one project, for the mark on the quick tile (see Quick tiles). It shares the request. A climb that was merged answers under both of its uuids.
 
 Taps send `Home Section Tapped` with `section: 'projectBeta'`, `target: 'watch' | 'climb'`.
 
@@ -312,7 +312,7 @@ A session card (`SessionFeedCard`) shows the hosted videos on the session's logs
 - Jump back in always offers Start, so the Session card doesn't.
 - The bar and its buttons stay in every layout, so notifications and find climbers stay with everything else switched off.
 - Everything switched off leaves Jump back in and the Customize Home button.
-- Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects and the project tile's mark, `newBenchmarksForMe`, `weekOnBoard` for This week on your board, and the gym and each of its parts for At {gym}. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
+- Pull to refresh refetches only the visible sections: live sessions and crew videos for the crew rings, the feed, `SESSION_SUMMARY_QUERY_KEY` for Jump back in and Session, `SMART_PLAYLIST_COUNTS_QUERY_KEY` for Playlists, `RECENT_BETA_LINKS_QUERY_KEY` and the first page of the video feed for Fresh beta, `climbVideoCounts` for New beta for your projects, `newBenchmarksForMe`, `weekOnBoard` for This week on your board, and the gym and each of its parts for At {gym}. Climb later follows the phone's saves and is not pulled either. Only a pull shows the spinner (`usePullRefresh`): until the feed is in while the feed shows, without it until the sections' refetches settle. A refetch the app starts itself shows none, because on iOS that moves the list.
 - `testID="home-screen"` and the screenshot smoke marker stay in every layout.
 
 ### Customize Home

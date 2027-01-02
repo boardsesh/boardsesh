@@ -39,8 +39,7 @@ export function useHomeRefresh({
   // The Session tile in Jump back in counts the running session's sends.
   const sessionCardVisible = sectionLayout.visible.session || sectionLayout.visible.jumpBackIn;
   const playlistsVisible = sectionLayout.visible.playlists;
-  // The project tile in Jump back in marks new beta too.
-  const videoCountsVisible = sectionLayout.visible.projectBeta || sectionLayout.visible.jumpBackIn;
+  const videoCountsVisible = sectionLayout.visible.projectBeta;
   const betaVisible = sectionLayout.visible.beta;
   const newBenchmarksVisible = sectionLayout.visible.newBenchmarks;
   const boardWeekVisible = sectionLayout.visible.boardWeek;

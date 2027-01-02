@@ -26,7 +26,7 @@
 import { SHARED_EVENTS } from './events';
 
 /** Where the Logbook screen was opened from; `other` when the route names nothing valid. */
-export const LOGBOOK_OPEN_SOURCES = ['profile_card', 'profile_bar', 'deep_link', 'other'] as const;
+export const LOGBOOK_OPEN_SOURCES = ['profile_card', 'profile_bar', 'home_tile', 'deep_link', 'other'] as const;
 
 export type LogbookOpenSource = (typeof LOGBOOK_OPEN_SOURCES)[number];
 

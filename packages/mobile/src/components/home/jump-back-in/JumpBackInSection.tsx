@@ -12,18 +12,12 @@ import { HomeQuickTiles } from './HomeQuickTiles';
  * the first two. Climb stays first: nothing sits above the way to climbing. No
  * shelf title, as the bar says where you are.
  */
-export const JumpBackInSection = memo(function JumpBackInSection({
-  crewIsAsked,
-  projectsShow,
-}: HomeClimbTilesProps & {
-  /** Back to your projects is on Home too. */
-  projectsShow: boolean;
-}) {
+export const JumpBackInSection = memo(function JumpBackInSection({ crewIsAsked }: HomeClimbTilesProps) {
   return (
     <JumpBackInColumn>
       <HomeClimbTiles crewIsAsked={crewIsAsked} />
       <HomeImportHero />
-      <HomeQuickTiles projectsShow={projectsShow} />
+      <HomeQuickTiles />
     </JumpBackInColumn>
   );
 });

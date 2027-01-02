@@ -82,7 +82,8 @@ import { usePlaylistDetailCover } from '../../../src/lib/playlists/playlist-deta
 import { playlistCoverAngle, playlistCoverGradeProps } from '../../../src/lib/playlists/playlist-cover-grade';
 import { playlistStampProps } from '../../../src/lib/playlists/playlist-stamp';
 import type { PlaylistPageStamp } from '../../../src/components/playlist/PlaylistPageHeader';
-import { recordPlaylistOpen } from '../../../src/lib/playlists/recents-store';
+import { forgetLastPlaylist } from '../../../src/lib/playlists/last-playlist-memory';
+import { usePlaylistOpened } from '../../../src/lib/playlists/use-playlist-opened';
 import { reportHandledError } from '../../../src/lib/error-reporting';
 import { toQueueClimbs } from '../../../src/lib/climb-types';
 import { track } from '../../../src/lib/analytics';
@@ -676,24 +677,6 @@ export default function PlaylistDetail() {
     }
   }, [playlist]);
 
-  // Record the open for the "recently opened" pinned fallback. Smart playlists
-  // (a separate route) are deliberately not recorded — no uuid/board to match.
-  // Guard on the uuid so optimistic `setQueryData` updates (pin/follow/edit),
-  // which replace the `playlist` object reference, don't re-record + spuriously
-  // refresh the library's recents fallback on every tap.
-  const recordedUuidRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!playlist || recordedUuidRef.current === playlist.uuid) {
-      return;
-    }
-    recordedUuidRef.current = playlist.uuid;
-    void recordPlaylistOpen({
-      uuid: playlist.uuid,
-      boardType: playlist.boardType,
-      layoutId: playlist.layoutId ?? null,
-    });
-  }, [playlist]);
-
   const handleTogglePin = useCallback(async () => {
     if (!playlist) {
       return;
@@ -828,6 +811,7 @@ export default function PlaylistDetail() {
         onPress: async () => {
           try {
             await deletePlaylist(playlist.uuid);
+            forgetLastPlaylist(playlist.uuid);
             queryClient.removeQueries({ queryKey: ['playlist', playlistUuid] });
             showToast(t('detail.deleted'), 'success');
             navigation.goBack();
@@ -1102,6 +1086,7 @@ export default function PlaylistDetail() {
     () => playlistCoverGradeProps(playlistBoardType, gradeSummary, playlistCoverAngle(playlistName, playlistCreatorId)),
     [playlistBoardType, gradeSummary, playlistName, playlistCreatorId],
   );
+  usePlaylistOpened({ uuid: playlistUuid, playlist, account: viewerId, cover: coverGrade });
 
   // The page header's stamp (H1): someone else's list shows their face and
   // name and opens their profile; a public list shows its saves; a Boardsesh

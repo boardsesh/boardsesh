@@ -844,7 +844,7 @@ setter name or a user id. The two note events come from the play drawer
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Logbook Opened` | `source` (`profile_card` / `profile_bar` / `deep_link` / `other`), `own` | Once per mount of the Logbook screen (#8682), whatever filters it opened on. `profile_card`: See all on the Profile's Logbook card or a Month by month row; `profile_bar`: the Profile's Logbook bar button; `deep_link`: an old `?tab=logbook` or `/profile/logbook` link; `other` when the route names no valid source. The Logbook screen is the only sender, so a visit counts once |
+| `Logbook Opened` | `source` (`profile_card` / `profile_bar` / `home_tile` / `deep_link` / `other`), `own` | Once per mount of the Logbook screen (#8682), whatever filters it opened on. `profile_card`: See all on the Profile's Logbook card or a Month by month row; `profile_bar`: the Profile's Logbook bar button; `home_tile`: the quick tile on Home; `deep_link`: an old `?tab=logbook` or `/profile/logbook` link; `other` when the route names no valid source. The Logbook screen is the only sender, so a visit counts once |
 | `Logbook Searched` | `length`, `own` | 300 ms after the last keystroke in the filter sheet's Climb name field (the Logbook screen: its header search bar), when the term isn't empty |
 | `Logbook Filter Changed` | `fields` (sorted, comma-joined field names; `reset` from the sheet's Reset, `all` from the empty state's Clear filters), `surface` (`capsule` / `rail` / `sheet` / `token` / `setter_picker` / `empty_state`), `own` | Every committed filter change |
 | `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`), `own` | Every committed sort change |
@@ -982,7 +982,7 @@ A switch from the sheet under the pill is the app-wide `Board Swap Completed` or
 | `section` | `target` |
 | --- | --- |
 | `rings` | `video` (with `surface: 'home_rings'` and the ring counts; see below) |
-| `jumpBackIn` | `start`, `open`; the import card's `importCheck`, `importWorking`, `importDone`, `post`, `importRetry`, `importHide`; the quick tiles' `topProject`, `climbLater`, `atLevel`, `yourVideos` |
+| `jumpBackIn` | `start`, `open`; the import card's `importCheck`, `importWorking`, `importDone`, `post`, `importRetry`, `importHide`; the quick tiles' `lastPlaylist`, or `logbook` before they opened a playlist (`topProject` until January 2027), `climbLater`, `atLevel`, `yourVideos` |
 | `projectBeta` | `watch`, `climb` |
 | `week` | `record` |
 | `boardWeek` | `trendingClimb`, `newClimb`, `trendingAll`, `newAll` |

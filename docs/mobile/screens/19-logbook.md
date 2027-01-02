@@ -36,7 +36,7 @@ it was pushed from. Nothing links to it yet.
   load, no such climber, private. Your own logbook skips it.
 - Route params, all optional: `period` (`month`, `year`, `allTime`), `month`
   (`YYYY-MM`), `year` (`YYYY`), `boardType`, `layoutId` and `source`
-  (`profile_card`, `profile_bar`, `deep_link`, `other`).
+  (`profile_card`, `profile_bar`, `home_tile`, `deep_link`, `other`).
   `logbook-route-params.ts` drops anything it cannot read. A month or year becomes
   a Custom date window in the device's calendar, and a board a Board filter; both
   can be removed like any other filter.

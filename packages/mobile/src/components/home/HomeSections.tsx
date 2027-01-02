@@ -59,9 +59,7 @@ export const HomeSections = memo(function HomeSections({
       case 'week':
         return <HomeWeekSection key={sectionId} />;
       case 'jumpBackIn':
-        return (
-          <JumpBackInSection key={sectionId} crewIsAsked={sectionIds.includes('rings')} projectsShow={projectsShow} />
-        );
+        return <JumpBackInSection key={sectionId} crewIsAsked={sectionIds.includes('rings')} />;
       case 'projectBeta':
         return <HomeProjectBetaSection key={sectionId} />;
       case 'boardWeek':

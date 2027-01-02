@@ -75,7 +75,7 @@ describe('parseLogbookRouteScope: the board scope', () => {
 });
 
 describe('parseLogbookRouteScope: the source', () => {
-  it.each(['profile_card', 'profile_bar', 'deep_link', 'other'] as const)('keeps %s', (source) => {
+  it.each(['profile_card', 'profile_bar', 'home_tile', 'deep_link', 'other'] as const)('keeps %s', (source) => {
     expect(parseLogbookRouteScope({ source }).source).toBe(source);
   });
 

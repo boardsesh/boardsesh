@@ -32,10 +32,8 @@ export type QuickTileProps = {
   /** The art flush left, 56pt square. */
   art: ReactNode;
   title: string;
-  /** A line under the title, never cut: a grade. */
+  /** A line under the title, never cut: why this one is here. */
   detail?: string | null;
-  /** A status on the `detail` line, after it. */
-  mark?: ReactNode;
   accessibilityLabel: string;
   onPress: () => void;
   testID?: string;
@@ -50,7 +48,6 @@ export const QuickTile = memo(function QuickTile({
   art,
   title,
   detail,
-  mark,
   accessibilityLabel,
   onPress,
   testID,
@@ -80,15 +77,10 @@ export const QuickTile = memo(function QuickTile({
         <Text variant="footnote" emphasized numberOfLines={2} maxFontSizeMultiplier={titleMaxScale}>
           {title}
         </Text>
-        {detail || mark ? (
-          <View style={styles.detailLine}>
-            {detail ? (
-              <Text variant="footnote" color={systemColors.secondaryLabel}>
-                {detail}
-              </Text>
-            ) : null}
-            {mark}
-          </View>
+        {detail ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel}>
+            {detail}
+          </Text>
         ) : null}
       </View>
     </PressableSurface>
@@ -185,5 +177,4 @@ const styles = StyleSheet.create({
     ...cardCorners,
   },
   text: { flex: 1, minWidth: 0, paddingHorizontal: spacing[2] },
-  detailLine: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
 });

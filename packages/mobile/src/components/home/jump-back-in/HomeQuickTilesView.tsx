@@ -2,10 +2,13 @@ import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '../../../providers/theme-provider';
+import type { LastPlaylist } from '../../../lib/playlists/last-playlist-memory';
+import { usePlaylistCoverGrade } from '../../../lib/playlists/playlist-cover-grade';
 import { smartPlaylistByType, smartPlaylistCoverId } from '../../../lib/smart-playlists';
 import { spacing } from '../../../theme/tokens';
 import { Icon } from '../../Icon';
-import { PlaylistCoverArt } from '../../playlist/PlaylistCoverArt';
+import type { IconName } from '../../icon-map';
+import { gradeCoverAccessibilityLabel, PlaylistCoverArt } from '../../playlist/PlaylistCoverArt';
 import {
   QUICK_TILE_HEIGHT,
   QuickTile,
@@ -13,28 +16,17 @@ import {
   QuickTilePlaceholder,
   type QuickTileGridTile,
 } from '../../QuickTile';
-import { StatusPill } from '../../StatusPill';
 import { QUICK_TILE_KEYS, type QuickTileKey, type QuickTileSlot } from './home-quick-tile-slots';
-
-export type HomeQuickTilesProject = {
-  name: string;
-  /** Formatted for the climber's grade setting; null on an ungraded climb. */
-  grade: string | null;
-  tries: number;
-};
 
 export type HomeQuickTilesViewProps = {
   /** Which places the grid has, and what each draws. A place left out takes no room. */
   slots: Partial<Record<QuickTileKey, QuickTileSlot>>;
-  /** The top project, whenever its place draws a tile. */
-  project: HomeQuickTilesProject | null;
-  /** The climb on its board, 56pt square. */
-  projectArt?: ReactNode;
-  /** Somebody posted beta for the top project that the climber has not watched (#9628). */
-  hasNewBeta?: boolean;
+  /** The playlist opened last. Null before the first one: the first place is then the logbook's. */
+  playlist: LastPlaylist | null;
   /** Read in the label, never drawn. Null until the phone knows the saves. */
   climbLaterCount: number | null;
-  onOpenProject: () => void;
+  onOpenPlaylist: () => void;
+  onOpenLogbook: () => void;
   onOpenClimbLater: () => void;
   onOpenAtLevel: () => void;
   onOpenVideos: () => void;
@@ -48,44 +40,32 @@ const AT_LEVEL = smartPlaylistByType('RECOMMENDED_AT_LEVEL');
 /** Jump back in's quick tiles (#9611), drawn from props. Quiet on purpose: Climb stays the one filled button. */
 export const HomeQuickTilesView = memo(function HomeQuickTilesView({
   slots,
-  project,
-  projectArt,
-  hasNewBeta = false,
+  playlist,
   climbLaterCount,
-  onOpenProject,
+  onOpenPlaylist,
+  onOpenLogbook,
   onOpenClimbLater,
   onOpenAtLevel,
   onOpenVideos,
   fontScale,
 }: HomeQuickTilesViewProps) {
-  const { t } = useTranslation('feed');
   const { t: tPlaylists } = useTranslation('playlists');
   const { t: tCommon } = useTranslation('common');
   const { t: tVideo } = useTranslation('video');
+  const { t: tYou } = useTranslation('you');
 
-  const projectTile = () => {
-    if (!project) {
-      return null;
+  const lastPlaylistTile = () => {
+    if (playlist) {
+      return <LastPlaylistTile playlist={playlist} onPress={onOpenPlaylist} />;
     }
-    const newBeta = hasNewBeta ? t('mobile.home.tiles.newBeta') : null;
+    const title = tYou('tabs.logbook');
     return (
       <QuickTile
-        art={projectArt}
-        title={project.name}
-        detail={project.grade}
-        // Short, so it fits on the grade's line; the label says "New beta".
-        mark={newBeta ? <StatusPill label={t('mobile.home.tiles.newBetaPill')} testID="home-tile-new-beta" /> : null}
-        accessibilityLabel={[
-          t('mobile.home.tiles.topProject'),
-          project.name,
-          project.grade,
-          t('mobile.home.sections.projects.tries', { count: project.tries }),
-          newBeta,
-        ]
-          .filter(Boolean)
-          .join(', ')}
-        onPress={onOpenProject}
-        testID="home-tile-top-project"
+        art={<LogbookArt />}
+        title={title}
+        accessibilityLabel={title}
+        onPress={onOpenLogbook}
+        testID="home-tile-logbook"
       />
     );
   };
@@ -127,7 +107,7 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
     );
   };
   const build: Record<QuickTileKey, () => ReactNode> = {
-    topProject: projectTile,
+    lastPlaylist: lastPlaylistTile,
     climbLater: climbLaterTile,
     atLevel: atLevelTile,
     yourVideos: videosTile,
@@ -154,6 +134,32 @@ export const HomeQuickTilesView = memo(function HomeQuickTilesView({
   ) : null;
 });
 
+/** The cover it has on Discover. Its second line says why it is here. */
+const LastPlaylistTile = memo(function LastPlaylistTile({
+  playlist: { uuid, name, color, icon, cover },
+  onPress,
+}: {
+  playlist: LastPlaylist;
+  onPress: () => void;
+}) {
+  const { t } = useTranslation('feed');
+  const { t: tPlaylists } = useTranslation('playlists');
+  const grade = usePlaylistCoverGrade(cover);
+  const reason = t('mobile.home.tiles.lastOpened');
+  return (
+    <QuickTile
+      art={<PlaylistCoverArt coverId={uuid} color={color} icon={icon} surface="tile56" cornerRadius={0} {...cover} />}
+      title={name}
+      detail={reason}
+      accessibilityLabel={[name, grade && gradeCoverAccessibilityLabel(grade, tPlaylists), reason]
+        .filter(Boolean)
+        .join(', ')}
+      onPress={onPress}
+      testID="home-tile-last-playlist"
+    />
+  );
+});
+
 /** A smart list's colour cover, as Discover's tile draws it. */
 const SmartListArt = memo(function SmartListArt({ preset }: { preset: ReturnType<typeof smartPlaylistByType> }) {
   return preset ? (
@@ -167,21 +173,31 @@ const SmartListArt = memo(function SmartListArt({ preset }: { preset: ReturnType
   ) : null;
 });
 
-/** The app's teal, so the tile stands in the row of covers as one of them. */
-const VideosArt = memo(function VideosArt() {
-  const { brandColors } = useTheme();
-  const artStyle = useMemo(() => [styles.videosArt, { backgroundColor: brandColors.accent }], [brandColors.accent]);
+function GlyphArt({ name, ground, color }: { name: IconName; ground: string; color: string }) {
+  const artStyle = useMemo(() => [styles.glyphArt, { backgroundColor: ground }], [ground]);
   return (
     <View style={artStyle}>
-      <Icon name="video.fill" size={24} color={brandColors.onAccent} />
+      <Icon name={name} size={24} color={color} />
     </View>
   );
-});
+}
+
+/** The app's teal, so the tile stands in the row of covers as one of them. */
+function VideosArt() {
+  const { brandColors } = useTheme();
+  return <GlyphArt name="video.fill" ground={brandColors.accent} color={brandColors.onAccent} />;
+}
+
+/** The slate the app gives what is behind you. Violet, teal and green are the other tiles'. */
+function LogbookArt() {
+  const { brandColors } = useTheme();
+  return <GlyphArt name="logbook" ground={brandColors.historyFill} color={brandColors.onPrimary} />;
+}
 
 const styles = StyleSheet.create({
   // The grid insets itself, as on Discover; the section's column already does.
   bleed: { marginHorizontal: -spacing[4] },
-  videosArt: {
+  glyphArt: {
     width: QUICK_TILE_HEIGHT,
     height: QUICK_TILE_HEIGHT,
     alignItems: 'center',
