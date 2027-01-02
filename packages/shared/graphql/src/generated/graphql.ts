@@ -243,6 +243,16 @@ export type AddFavoriteInput = {
   climbUuid: Scalars['String']['input'];
 };
 
+export type AddGymBeaconInput = {
+  /** Null for reception. Otherwise a board climbers can see at this gym. */
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  deviceName?: InputMaybe<Scalars['String']['input']>;
+  gymUuid: Scalars['ID']['input'];
+  /** An Eddystone-UID in any spelling, or the advertised name. */
+  identity: Scalars['String']['input'];
+  kind: GymBeaconKind;
+};
+
 /** Input for adding a member to a gym. */
 export type AddGymMemberInput = {
   /** Gym UUID */
@@ -6336,6 +6346,8 @@ export type Gym = {
   slug?: Maybe<Scalars['String']['output']>;
   /** Unique identifier */
   uuid: Scalars['ID']['output'];
+  /** Whether the viewer can register devices: whoever can edit a gym its own staff run. False while the gym-beacons flag is off for them. */
+  viewerCanManageGymBeacons: Scalars['Boolean']['output'];
   /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
   viewerCanPostGymNotice: Scalars['Boolean']['output'];
   /**
@@ -6392,6 +6404,46 @@ export type GymAngleUsageRow = {
   /** Identified ticks in the period without a provable gym-local date. */
   unresolvedLocalDateTickCount: Scalars['Int']['output'];
 };
+
+/** A device staff registered. Only for whoever can edit the gym. */
+export type GymBeacon = {
+  __typename?: 'GymBeacon';
+  /**
+   * The board it is next to. Null at RECEPTION. Null on BOARD as well once climbers can no longer
+   * see that board at this gym: then the device does nothing until staff move or remove it.
+   */
+  board?: Maybe<GymBeaconBoard>;
+  createdAt: Scalars['String']['output'];
+  /** What the phone called the device when it was picked. Null when it had no name. */
+  deviceName?: Maybe<Scalars['String']['output']>;
+  /** The Eddystone-UID in lower case, or the name. */
+  identity: Scalars['String']['output'];
+  kind: GymBeaconKind;
+  /**
+   * Other devices broadcast the same, here or at another gym. Phones then want a second
+   * sign: their location near the gym, or another of its devices.
+   */
+  needsSecondSign: Scalars['Boolean']['output'];
+  place: GymBeaconPlace;
+  uuid: Scalars['ID']['output'];
+};
+
+export type GymBeaconBoard = {
+  __typename?: 'GymBeaconBoard';
+  name: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+export type GymBeaconKind =
+  /** A beacon, known by its Eddystone-UID: 32 hex characters. */
+  | 'EDDYSTONE'
+  /** Anything else that stays put, such as a TV, known by the name it broadcasts. */
+  | 'NAME';
+
+export type GymBeaconPlace =
+  | 'BOARD'
+  /** Says which gym it is, not which board. */
+  | 'RECEPTION';
 
 export type GymBoardAngleUsage = {
   __typename?: 'GymBoardAngleUsage';
@@ -8046,6 +8098,13 @@ export type Mutation = {
    * mutation queue can safely retry. Always returns true.
    */
   addFavorite: Scalars['Boolean']['output'];
+  /**
+   * Register a device. GYM_BEACONS_CLOSED while the gym-beacons flag is off for the viewer,
+   * GYM_HAS_NO_STAFF at a gym its own staff don't run, GYM_CLAIM_PROBATION in the 14 days after
+   * a claim approved itself, GYM_BEACON_EXISTS for one the gym has already, GYM_BEACON_LIMIT
+   * after 20, and BAD_USER_INPUT for an identity or a board that can't be used.
+   */
+  addGymBeacon: GymBeacon;
   /** Add a member to a gym. */
   addGymMember: Scalars['Boolean']['output'];
   /**
@@ -8495,6 +8554,8 @@ export type Mutation = {
   mergeGyms: MergeGymsResult;
   /** Toggle mirrored display for the current climb. */
   mirrorCurrentClimb?: Maybe<ClimbQueueItem>;
+  /** Say where a device stands now. Null for reception. Fails like addGymBeacon. */
+  moveGymBeacon: GymBeacon;
   navigateQueue?: Maybe<ClimbQueueItem>;
   /** live to paused: the board is free during the break. Hosts only. */
   pauseCompCategory: CompControlResult;
@@ -8656,6 +8717,8 @@ export type Mutation = {
    */
   removeFavorite: Scalars['Boolean']['output'];
   removeFollower: Scalars['Boolean']['output'];
+  /** For whoever can edit the gym, also during probation. False when it was gone already. */
+  removeGymBeacon: Scalars['Boolean']['output'];
   /**
    * Delete the network and its password. For whoever can edit the gym, our admins and community
    * leaders included, also while the flag is off. False when there was none.
@@ -9403,6 +9466,11 @@ export type MutationAddFavoriteArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationAddGymBeaconArgs = {
+  input: AddGymBeaconInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationAddGymMemberArgs = {
   input: AddGymMemberInput;
 };
@@ -9938,6 +10006,12 @@ export type MutationMirrorCurrentClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationMoveGymBeaconArgs = {
+  boardUuid?: InputMaybe<Scalars['ID']['input']>;
+  uuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationNavigateQueueArgs = {
   currentClimbUuid?: InputMaybe<Scalars['String']['input']>;
   direction: Scalars['String']['input'];
@@ -10118,6 +10192,11 @@ export type MutationRemoveFavoriteArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRemoveFollowerArgs = {
   userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveGymBeaconArgs = {
+  uuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -13564,6 +13643,8 @@ export type Query = {
   groupedNotifications: GroupedNotificationConnection;
   /** Get a gym by UUID. */
   gym?: Maybe<Gym>;
+  /** The gym's devices, oldest first. Empty for whoever can't manage them. */
+  gymBeacons: Array<GymBeacon>;
   /**
    * A gym's linked, non-deleted boards (user_boards.gym_id = gym.id), ordered by
    * name. Auth-optional and viewer-scoped: viewers who can edit the gym (owner,
@@ -14957,6 +15038,11 @@ export type QueryGroupedNotificationsArgs = {
 
 /** Root query type for all read operations. */
 export type QueryGymArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymBeaconsArgs = {
   gymUuid: Scalars['ID']['input'];
 };
 

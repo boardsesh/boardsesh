@@ -102,4 +102,6 @@ export const recentMigrationsSQL = `
     FOREIGN KEY (owner_id) REFERENCES users (id) ON DELETE CASCADE NOT VALID;
   DROP TABLE IF EXISTS user_board_levels;
   ${migration('0416_user_board_levels')};
+  DROP TABLE IF EXISTS gym_beacons;
+  ${migration('0419_gym_beacons')};
 `;

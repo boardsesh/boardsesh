@@ -100,6 +100,7 @@ import { socialGymInsightsQueries } from './social/gym-insights';
 import { gymGradeComparisonQueries, gymGradeComparisonMutations } from './social/gym-grade-comparison';
 import { gymPicksQueries, gymPicksMutations } from './social/gym-picks';
 import { gymTodayQueries } from './social/gym-today';
+import { gymBeaconFieldResolvers, gymBeaconMutations, gymBeaconQueries } from './social/gym-beacons';
 import { gymGuestWifiFieldResolvers, gymGuestWifiMutations, gymGuestWifiQueries } from './social/gym-guest-wifi';
 import { gymNoticeFieldResolvers, gymNoticeMutations, gymNoticeQueries } from './social/gym-notices';
 import { gymReportingSettingsMutations } from './social/gym-reporting-settings';
@@ -224,6 +225,7 @@ export const resolvers = {
     ...gymTodayQueries,
     ...gymGuestWifiQueries,
     ...gymNoticeQueries,
+    ...gymBeaconQueries,
     ...socialGymClaimQueries,
     ...socialGymDuplicateQueries,
     ...socialLocationSyncFreezeQueries,
@@ -310,6 +312,7 @@ export const resolvers = {
     ...gymPicksMutations,
     ...gymGuestWifiMutations,
     ...gymNoticeMutations,
+    ...gymBeaconMutations,
     ...gymActivityStatsMutations,
     ...setterSitemapMutations,
     ...socialGymStrayBoardMutations,
@@ -373,14 +376,16 @@ export const resolvers = {
   // Field-level resolvers
   ClimbSearchResult: climbFieldResolvers,
 
-  // `Gym.myPendingClaim`, `canDelete`, `deleteBlocker`, `viewerCanPostGymNotice` and
-  // `viewerCanShareGuestWifi` only — every other Gym field comes off the enriched
-  // object the queries return, via the default resolver.
+  // `Gym.myPendingClaim`, `canDelete`, `deleteBlocker`, `viewerCanPostGymNotice`,
+  // `viewerCanShareGuestWifi` and `viewerCanManageGymBeacons` only — every other
+  // Gym field comes off the enriched object the queries return, via the default
+  // resolver.
   Gym: {
     ...gymClaimFieldResolvers,
     ...gymDeleteFieldResolvers,
     ...gymNoticeFieldResolvers,
     ...gymGuestWifiFieldResolvers,
+    ...gymBeaconFieldResolvers,
   },
 
   // Climb type resolvers (derived fields)

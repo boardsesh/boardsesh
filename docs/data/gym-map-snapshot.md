@@ -16,7 +16,9 @@ Both clients import those types. This page covers how the backend fills them.
 | Encoder (pure) | `packages/backend/src/lib/gym-map-snapshot/encode.ts` |
 | Locality and country | `packages/backend/src/lib/gym-map-snapshot/address-parts.ts` |
 | Anonymous board flags | `packages/backend/src/lib/gym-map-snapshot/anonymous-board-flags.ts` |
-| Build, memo, ETags | `packages/backend/src/lib/gym-map-snapshot/cache.ts` |
+| Build and its TTL | `packages/backend/src/lib/gym-map-snapshot/cache.ts` |
+| Memo, gzip, ETags (shared with [gym beacons](../product/gym-beacons.md)) | `packages/backend/src/lib/cached-json-file.ts` |
+| CORS, rate limits, 304s (shared as well) | `packages/backend/src/handlers/public-json-file.ts` |
 | Setup source rule | `packages/backend/src/lib/board-setup-source.ts` |
 | Edge cache | the og rule in `infra/cloudflare/config.ts` |
 

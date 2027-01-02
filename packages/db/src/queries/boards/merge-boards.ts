@@ -1,33 +1,15 @@
 import { sql, type SQLWrapper } from 'drizzle-orm';
-import { executeRows } from '../../client/index';
+import { executeCount, setVoteCountMaintenanceSkipped, sqlNumberList, sqlTextList } from '../merge-sql';
 import { chooseMetadataDonor, isGenericBoardName, SYSTEM_USER_ID, type SerialBoardRow } from './serial-dedupe';
 
 /** Migration-only operation. Caller owns row/serial locks, validation and transaction. */
 export type BoardMergeRow = Omit<SerialBoardRow, 'serialNumber'>;
 export type BoardMergeExecuteDb = { execute(query: SQLWrapper | string): PromiseLike<unknown> };
-type CountRow = { count: number | string | null };
-
-function sqlNumberList(values: number[]): SQLWrapper {
-  return sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  );
-}
-function sqlTextList(values: string[]): SQLWrapper {
-  return sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  );
-}
-async function executeCount(commandDb: BoardMergeExecuteDb, query: SQLWrapper): Promise<number> {
-  const [row] = await executeRows<CountRow>(commandDb, query);
-  return Number(row?.count ?? 0);
-}
 
 /** Only for tables where any number of rows may name the same board. */
 function repointBoardId(
   commandDb: BoardMergeExecuteDb,
-  table: 'board_sessions' | 'boardsesh_ticks' | 'board_beta_links' | 'hosted_beta_videos',
+  table: 'board_sessions' | 'boardsesh_ticks' | 'board_beta_links' | 'hosted_beta_videos' | 'gym_beacons',
   canonicalId: number,
   loserIdList: SQLWrapper,
 ): Promise<number> {
@@ -70,10 +52,6 @@ export type BoardMergeCounts = {
   tombstonesFlattened: number;
   losersSoftDeleted: number;
 };
-
-async function setVoteCountMaintenanceSkipped(commandDb: BoardMergeExecuteDb, skipped: boolean): Promise<void> {
-  await commandDb.execute(sql`SELECT set_config('boardsesh.skip_vote_counts', ${skipped ? 'on' : 'off'}, true)`);
-}
 
 /**
  * Rebuild `vote_counts` for the given board uuids from the raw `votes` rows.
@@ -279,6 +257,9 @@ export async function mergeLockedBoards(
   //    explicitly or they keep pointing at the merged-away loser.
   const betaLinksMoved = await repointBoardId(commandDb, 'board_beta_links', canonicalBoard.id, loserIdList);
   const videosMoved = await repointBoardId(commandDb, 'hosted_beta_videos', canonicalBoard.id, loserIdList);
+
+  // A gym's beacon next to a merged-away board now stands next to the survivor.
+  await repointBoardId(commandDb, 'gym_beacons', canonicalBoard.id, loserIdList);
 
   // 7. board_follows — UNIQUE (user_id, board_uuid): fold loser follows onto the
   //    survivor uuid. ON CONFLICT DO NOTHING keeps the survivor's existing

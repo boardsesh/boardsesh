@@ -1,0 +1,108 @@
+# Gym beacons
+
+A gym's staff register Bluetooth devices that never leave the gym: a cheap beacon by each board and one at reception, or
+something already on the wall, such as a TV. The app then knows which gym and which board a climber is at, without a QR
+code.
+
+So far this is the backend: the table, the API for staff and the public file phones match against. The setup screen and the
+recognition on opening come in their own PRs, and the help pages for gyms wait until we have tested a beacon.
+
+## Which devices
+
+| Kind | Known by | For |
+|---|---|---|
+| `EDDYSTONE` | Its Eddystone-UID: 32 hex characters, a namespace of 20 and an instance of 12 | A beacon |
+| `NAME` | The name it broadcasts, 3 to 64 characters | A TV, a smart plug, anything else |
+
+**Not iBeacon.** iPhones hide iBeacon data from an app's own Bluetooth scan.
+
+`parseBeaconIdentity` in `@boardsesh/gym-beacons` writes an identity the one way the server and the phones compare it.
+
+## Unique or common
+
+Every "[TV] Samsung 7 Series (55)" broadcasts the same name, so hearing one doesn't say where you are. Such a device is
+**common**: it only counts with a second sign, which is a fresh location near the gym or another of the gym's devices.
+
+A device is common (`needsSecondSign`) when one of these is true:
+
+- **Its name doesn't end in a serial number.** That is a separator and 6 or more hex characters with a digit among them,
+  as in `ShellyPlug-a8032abe54dc`.
+- **Its beacon ID looks like a factory one:** a maker's namespace, one byte repeated, or an instance from 0 to 255.
+- **Another live gym registered the same device.** Then it is common for both. When the other gym goes, it is unique again.
+
+A wrong "unique" would move a climber to the wrong gym. A wrong "common" only asks for a second sign. So in doubt it is
+common. The app gives a new beacon an ID of our own (`createBoardseshBeaconUid`), which is always unique.
+
+## Who can register one
+
+Whoever can edit a gym that its own staff run (`requireGymEditAccess`, listing state `RUN_BY_GYM`).
+
+| Code | When |
+|---|---|
+| `GYM_BEACONS_CLOSED` | The flag is off for this person |
+| `GYM_HAS_NO_STAFF` | The gym is unclaimed, or a climber listed it |
+| `GYM_CLAIM_PROBATION` | The first 14 days after a claim approved itself ([probation](gym-claims.md#probation)). `endsAt` says when it opens |
+| `GYM_BEACON_LIMIT` | The gym has 20 already |
+| `GYM_BEACON_EXISTS` | The gym has this one already |
+| `BAD_USER_INPUT` | No phone could match the identity, or climbers can't see that board at this gym |
+
+- Adding and moving happen under the gym's lock (`lockGymSettings`), so two people can't pass the limit together.
+- Removing is open to whoever can edit the gym, also in probation and with the flag off. Taking a device away is safe.
+- To anybody else a device that exists and one that is gone look the same.
+- Names and IDs are never logged, also not when the write fails.
+
+## The public file
+
+`GET https://ws.boardsesh.com/gyms/map/beacons-v1.json` holds every device that counts. Phones download it and match what
+they hear on the phone. **Nothing a phone hears is sent to us**, and it works with no signal.
+
+```json
+{
+  "v": 1,
+  "generatedAt": "2027-01-02T10:00:00.000Z",
+  "gyms": [{ "uuid": "…", "name": "…", "lat": 51.50746, "lng": -0.12776, "boards": ["…"] }],
+  "beacons": [["0123456789abcdef", 0, "board uuid or null", 0]]
+}
+```
+
+- A device is `[key, index in gyms, board or null for reception, 1 when common]`. The key is the first 16 hex characters of
+  the SHA-256 of `kind:identity`. That keeps names out of the file, but it is no secret: anybody can hash a name they guess.
+- **Gyms:** public, listed, live, and run by their own staff.
+- **Boards:** the ones a signed-out climber sees at that gym.
+- **A device whose board left the gym is skipped.** It is not turned into a reception device. Staff see it without a board
+  until they move or remove it.
+- The type is `GymBeaconFileV1`. Installed apps read it for months, so a field never changes meaning. That is a v2.
+
+It is served and cached like the [gym map](../data/gym-map-snapshot.md): built at most every 5 minutes, and a change shows
+within about 25. Both use `lib/cached-json-file.ts` and `handlers/public-json-file.ts`. The path sits under `/gyms/map/` so
+that Cloudflare's rule for the map caches it too.
+
+## When a gym or a board changes
+
+| What happens | The devices |
+|---|---|
+| Two gyms are merged | Move to the gym that is left. A device both had stays once, where that gym says it is |
+| Two boards are merged | Move to the board that is left |
+| The gym gets another owner | Stay. They are still on the wall |
+| A claim is reverted | Deleted. Whoever registered them didn't run the gym |
+| The gym is deleted | Out of the file at once. The rows stay with the soft-deleted gym, in case it comes back |
+| Whoever added one deletes their account | Stay, without that person |
+
+## The flag
+
+`gym-beacons`, off for everyone. There are two with that name, and both fail closed:
+
+- **The backend's**, per person (`packages/backend/src/services/gym-beacons-flag.ts`): who can see, add and move devices.
+- **The app's** (`feature-flag-catalog.ts`): whether a phone shows the setup and listens at all. Nothing reads it yet.
+
+The public file doesn't ask the flag. It is empty until somebody registers a device, and testers need it.
+
+## Where it lives
+
+| | |
+|---|---|
+| Table | `packages/db/src/schema/app/gym-beacons.ts`, migration 0419 |
+| Identities, common or unique, the file's type | `packages/shared/gym-beacons` |
+| API | `packages/backend/src/graphql/resolvers/social/gym-beacons/` |
+| File | `packages/backend/src/lib/gym-beacon-file/`, `handlers/gym-beacon-file.ts` |
+| Merges | `packages/db/src/queries/gyms/merge-gym-beacons.ts`, `queries/boards/merge-boards.ts` |

@@ -40,6 +40,8 @@ The thirteenth, `gym-guest-wifi`, is the switch for a gym's guest Wi-Fi (`packag
 
 `gym-picks` is read per person too: before `gymPickOptions` and `setGymPicks` the backend asks PostHog for the staffer's `users.id` (`packages/backend/src/services/gym-picks-flag.ts`), `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed with `GYM_PICKS_CLOSED`. Reading a gym's picks (`gymPicks`) is never gated, so a gym keeps its picks while the flag is off. Target it by `distinct_id` only. See [gym-picks.md](../product/gym-picks.md#the-flag).
 
+`gym-beacons` is read per person as well: before a gym's devices are listed, added or moved the backend asks PostHog for the staffer's `users.id` (`packages/backend/src/services/gym-beacons-flag.ts`), `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed with `GYM_BEACONS_CLOSED`. Removing a device and the public file of devices are never gated. Target it by `distinct_id` only. See [gym-beacons.md](../product/gym-beacons.md#the-flag).
+
 `climb-video-posting` and `climb-video-watching`, for videos on a climb, are read both ways (`packages/backend/src/services/hosted-beta/switches.ts`), backend only. First the backend asks once for the whole service whether the flag is on for everyone, then, if not, for the climber's `users.id`. So testers can be let in one by one, and somebody signed out gets in only at a plain 100%. "Everyone" is a fixed id that a percentage rollout reaches last (`system:climb-video-posting:15906` and `system:climb-video-watching:197411`), never `system:<flag>`: with that one, a 60% rollout could have opened watching to everybody. The place of an id follows from the flag key, so a new key needs a new id, and the test says so. `FEATURE_FLAG_OVERRIDES` decides both on or off, they fail closed, and `HOSTED_BETA_ENABLED` stands above both. Target testers by `distinct_id`, never by a property. See [hosted-beta.md](hosted-beta.md#switches).
 
 `climb-video-ranker-<name>` puts one climber on another order for [the video feed](../product/video-feed.md#adding-a-ranker) (`packages/backend/src/services/climb-video-feed/rankers.ts`), backend only and one boolean flag per order on trial. Off, signed out or without an answer means the first order. There is none on trial now.
@@ -370,6 +372,10 @@ diagnostic) applies on native. The whole surface lives in three files:
   `gym-notices` is a POSITIVE flag (unresolved or off = off, default off) for a
   gym's notice in the app (`docs/product/gym-notices.md`). No screen reads it yet.
   The backend's server flag of the same name decides whether the API answers.
+  `gym-beacons` is a POSITIVE flag (unresolved or off = off, default off) for
+  recognising a gym by its Bluetooth devices (`docs/product/gym-beacons.md`).
+  Nothing in the app reads it yet. The backend's flag of the same name decides
+  who can register devices.
   `shared-session-browse` is a POSITIVE flag (read `=== true`, unresolved =
   off) that decides whether a crew's swipes and list taps preview instead of
   writing the shared queue and lighting the wall; off, every gesture lights the

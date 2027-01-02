@@ -288,6 +288,9 @@ importers:
       '@boardsesh/graphql':
         specifier: workspace:*
         version: link:../shared/graphql
+      '@boardsesh/gym-beacons':
+        specifier: workspace:*
+        version: link:../shared/gym-beacons
       '@boardsesh/gym-claim':
         specifier: workspace:*
         version: link:../shared/gym-claim
@@ -1828,6 +1831,15 @@ importers:
       graphql-request:
         specifier: ^7.4.0
         version: 7.4.0(graphql@16.14.2)
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
+  packages/shared/gym-beacons:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.9.5
+        version: 25.9.5
       typescript:
         specifier: ~7.0.2
         version: 7.0.2
