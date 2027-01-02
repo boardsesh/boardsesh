@@ -13,7 +13,8 @@ import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { CompHeaderAction } from './CompHeaderAction';
-import { CompFootnote, CompFormScroll, CompGroup, CompGroupLabel, CompValueRow } from './CompFormParts';
+import { FormScroll } from '../forms/FormParts';
+import { CompFootnote, CompGroup, CompGroupLabel, CompValueRow } from './CompFormParts';
 import { useCompRowMenu } from './CompRowMenu';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { CompCategoryStatusPill, CompStatusPill } from './CompStatusPill';
@@ -130,7 +131,7 @@ function CompOverview({ screen, setup }: { screen: ReturnType<typeof useCompSetu
           prominent
         />
       ) : null}
-      <CompFormScroll testID="comp-overview">
+      <FormScroll testID="comp-overview">
         <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-overview" />
         <View style={styles.statusRow}>
           <CompStatusPill status={setup.status} />
@@ -203,7 +204,7 @@ function CompOverview({ screen, setup }: { screen: ReturnType<typeof useCompSetu
           </InsetGroupedList>
         ) : null}
         {setup.status === 'cancelled' ? <CompFootnote>{t('overview.cancelledNote')}</CompFootnote> : null}
-      </CompFormScroll>
+      </FormScroll>
     </View>
   );
 }

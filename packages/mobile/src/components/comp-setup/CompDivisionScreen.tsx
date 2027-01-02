@@ -9,7 +9,8 @@ import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
-import { CompFormScroll, CompGroup, CompMenuRow, CompTextField } from './CompFormParts';
+import { FormScroll, FormTextField } from '../forms/FormParts';
+import { CompGroup, CompMenuRow } from './CompFormParts';
 import { CompHeaderAction } from './CompHeaderAction';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { confirmCompAction } from './comp-confirm';
@@ -145,9 +146,9 @@ function DivisionForm({
         loading={saving}
         prominent
       />
-      <CompFormScroll testID="comp-division-form">
+      <FormScroll testID="comp-division-form">
         <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-division" />
-        <CompTextField
+        <FormTextField
           label={t('division.name')}
           value={name}
           onChangeText={setName}
@@ -176,7 +177,7 @@ function DivisionForm({
             />
           </CompGroup>
         ) : null}
-      </CompFormScroll>
+      </FormScroll>
     </>
   );
 }

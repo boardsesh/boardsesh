@@ -9,7 +9,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { InlineSheetError } from '../InlineSheetError';
 import { SwitchRow } from '../SwitchRow';
-import { CompFormScroll, CompTextField } from './CompFormParts';
+import { FormScroll, FormTextField } from '../forms/FormParts';
 import { CompHeaderAction } from './CompHeaderAction';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { useCompBoard } from './use-comp-board';
@@ -92,9 +92,9 @@ function RungForm({ screen, rung }: { screen: ReturnType<typeof useCompSetupScre
           prominent
         />
       ) : null}
-      <CompFormScroll testID="comp-rung-form">
+      <FormScroll testID="comp-rung-form">
         <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-rung" />
-        <CompTextField
+        <FormTextField
           label={t('rung.grade')}
           value={gradeLabel}
           onChangeText={setGradeLabel}
@@ -117,7 +117,7 @@ function RungForm({ screen, rung }: { screen: ReturnType<typeof useCompSetupScre
             disabled={!editable}
           />
         ) : null}
-      </CompFormScroll>
+      </FormScroll>
     </>
   );
 }

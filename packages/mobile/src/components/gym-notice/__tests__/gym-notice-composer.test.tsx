@@ -107,9 +107,9 @@ vi.mock('../../OfflineState', () => ({
   ),
 }));
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
-vi.mock('../../comp-setup/CompFormParts', () => ({
-  CompFormScroll: ({ children }: { children: ReactNode }) => <main>{children}</main>,
-  CompTextField: (field: {
+vi.mock('../../forms/FormParts', () => ({
+  FormScroll: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  FormTextField: (field: {
     label: string;
     value: string;
     editable: boolean;

@@ -13,7 +13,8 @@ import { Avatar } from '../Avatar';
 import { InlineSheetError } from '../InlineSheetError';
 import { SearchField } from '../SearchField';
 import { mapSearchResults, useDebouncedClimberSearch, type SocialPerson } from '../you/ClimberSearch';
-import { CompFootnote, CompFormScroll, CompGroup, CompGroupLabel } from './CompFormParts';
+import { FormScroll } from '../forms/FormParts';
+import { CompFootnote, CompGroup, CompGroupLabel } from './CompFormParts';
 import { useCompRowMenu } from './CompRowMenu';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { confirmCompAction } from './comp-confirm';
@@ -111,7 +112,7 @@ function Judges({ screen, setup }: { screen: ReturnType<typeof useCompSetupScree
 
   const searching = canUseSearchQuery && search.isLoading;
   return (
-    <CompFormScroll testID="comp-judges">
+    <FormScroll testID="comp-judges">
       <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-judges" />
       {setup.judges.length > 0 ? (
         <CompGroup footnote={t('judges.hint')}>
@@ -147,7 +148,7 @@ function Judges({ screen, setup }: { screen: ReturnType<typeof useCompSetupScree
       {canHost && setup.judges.length >= MAX_JUDGES ? (
         <CompFootnote>{t('judges.full', { max: MAX_JUDGES })}</CompFootnote>
       ) : null}
-    </CompFormScroll>
+    </FormScroll>
   );
 }
 

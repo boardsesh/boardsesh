@@ -4,7 +4,7 @@ import { GYM_NOTICE_MAX_LENGTH } from '../../lib/gym-notices/gym-notice-body';
 import type { GymNotice } from '../../lib/gym-notices/gym-notice-requests';
 import type { GymNoticeTrouble } from '../../lib/gym-notices/gym-notice-trouble';
 import { spacing } from '../../theme/tokens';
-import { CompFormScroll, CompTextField } from '../comp-setup/CompFormParts';
+import { FormScroll, FormTextField } from '../forms/FormParts';
 import { InlineSheetError } from '../InlineSheetError';
 import { Text } from '../Text';
 import { GymNoticeCard } from './GymNoticeCard';
@@ -61,9 +61,9 @@ export function GymNoticeComposerView({
     t('mobile.gymNotice.post.rules.links'),
   ];
   return (
-    <CompFormScroll testID="gym-notice-composer">
+    <FormScroll testID="gym-notice-composer">
       <InlineSheetError message={trouble && troubleWords[trouble]} visible={trouble !== null} scope="gym-notice" />
-      <CompTextField
+      <FormTextField
         label={t('mobile.gymNotice.post.label')}
         placeholder={t('mobile.gymNotice.post.placeholder')}
         value={written}
@@ -88,7 +88,7 @@ export function GymNoticeComposerView({
           </Text>
         ))}
       </View>
-    </CompFormScroll>
+    </FormScroll>
   );
 }
 

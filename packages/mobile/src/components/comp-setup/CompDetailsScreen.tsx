@@ -9,7 +9,8 @@ import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
 import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { InlineSheetError } from '../InlineSheetError';
-import { CompFormScroll, CompGroup, CompMenuRow, CompTextField, CompValueRow } from './CompFormParts';
+import { FormScroll, FormTextField } from '../forms/FormParts';
+import { CompGroup, CompMenuRow, CompValueRow } from './CompFormParts';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { CompStartField } from './CompStartField';
 import { compSetupHref } from './comp-setup-route';
@@ -149,9 +150,9 @@ function CompDetailsForm({
   const boardName = existing?.boardName ?? boards.find((board) => board.uuid === chosenBoard)?.name;
 
   return (
-    <CompFormScroll testID="comp-details-form">
+    <FormScroll testID="comp-details-form">
       <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-details" />
-      <CompTextField
+      <FormTextField
         label={t('details.name')}
         value={name}
         onChangeText={setName}
@@ -180,7 +181,7 @@ function CompDetailsForm({
         onChange={setStartsAt}
         defaultValue={defaultStart}
       />
-      <CompTextField
+      <FormTextField
         label={t('details.registration')}
         value={link}
         onChangeText={setLink}
@@ -192,7 +193,7 @@ function CompDetailsForm({
         autoCorrect={false}
         maxLength={500}
       />
-      <CompTextField
+      <FormTextField
         label={t('details.description')}
         value={description}
         onChangeText={setDescription}
@@ -200,7 +201,7 @@ function CompDetailsForm({
         maxLength={DESCRIPTION_MAX}
         multiline
       />
-    </CompFormScroll>
+    </FormScroll>
   );
 }
 
