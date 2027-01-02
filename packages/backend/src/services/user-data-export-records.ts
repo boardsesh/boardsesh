@@ -1,8 +1,32 @@
-import { and, count, desc, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { executeFirstRow, type DbInstance } from '@boardsesh/db/client';
-import { climbVideoWatches, hostedBetaVideos, offlineWriteDeliveries } from '@boardsesh/db/schema';
+import { climbVideoWatches, hostedBetaVideos, offlineWriteDeliveries, userBoardLevels } from '@boardsesh/db/schema';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { ArchiveDelivery, ArchiveVideoWatches } from './user-data-export-archive-types';
+
+export async function readBoardLevels(database: DbInstance, userId: string, boardType: BoardName, limit: number) {
+  // A worker can start before migration 0416. Missing grants must still fail the export.
+  const table = await executeFirstRow<{ present: boolean }>(
+    database,
+    sql`SELECT to_regclass('public.user_board_levels') IS NOT NULL AS present`,
+  );
+  if (!table?.present) {
+    return undefined;
+  }
+
+  const picks = await database
+    .select({
+      layoutId: userBoardLevels.layoutId,
+      minDifficultyId: userBoardLevels.minDifficultyId,
+      maxDifficultyId: userBoardLevels.maxDifficultyId,
+      updatedAt: userBoardLevels.updatedAt,
+    })
+    .from(userBoardLevels)
+    .where(and(eq(userBoardLevels.userId, userId), eq(userBoardLevels.boardType, boardType)))
+    .orderBy(asc(userBoardLevels.layoutId))
+    .limit(limit);
+  return picks.map((pick) => ({ ...pick, boardType, updatedAt: pick.updatedAt.toISOString() }));
+}
 
 export async function readDeliveries(database: DbInstance, userId: string, limit: number): Promise<ArchiveDelivery[]> {
   const rows = await database

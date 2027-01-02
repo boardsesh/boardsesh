@@ -27,7 +27,7 @@ Days are UTC, because a log has no time zone. An evening session in America can 
 
 ## Who sees it
 
-Only the climber. `myBoardLevel`, `pickBoardLevel` and `clearBoardLevel` take no user id, and all need a signed-in caller. `levelForBoard` reads "Only me" logs, so its `userId` has to be the climber who is asking. Deleting the account deletes the picks. The data export doesn't contain them yet.
+Only the climber. `myBoardLevel`, `pickBoardLevel` and `clearBoardLevel` take no user id, and all need a signed-in caller. `levelForBoard` reads "Only me" logs, so its `userId` has to be the climber who is asking. Deleting the account deletes the picks. The climber’s Boardsesh JSON export includes their picks for the selected board type in `boardLevels`, with the layout, lowest and highest difficulty IDs and when each pick last changed.
 
 ## The list goes one grade higher
 

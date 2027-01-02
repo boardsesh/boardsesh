@@ -19,6 +19,10 @@ are strings; unresolved climb references remain present. This is a personal
 climbing archive, not a board catalogue, authentication backup, or wall-photo
 export.
 
+Each entry in `boardLevels` records the board type, layout ID, lowest and highest
+difficulty IDs and when the climber last changed their [pick](../data/board-level.md).
+Only picks for the selected board type appear. Older snapshots can lack this field.
+
 `videoWatches` lists the videos on climbs of that board that the climber
 [watched](../operations/hosted-beta.md#what-a-climber-watched): the video, its
 climb and angle, when, and how when analytics is allowed. It never says who
@@ -27,7 +31,7 @@ archive leaves no room for all of them within the row limit, the newest stay and
 `videoWatchesLeftOut` says how many older ones are missing. A snapshot made before
 the database had that table doesn't have these fields.
 
-A new worker can start before the migration for `climbLater` or `videoWatches` has
+A new worker can start before the migration for `climbLater`, `boardLevels` or `videoWatches` has
 run. It asks whether the table is there and leaves the field out when it isn't. The
 worker's grants come a moment after the migration, in the same step. An export in
 that moment fails with `permission denied` and uses its one automatic retry. It is

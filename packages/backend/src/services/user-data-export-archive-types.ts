@@ -136,6 +136,14 @@ export type BoardseshUserDataArchive = {
   period: string;
   exportedAt: string;
   user: { id: string; name: string | null; email: string | null; createdAt: string };
+  /** Older snapshots predate saved board levels. */
+  boardLevels?: {
+    boardType: BoardName;
+    layoutId: number;
+    minDifficultyId: number;
+    maxDifficultyId: number;
+    updatedAt: string;
+  }[];
   ticks: ArchiveTick[];
   favorites: ArchiveFavorite[];
   /** Absent from archives made before the database had Climb later. */
