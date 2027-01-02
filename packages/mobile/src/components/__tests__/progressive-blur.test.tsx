@@ -192,9 +192,7 @@ describe('ProgressiveBlur', () => {
       expect(gradients(ramp.container)).toHaveLength(1);
     });
 
-    // The one caller mounts this on iOS 26 glass only, and paints a band where
-    // there is no live blur. So the fallback has no plateau to draw.
-    it('keeps the single scene-background fade where there is no live blur', () => {
+    it('holds the scene background behind them where there is no live blur', () => {
       surfaceMock.mode = 'solid';
       themeMock.colorScheme = 'light';
       const { container } = render(<ProgressiveBlur fadeLength={24} washOpacity={0.5} scrim={false} />);
@@ -202,8 +200,9 @@ describe('ProgressiveBlur', () => {
       expect(container.querySelector('[data-testid="blur-view"]')).toBeNull();
       const fades = gradients(container);
       expect(fades).toHaveLength(1);
-      expect(fades[0].colors).toEqual(['#FFFFFF', '#FFFFFF', 'transparent']);
-      expect(fades[0].height).toBe('');
+      expect(fades[0].colors).toEqual(['rgb(255,255,255)', 'rgba(255,255,255,0)']);
+      expect(fades[0].height).toBe('24');
+      expect(fades[0].plateau).toMatchObject({ flex: 1, backgroundColor: 'rgb(255,255,255)' });
     });
   });
 });

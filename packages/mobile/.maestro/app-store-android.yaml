@@ -216,7 +216,7 @@ name: app-store screenshots android
           timeout: 90000
       - extendedWaitUntil:
           visible:
-            id: 'session-grade-chart'
+            id: 'session-grade-line'
           timeout: 60000
       - waitForAnimationToEnd:
           timeout: 30000

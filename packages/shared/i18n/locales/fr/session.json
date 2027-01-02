@@ -476,7 +476,22 @@
       "beta": "Beta",
       "playAll": "Tout regarder",
       "playAllLabel": "Regarder toutes les vidéos de cette session",
-      "quotedNote": "« {{note}} »"
+      "quotedNote": "« {{note}} »",
+      "boardAtGym": "{{board}} à {{gym}}",
+      "sends_one": "croix",
+      "sends_other": "croix",
+      "flashes_one": "flash",
+      "flashes_other": "flashs",
+      "tries_one": "essai",
+      "tries_other": "essais",
+      "hardest": "le plus dur",
+      "people": "{{names}} et {{last}}",
+      "peopleAndOthers_one": "{{names}} et {{count}} autre",
+      "peopleAndOthers_other": "{{names}} et {{count}} autres",
+      "hardestSend": "Croix la plus dure",
+      "crew": "Crew",
+      "climbs": "Blocs",
+      "opensProfile": "Ouvre son profil"
     },
     "betaVideos": {
       "title": "Videos Beta",
@@ -1285,7 +1300,6 @@
   },
   "mobileDetail": {
     "notFound": "Session introuvable",
-    "participants": "Grimpeurs",
     "title": "Session"
   },
   "mobileJoin": {

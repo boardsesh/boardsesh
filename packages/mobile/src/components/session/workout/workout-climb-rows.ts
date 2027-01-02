@@ -103,3 +103,8 @@ export function workoutClimbsRowType(row: WorkoutClimbsRow): WorkoutClimbsRow['t
 export function workoutClimbsRowKey(row: WorkoutClimbsRow): string {
   return row.key;
 }
+
+/** A session without a workout: one row per tick, in the order the server lists them. */
+export function plainTickRows(ticks: SessionDetailTick[]): WorkoutClimbsRows {
+  return { rows: ticks.map((tick) => ({ type: 'tick', key: tick.uuid, tick })), orderedTicks: ticks };
+}

@@ -476,7 +476,22 @@
       "beta": "Beta",
       "playAll": "Reproducir todo",
       "playAllLabel": "Reproducir todos los vídeos de esta sesión",
-      "quotedNote": "«{{note}}»"
+      "quotedNote": "«{{note}}»",
+      "boardAtGym": "{{board}} en {{gym}}",
+      "sends_one": "encadene",
+      "sends_other": "encadenes",
+      "flashes_one": "flash",
+      "flashes_other": "flashes",
+      "tries_one": "intento",
+      "tries_other": "intentos",
+      "hardest": "el más difícil",
+      "people": "{{names}} y {{last}}",
+      "peopleAndOthers_one": "{{names}} y {{count}} más",
+      "peopleAndOthers_other": "{{names}} y {{count}} más",
+      "hardestSend": "Encadene más duro",
+      "crew": "Equipo",
+      "climbs": "Bloques",
+      "opensProfile": "Abre su perfil"
     },
     "betaVideos": {
       "title": "Videos Beta",
@@ -1285,7 +1300,6 @@
   },
   "mobileDetail": {
     "notFound": "Sesión no encontrada",
-    "participants": "Escaladores",
     "title": "Sesión"
   },
   "mobileJoin": {

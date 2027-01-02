@@ -49,7 +49,7 @@ type ProgressiveBlurProps = {
    * the default ramp is strongest at the very top and nearly clear where the
    * lowest control row sits. Omit for the default ramp across the whole height.
    *
-   * Live blur only. The no-blur fallback below keeps its single fade.
+   * Without a live blur the scene background holds and fades the same way.
    */
   fadeLength?: number;
   /**
@@ -115,6 +115,14 @@ export function ProgressiveBlur({
 
   // Android / Reduce Transparency: no live blur — fade the opaque scene background.
   if (mode !== 'glass' && mode !== 'blur') {
+    if (fadeLength != null) {
+      const rgb = isDark ? WASH_RGB_DARK : WASH_RGB_LIGHT;
+      return (
+        <View pointerEvents="none" style={style}>
+          <PlateauFade colors={[`rgb(${rgb})`, `rgba(${rgb},0)`]} fadeLength={fadeLength} />
+        </View>
+      );
+    }
     return (
       <View pointerEvents="none" style={style}>
         <LinearGradient

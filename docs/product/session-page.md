@@ -33,9 +33,30 @@ is still open could put another gym on everybody's page.
 **Known and accepted:** a named climber's own video can still say where it was filmed, because that climber chose so.
 And a stranger who stays anonymous can put a log on a session, which takes the gym off its page.
 
+## The page in the app
+
+`SessionDetailScreen` reads the session, `page/SessionPageLead` what the head needs besides (likes, the viewer's own
+videos), and `page/SessionPageHeader` draws everything above the climbs from plain props. The stories are
+`session-page--*`. The order is fixed, and a part without anything to say isn't there:
+
+1. **The head** on a light in the colour of the hardest send: name or date, board and gym, when, the workout, the
+   numbers, who climbed, and what the viewer can do. The board's size ("Kilter 12×12") is only there when the server
+   named the gym: without a board that it knows, the size that a climb is drawn on is a guess.
+2. **The videos.** Without any, the hardest send leads, and the numbers then leave its grade out. The numbers also
+   count logs that the viewer doesn't get to see: when a harder send is among those, nothing leads.
+3. **The viewer's own videos**, while some are on their way, wait to be sorted or are saved. Before the first import
+   that is only a button in the head.
+4. **The goal and the note**, beside the face of whoever ran the session.
+5. **The sent grades** as one line, each as long as its sends.
+6. **The crew**, from two climbers on: most sends first, then flashes, then the hardest send, then the fewest tries
+   (`page/session-standing.ts`).
+7. **The climbs.**
+
+A day's logs (`daily:` ids) have no session on the server. They can't be liked, commented on, edited or imported to.
+
 ## The videos in the app
 
-`SessionBeta` puts them right under the head of the page. `betaOfSession` (`lib/climb-videos/session-page-videos.ts`)
+They come right under the head of the page (`SessionBeta`). `betaOfSession` (`lib/climb-videos/session-page-videos.ts`)
 makes the list: the climber's own unfinished videos, the others as the server lists them, then the Instagram and TikTok links of the logs. A
 link to the same send as one of the videos has no card, and neither has one that is gone or was reported.
 

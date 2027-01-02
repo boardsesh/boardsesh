@@ -84,7 +84,7 @@ import { row } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { videoLikes } from '../../../lib/climb-videos/video-likes';
 import { resetNative } from '../../video-post/__tests__/fake-native';
-import { SessionBeta } from '../beta/SessionBeta';
+import { SessionBeta, useSessionBeta } from '../beta/SessionBeta';
 
 const REEL = 'https://www.instagram.com/reel/aaa/';
 const TIKTOK = 'https://www.tiktok.com/@user/video/12345';
@@ -127,15 +127,23 @@ const CREW = new Map([person('kim', 'Kim'), person('sam', 'Sam')].map((each) => 
 const openClimb = vi.fn();
 const client = new QueryClient();
 
-const show = (videos: ReturnType<typeof video>[], ticks: SessionDetailTick[], isMultiUser = false) =>
+type Shown = { videos: ReturnType<typeof video>[]; ticks: SessionDetailTick[]; isMultiUser: boolean };
+function Beta({ isMultiUser, ...session }: Shown) {
+  const items = useSessionBeta(session as never);
+  return (
+    <SessionBeta
+      sessionId="session-1"
+      items={items}
+      participantById={CREW}
+      isMultiUser={isMultiUser}
+      onOpenClimb={openClimb}
+    />
+  );
+}
+const show = (videos: Shown['videos'], ticks: SessionDetailTick[], isMultiUser = false) =>
   render(
     <QueryClientProvider client={client}>
-      <SessionBeta
-        session={{ sessionId: 'session-1', ticks, videos } as never}
-        participantById={CREW}
-        isMultiUser={isMultiUser}
-        onOpenClimb={openClimb}
-      />
+      <Beta videos={videos} ticks={ticks} isMultiUser={isMultiUser} />
     </QueryClientProvider>,
   );
 const labels = () =>

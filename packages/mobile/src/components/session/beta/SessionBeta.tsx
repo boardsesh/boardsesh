@@ -3,23 +3,31 @@ import type { SessionDetail, SessionDetailTick, SessionFeedParticipant } from '@
 import { useFocusEffect } from 'expo-router';
 import { memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
 import { useAuthGeneration } from '../../../hooks/use-auth-generation';
 import type { BetaLink } from '../../../lib/beta-video-url';
 import { retryPosters } from '../../../lib/climb-videos/crew-posters';
-import { betaOfSession, rowsOfSessionPage } from '../../../lib/climb-videos/session-page-videos';
+import { betaOfSession, rowsOfSessionPage, type SessionBetaItem } from '../../../lib/climb-videos/session-page-videos';
 import { isUnfinished, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { useGoneVideos } from '../../../lib/climb-videos/use-gone-videos';
 import { renewSessionStills } from '../../../lib/graphql/hooks/use-session-page';
 import { useToast } from '../../../providers/toast-provider';
-import { spacing } from '../../../theme/tokens';
 import { openBetaLink } from '../../play-drawer/open-beta-link';
 import { openVideo } from '../../video-player/open-video';
 import { SessionBetaFeature } from './SessionBetaFeature';
 import { SessionBetaShelf } from './SessionBetaShelf';
 
+/** The videos of a session and its links, as the page shows them. */
+export function useSessionBeta(session: Pick<SessionDetail, 'ticks' | 'videos'>): readonly SessionBetaItem[] {
+  const gone = useGoneVideos();
+  const rows = rowsOfSessionPage(session);
+  const { ticks } = session;
+  return useMemo(() => betaOfSession(rows, ticks, gone), [rows, ticks, gone]);
+}
+
 type SessionBetaProps = {
-  session: Pick<SessionDetail, 'sessionId' | 'ticks' | 'videos'>;
+  sessionId: string;
+  /** From `useSessionBeta`. */
+  items: readonly SessionBetaItem[];
   participantById: ReadonlyMap<string, SessionFeedParticipant>;
   isMultiUser: boolean;
   onOpenClimb: (tick: SessionDetailTick) => void;
@@ -27,17 +35,14 @@ type SessionBetaProps = {
 
 /** The videos of a session: a shelf of them, or one wide cover for the only one. Nothing without any. */
 export const SessionBeta = memo(function SessionBeta({
-  session,
+  sessionId,
+  items,
   participantById,
   isMultiUser,
   onOpenClimb,
 }: SessionBetaProps) {
-  const { sessionId, ticks } = session;
   const { t } = useTranslation('session');
   const { showToast } = useToast();
-  const gone = useGoneVideos();
-  const rows = rowsOfSessionPage(session);
-  const items = useMemo(() => betaOfSession(rows, ticks, gone), [rows, ticks, gone]);
   const videos = useMemo(() => items.flatMap((item) => (item.kind === 'video' ? item.video : [])), [items]);
 
   const client = useQueryClient();
@@ -75,7 +80,7 @@ export const SessionBeta = memo(function SessionBeta({
   }
   const only = items.length === 1 && first.kind === 'video' && first.tick ? { item: first, tick: first.tick } : null;
   return (
-    <View style={styles.section}>
+    <>
       {only ? (
         <SessionBetaFeature
           {...only}
@@ -97,8 +102,6 @@ export const SessionBeta = memo(function SessionBeta({
           onPosterError={renewStills}
         />
       )}
-    </View>
+    </>
   );
 });
-
-const styles = StyleSheet.create({ section: { marginTop: spacing[6] } });

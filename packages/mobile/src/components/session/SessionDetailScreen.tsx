@@ -4,37 +4,25 @@ import type { BottomSheet } from '../sheet-presentation';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { WEB_BASE_URL } from '../../lib/env';
-import { getSoleBoardType } from '../../lib/grade-label';
-import { useBulkVoteSummaries, useProfile } from '../../lib/graphql/hooks';
+import { useProfile } from '../../lib/graphql/hooks';
 import { useSessionPage } from '../../lib/graphql/hooks/use-session-page';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
 import { canEditSessionDetail, isDailySessionId } from '../../lib/session-edit-permissions';
 import { spacing } from '../../theme/tokens';
 import { buildSessionRecapOgImageUrl } from '../../lib/share-prewarm';
-import { useVariantValue } from '../../theme/variants';
-import { SectionHeader } from '../SectionHeader';
 import { ShareIconButton } from '../ShareIconButton';
 import { CommentSheet } from '../you/CommentSheet';
-import { SessionVideos } from '../attempts/SessionVideos';
-import { SessionBeta } from './beta/SessionBeta';
-import { SessionAnalyticsSection } from './SessionAnalyticsSection';
+import { sessionHeaderOptions } from './page/session-header-options';
+import { SessionPageLead } from './page/SessionPageLead';
 import { SessionClimbsListItem } from './SessionClimbsListItem';
 import { SessionDetailView } from './SessionDetailView';
 import { SessionEditSheet } from './SessionEditSheet';
-import { SessionLeaderboard } from './SessionLeaderboard';
-import { SessionNotesCard, SessionSummaryCard } from './SessionSummaryCard';
 import { useSessionWorkoutView } from './workout/use-session-workout-view';
-import { buildWorkoutClimbRows, type WorkoutClimbsRow, type WorkoutClimbsRows } from './workout/workout-climb-rows';
+import { buildWorkoutClimbRows, plainTickRows, type WorkoutClimbsRow } from './workout/workout-climb-rows';
 
 const EMPTY_TICKS: SessionDetailTick[] = [];
-
-/** A session without a workout: one row per tick, in the order the server lists them. */
-function plainTickRows(ticks: SessionDetailTick[]): WorkoutClimbsRows {
-  return { rows: ticks.map((tick) => ({ type: 'tick', key: tick.uuid, tick })), orderedTicks: ticks };
-}
 
 /**
  * Session detail — hero + stats + ticks list. Mounted from a route in every tab
@@ -66,15 +54,6 @@ export default function SessionDetailScreen() {
   // A daily group is a synthesised feed key with no session row, so votes and
   // comments on it as a 'session' would be rejected (#5290). They live on the feed card.
   const isDaily = isDailySessionId(sessionId) || session?.sessionType === 'daily_highlight';
-  const { data: voteSummaries } = useBulkVoteSummaries(
-    'session',
-    sessionId && !isDaily ? [sessionId] : [],
-    !!sessionId && !isDaily,
-  );
-  // `.at(0)`, not `[0]`: the list is empty until the chunk resolves, and `.at`
-  // is the indexed read typed `VoteSummary | undefined` without
-  // `noUncheckedIndexedAccess`.
-  const sessionVoteSummary = voteSummaries.at(0);
   const { data: profile } = useProfile();
 
   // Only the creator of a real session can rename it / edit the recap (the server
@@ -137,30 +116,30 @@ export default function SessionDetailScreen() {
     [isMultiUser, participantById, handleTickPress],
   );
 
-  // UIKit's header follows the loaded session name/date. Material's app bar names
-  // the screen instead: the summary card right under it already leads with the name.
-  const headerTitle = useVariantValue({ liquidGlass: title, material: '' }) || t('mobileDetail.title');
+  const headerTitle = title || t('mobileDetail.title');
   const canShare = !!session && !isPending;
   const artworkScope = !isDaily && session?.artworkScope;
   useEffect(() => {
-    navigation.setOptions({
-      headerShown: true,
-      title: headerTitle,
-      headerRight: canShare
-        ? () => (
-            <ShareIconButton
-              appearance="nativeHeader"
-              highlight={artworkScope ? { kind: 'session', id: sessionId, scope: artworkScope } : undefined}
-              url={`${WEB_BASE_URL}/session/${encodeURIComponent(sessionId)}`}
-              message={t('detail.shareText')}
-              accessibilityLabel={t('detail.share')}
-              copiedMessage={t('detail.shareSuccess')}
-              errorMessage={t('detail.shareError')}
-              prewarmOgImageUrl={isDaily ? undefined : (buildSessionRecapOgImageUrl(sessionId) ?? undefined)}
-            />
-          )
-        : undefined,
-    });
+    navigation.setOptions(
+      sessionHeaderOptions(
+        headerTitle,
+        canShare,
+        canShare
+          ? () => (
+              <ShareIconButton
+                appearance="nativeHeader"
+                highlight={artworkScope ? { kind: 'session', id: sessionId, scope: artworkScope } : undefined}
+                url={`${WEB_BASE_URL}/session/${encodeURIComponent(sessionId)}`}
+                message={t('detail.shareText')}
+                accessibilityLabel={t('detail.share')}
+                copiedMessage={t('detail.shareSuccess')}
+                errorMessage={t('detail.shareError')}
+                prewarmOgImageUrl={isDaily ? undefined : (buildSessionRecapOgImageUrl(sessionId) ?? undefined)}
+              />
+            )
+          : undefined,
+      ),
+    );
   }, [navigation, headerTitle, canShare, artworkScope, sessionId, isDaily, t]);
 
   if (isPending || !session) {
@@ -168,6 +147,8 @@ export default function SessionDetailScreen() {
       <SessionDetailView
         loading={isPending}
         found={!!session}
+        title={title}
+        lightGrade={null}
         rows={climbRows.rows}
         renderItem={renderItem}
         paddingBottom={paddingBottom}
@@ -175,56 +156,28 @@ export default function SessionDetailScreen() {
     );
   }
 
-  const hasOwnLogs = !!profile && session.ticks.some(({ userId }) => userId === profile.id);
-  const header = (
-    <View>
-      <SessionSummaryCard
-        session={session}
-        title={title}
-        titleIsDate={!session.sessionName}
-        onOpenComments={isDaily ? undefined : handleOpenSessionComments}
-        voteSummary={sessionVoteSummary}
-        onEditSession={canEdit ? openEdit : undefined}
-      />
-
-      <SessionBeta
-        session={session}
-        participantById={participantById}
-        isMultiUser={isMultiUser}
-        onOpenClimb={handleTickPress}
-      />
-
-      {hasOwnLogs && !isDaily ? (
-        <SessionVideos
-          sessionId={session.sessionId}
-          title={title}
-          startedAt={session.firstTickAt}
-          endedAt={session.lastTickAt}
-          hasLogs
-          style={styles.videos}
-        />
-      ) : null}
-
-      <SessionAnalyticsSection
-        gradeDistribution={session.gradeDistribution}
-        boardName={getSoleBoardType(session.boardTypes)}
-      />
-
-      <SessionNotesCard session={session} />
-
-      <SessionLeaderboard participants={session.participants} ticks={session.ticks} />
-
-      <SectionHeader title={t('detail.climbsCount', { count: session.ticks.length })} />
-    </View>
-  );
-
   return (
     <SessionDetailView
       loading={false}
       found
       rows={climbRows.rows}
       renderItem={renderItem}
-      header={header}
+      title={title}
+      lightGrade={session.hardestGrade ?? null}
+      renderHeader={(room) => (
+        <SessionPageLead
+          {...room}
+          session={session}
+          title={title}
+          participantById={participantById}
+          viewerId={profile?.id ?? null}
+          isDaily={isDaily}
+          workout={workout ?? null}
+          onOpenClimb={handleTickPress}
+          onOpenComments={handleOpenSessionComments}
+          onEdit={canEdit ? openEdit : null}
+        />
+      )}
       paddingBottom={paddingBottom}
       overlays={
         <>
@@ -249,5 +202,3 @@ export default function SessionDetailScreen() {
     />
   );
 }
-
-const styles = StyleSheet.create({ videos: { marginHorizontal: spacing[4], marginTop: spacing[4] } });

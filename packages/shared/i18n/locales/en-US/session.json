@@ -476,7 +476,22 @@
       "beta": "Beta",
       "playAll": "Play all",
       "playAllLabel": "Play every video of this session",
-      "quotedNote": "“{{note}}”"
+      "quotedNote": "“{{note}}”",
+      "boardAtGym": "{{board}} at {{gym}}",
+      "sends_one": "send",
+      "sends_other": "sends",
+      "flashes_one": "flash",
+      "flashes_other": "flashes",
+      "tries_one": "try",
+      "tries_other": "tries",
+      "hardest": "hardest",
+      "people": "{{names}} and {{last}}",
+      "peopleAndOthers_one": "{{names}} and {{count}} other",
+      "peopleAndOthers_other": "{{names}} and {{count}} others",
+      "hardestSend": "Hardest send",
+      "crew": "Crew",
+      "climbs": "Climbs",
+      "opensProfile": "Opens their profile"
     },
     "betaVideos": {
       "title": "Beta Videos",
@@ -1285,7 +1300,6 @@
   },
   "mobileDetail": {
     "notFound": "Session not found",
-    "participants": "Climbers",
     "title": "Session"
   },
   "mobileJoin": {

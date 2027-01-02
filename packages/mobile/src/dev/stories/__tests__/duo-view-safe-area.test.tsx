@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const insets = vi.hoisted(() => ({ top: 12, bottom: 18, left: 0, right: 0 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => insets }));
@@ -36,8 +36,20 @@ vi.mock('../../../components/play-drawer/WallStatePillView', () => ({ WallStateP
 vi.mock('../StoryBoard', () => ({ StoryBoard: () => <div data-testid="board" /> }));
 // The swipeable board (the frost-following story) is off here: no pager, no carousel.
 vi.mock('react-native-reanimated', () => ({
+  default: { View: () => null },
   useSharedValue: <Value,>(initial: Value) => ({ value: initial }),
   useAnimatedReaction: () => {},
+  useAnimatedStyle: () => ({}),
+}));
+vi.mock('expo-router/react-navigation', () => ({ HeaderHeightContext: createContext(undefined) }));
+vi.mock('../../../components/session/page/SessionLight', () => ({
+  SessionLight: () => null,
+  usePageColor: () => '#000000',
+}));
+vi.mock('../../../components/playlist/PlaylistCollapsedHeaderBar', () => ({
+  PlaylistCollapsedHeaderBar: ({ topInset, height }: { topInset: number; height: number }) => (
+    <div data-testid="title-bar" data-room={JSON.stringify({ topInset, height })} />
+  ),
 }));
 vi.mock('../../../components/play-drawer/use-wall-swap', () => ({ useWallSwap: () => ({ value: null }) }));
 vi.mock('../../../components/play-drawer/SwipeBoardCarousel', () => ({ SwipeBoardCarousel: () => null }));
@@ -76,6 +88,7 @@ vi.mock('@shopify/flash-list', () => ({
     </div>
   ),
 }));
+import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { PlayerScene } from '../PlayerScene';
 import { SessionDetailView } from '../../../components/session/SessionDetailView';
 import { HorizontalSafeAreaApplied, useHorizontalSafeArea } from '../../../hooks/use-horizontal-safe-area';
@@ -91,7 +104,9 @@ function Detail() {
       found
       rows={[{ type: 'offPlan', key: 'one', count: 1 }]}
       renderItem={() => <InsetProbe id="row" />}
-      header={<InsetProbe id="header" />}
+      title="Session"
+      lightGrade={null}
+      renderHeader={() => <InsetProbe id="header" />}
       overlays={<InsetProbe id="overlay" />}
       paddingBottom={61}
     />
@@ -139,10 +154,23 @@ describe('Duo content bounds', () => {
     expect(bounds?.contains(getByTestId('overlay'))).toBe(false);
     expect(JSON.parse(getByTestId('overlay').getAttribute('data-insets')!)).toEqual({ left: 25, right: 84 });
     expect(styleOf(getByTestId('list'))).toEqual({ paddingBottom: 61 });
-    expect(getByTestId('list').getAttribute('data-adjustment')).toBe('automatic');
+    expect(getByTestId('list').getAttribute('data-adjustment')).toBe('never');
     Object.assign(insets, { left: 0, right: 0 });
     rerender(<Detail />);
     expect(styleOf(getByTestId('list').parentElement)).toMatchObject({ paddingLeft: 0, paddingRight: 0 });
+  });
+  it.each([
+    ['a page under the status bar', 103, { topInset: 59, height: 103 }],
+    ['a modal, which starts below it', 56, { topInset: 12, height: 56 }],
+    ['a header that is not measured yet', 0, { topInset: 59, height: 103 }],
+  ])('centres the title in the bar of %s', (_, headerHeight, room) => {
+    Object.assign(insets, { top: 59 });
+    const { getByTestId } = render(
+      <HeaderHeightContext value={headerHeight}>
+        <Detail />
+      </HeaderHeightContext>,
+    );
+    expect(JSON.parse(getByTestId('title-bar').getAttribute('data-room')!)).toEqual(room);
   });
   it('does not pad session content again under an inset ancestor', () => {
     Object.assign(insets, { left: 25, right: 84 });
