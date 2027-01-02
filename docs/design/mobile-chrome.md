@@ -176,6 +176,29 @@ left out. The capsule and the controls under the bar are always custom views.
 
 iOS 18 and the Material variant keep the glass capsules.
 
+### Home's board pill
+
+Home's bar has no title. In its place is `HomeBoardPill`: a round window onto the board
+(`BoardThumbnail` with `shape="circle"`), the board's name with a caret, and the gym and angle under
+it. What it says is in [Home](../mobile/screens/02-home.md#the-board-pill).
+
+| Bar | Where it sits | Size |
+| --- | --- | --- |
+| iOS 26, horizontal | UIKit's title view (`centerContent`), between the glass avatar and the native bell and find climbers | 44pt glass capsule |
+| iOS, JS glass header | Beside the avatar island | 44pt glass capsule |
+| Material | Beside the avatar in `MaterialTopAppBar` | 48dp card with a shadow |
+| Duo rail | A native board item (`useBoardSwitcherBarItem`), as the rail holds no views. Its label is the pill's | as the other items |
+
+- The title slot is as tall as its control (`centerContentHeight`, 38pt by default): UIKit gives a title
+  view no touches outside its box.
+- The pill takes the width of its words up to 280pt, or what the bar has left.
+  `NativeTitleMaxWidthContext` says how much that is: UIKit's slot, or what `HomeTopChromeView` measured
+  (199pt at 402pt, 172pt at 375pt and 117pt at 320pt on iOS 26). Under 100pt it is the picture and the caret.
+- Its labels shrink with `flexShrink: 1`, never `flex: 1`, and nothing in it fades in with Reanimated: neither
+  works in a native title view.
+- It is one element for good that reads the board itself, so a new board never rebuilds the header
+  (`use-home-header.tsx`).
+
 ### Controls pinned under the bar
 
 Some root tabs pin a block of controls under the UIKit navigation bar: Climbs has its filter chips,

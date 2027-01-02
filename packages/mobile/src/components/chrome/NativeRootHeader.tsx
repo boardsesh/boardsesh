@@ -27,6 +27,7 @@ export function NativeRootHeader({
   leftItems,
   rightItems,
   centerContent,
+  centerContentHeight = glassSize.bar,
   centerActionWidths,
   centerItemSides,
   titleHidden = false,
@@ -48,6 +49,11 @@ export function NativeRootHeader({
   rightItems?: NativeStackNavigationOptions['unstable_headerRightItems'];
   /** Interactive content in the compact native bar, beside the action groups. */
   centerContent?: ReactNode;
+  /**
+   * The slot's height: the action groups' 38pt unless a control needs its own
+   * 44pt (Home's board). UIKit gives a title view no touches outside its box.
+   */
+  centerContentHeight?: number;
   /** Content widths of the native action groups flanking the custom title. */
   centerActionWidths?: { leading: number; trailing: number };
   /**
@@ -104,14 +110,18 @@ export function NativeRootHeader({
         <NativeTitleMaxWidthContext.Provider value={centerMaxWidth}>
           <View
             pointerEvents="box-none"
-            style={[styles.centerContent, centerMaxWidth == null ? null : { maxWidth: centerMaxWidth }]}
+            style={[
+              styles.centerContent,
+              { height: centerContentHeight },
+              centerMaxWidth == null ? null : { maxWidth: centerMaxWidth },
+            ]}
           >
             {centerContent}
           </View>
         </NativeTitleMaxWidthContext.Provider>
       </NativeHeaderActionContext.Provider>
     ),
-    [centerContent, centerMaxWidth],
+    [centerContent, centerContentHeight, centerMaxWidth],
   );
   const controlsHeight = useRef(0);
   const hasControls = children != null;
@@ -235,8 +245,6 @@ function HeaderControls({
 const styles = StyleSheet.create({
   controls: { position: 'absolute', left: 0, right: 0, zIndex: 20 },
   centerContent: {
-    // The same slot as the action groups beside it (`NATIVE_ACTION_SIZE`).
-    height: glassSize.bar,
     maxWidth: '100%',
     minWidth: 0,
     flexShrink: 1,

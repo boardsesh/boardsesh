@@ -14,6 +14,8 @@
         "withClimber": "con {{name}}",
         "climbingHere_one": "{{count}} escalando aquí ahora",
         "climbingHere_other": "{{count}} escalando aquí ahora",
+        "climbingHereShort_one": "{{count}} escalando aquí",
+        "climbingHereShort_other": "{{count}} escalando aquí",
         "switchHint": "Abre tus plafones para cambiar",
         "findTitle": "Encuentra tu plafón",
         "findBody": "Elige el plafón en el que escalas para ver bloques, beta y a tu crew."

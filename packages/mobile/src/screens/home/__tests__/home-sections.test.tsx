@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 // First, so its mocks are in place before the screen loads.
 import { account, focus, navigation, recorded, sectionOrder } from './home-screen-harness';
@@ -102,5 +102,16 @@ describe('Home sections', () => {
     expect(screen.getByText('mobile.home.signInTitle')).toBeTruthy();
     expect(sectionOrder()).toBe('');
     expect(recorded.crewFeedEnabled.every((enabled) => !enabled)).toBe(true);
+  });
+
+  it('keeps the board in reach when signed out, as there is no top bar then', () => {
+    account.isAuthenticated = false;
+    render(createElement(HomeScreen));
+    expect(screen.getByTestId('board-pill')).toBeTruthy();
+    cleanup();
+    account.isAuthenticated = true;
+    render(createElement(HomeScreen));
+    // The bar has it.
+    expect(screen.queryByTestId('board-pill')).toBeNull();
   });
 });

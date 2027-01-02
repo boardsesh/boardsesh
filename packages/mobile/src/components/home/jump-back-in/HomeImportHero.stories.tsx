@@ -1,12 +1,10 @@
 import { useEffect, useMemo } from 'react';
-import { STORY_BOARDS } from '../../../dev/fixtures/boards';
 import { importedVideo, storyArchive } from '../../../dev/fixtures/import-run';
 import type { StoryModule, StoryRenderControls } from '../../../dev/stories/types';
 import { useStoryPhotos } from '../../../dev/stories/use-story-photos';
-import { BoardThumbnail } from '../../boards/BoardThumbnail';
 import { HomeStory } from '../Home.stories';
 import { canHide, type HomeImportState } from './home-import-state';
-import { HomeBoardCardView } from './HomeBoardCardView';
+import { HomeClimbTilesView } from './HomeClimbTilesView';
 import { HomeImportHeroView } from './HomeImportHeroView';
 import { JumpBackInColumn } from './JumpBackInSection';
 import { useHeroStills } from './use-hero-stills';
@@ -16,8 +14,7 @@ const noop = () => {};
 const SETTLE_MS = 700;
 const VIDEOS = [0, 1, 2].map(importedVideo);
 const VIDEO_IDS = VIDEOS.map(({ id }) => id);
-const { boardName, layoutId, sizeId, setIds } = STORY_BOARDS['kilter-original-12x12'].board;
-const BOARD = { boardType: boardName, layoutId, sizeId, setIds };
+const ON_A_BOARD = { kind: 'board', session: null, climbingHere: 0 } as const;
 
 type StoryProps = StoryRenderControls & { state: HomeImportState; hasStills?: boolean };
 
@@ -32,19 +29,12 @@ function ImportHeroStory({ onReady, onError, state, hasStills = true }: StoryPro
     const timer = setTimeout(onReady, SETTLE_MS);
     return () => clearTimeout(timer);
   }, [photos, onReady]);
-  // Under the board card, as on Home: Climb is the one filled button.
+  // Under Climb and Session, as on Home: Climb is the one filled button.
   const section = (
     <JumpBackInColumn>
-      <HomeBoardCardView
-        state={{
-          kind: 'board',
-          summary: { name: 'Kilter 12×12', detail: 'Blochaus · 40°' },
-          session: null,
-          climbingHere: 0,
-        }}
-        thumbnail={<BoardThumbnail board={BOARD} size="large" />}
+      <HomeClimbTilesView
+        state={ON_A_BOARD}
         onClimb={noop}
-        onSwitchBoard={noop}
         onFindBoard={noop}
         onStartSession={noop}
         onOpenSession={noop}

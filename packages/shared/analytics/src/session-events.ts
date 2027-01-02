@@ -30,7 +30,7 @@ export const SESSION_EVENTS = {
   // not one the backend names to a link holder. A join that worked is
   // `Session Joined`.
   SessionJoinOutcome: 'Session Join Outcome',
-  // Live sessions (the crew rings on Home, the line on Home's board card, the
+  // Live sessions (the crew rings on Home, Home's Session tile, the
   // "Climbing here now" block in the board sheet). Funnel: Shelf Viewed
   // { surface, count, state } → Card Tapped { surface, reason, viewerIsMember,
   // participantCount } → Live Session Joined { source } (fired by the join
@@ -43,7 +43,7 @@ export const SESSION_EVENTS = {
   // drawn on that visit: they show on the next one or after a pull. Before the
   // rings the rail sent 'home_rail', which counted session cards; the join
   // `source` from Home still says 'home_rail'. Start Session Prompt Tapped
-  // { surface, variant } is the empty-state invitation; Home's board card
+  // { surface, variant } is the empty-state invitation; Home's Session tile
   // (#9611) sends it with surface and variant 'home_board_card'. Until then
   // Home's Session card (#6289) sent 'home_session_card'.
   LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',

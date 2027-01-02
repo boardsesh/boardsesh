@@ -5,6 +5,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { STORY_CLIMBS } from '../../dev/fixtures/climbs';
+import { StoryHomeBoardPill } from '../../dev/fixtures/home-board-pill';
 import { SessionFeedStoryCard } from '../../dev/fixtures/session-feed';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useVisibleArtReadiness } from '../../dev/stories/use-visible-art-readiness';
@@ -47,15 +48,18 @@ const ITEMS: CrewFeedItem[] = [0, 1, 2].map((index) => ({
   },
 }));
 const NO_ITEMS: CrewFeedItem[] = [];
+/** One element for good, as the live pill: a new one rebuilds the native header. */
+const BOARD_PILL = <StoryHomeBoardPill />;
 type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error' | 'signedOut';
 /** Home with the crew feed; `notices` and `sections` draw above it, as on the live screen. */
 export function HomeStory({
   state = 'ready',
+  boardPill = BOARD_PILL,
   notices,
   sections,
   onReady = noop,
   onError = noop,
-}: { state?: State; notices?: ReactNode; sections?: ReactNode } & Partial<StoryRenderControls>) {
+}: { state?: State; boardPill?: ReactNode; notices?: ReactNode; sections?: ReactNode } & Partial<StoryRenderControls>) {
   const { t } = useTranslation('feed');
   const { variant } = useTheme();
   const nativeRootHeader = useNativeRootHeader();
@@ -87,6 +91,7 @@ export function HomeStory({
   const chrome = (
     <HomeTopChromeView
       avatar={avatar}
+      boardPill={boardPill}
       notifications={notifications}
       onOpenSearch={noop}
       searchAccessibilityLabel={t('mobile.home.searchAction')}
@@ -107,6 +112,7 @@ export function HomeStory({
       handleFindClimbers={noop}
       loadNextPage={noop}
       onSignIn={noop}
+      boardControl={boardPill}
       feedVisible
       refreshing={false}
       feedReady

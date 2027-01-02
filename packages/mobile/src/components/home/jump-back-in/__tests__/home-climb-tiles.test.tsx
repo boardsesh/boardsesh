@@ -22,7 +22,8 @@ type ViewStubProps = {
   children?: ReactNode;
   testID?: string;
   accessibilityLabel?: string;
-  onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
+  style?: { height?: number };
+  onLayout?: (event: { nativeEvent: { layout: { height: number; width: number } } }) => void;
 };
 
 const phone = vi.hoisted(() => ({
@@ -41,6 +42,7 @@ const phone = vi.hoisted(() => ({
   liveSessions: undefined as LiveCardModel[] | undefined,
   asksLive: vi.fn(),
 }));
+const textStyles = vi.hoisted(() => ({ subheadline: { fontSize: 15 }, footnote: { fontSize: 13 } }));
 const taps = vi.hoisted(() => ({
   navigate: vi.fn(),
   push: vi.fn(),
@@ -63,18 +65,23 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ width: 402, fontScale: 1 }),
   View: ({ onLayout, ...props }: ViewStubProps) => {
     if (onLayout) {
-      phone.layOut = (height) => onLayout({ nativeEvent: { layout: { height } } });
+      // The tiles' own box draws first. The grid in it measures its width alone.
+      const layOutOthers = phone.layOut;
+      phone.layOut = (height) => {
+        layOutOthers(height);
+        onLayout({ nativeEvent: { layout: { height, width: 402 } } });
+      };
     }
     return createElement(
       'div',
-      { 'data-testid': props.testID, 'aria-label': props.accessibilityLabel },
+      { 'data-testid': props.testID, 'aria-label': props.accessibilityLabel, 'data-height': props.style?.height },
       props.children,
     );
   },
   StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock('../../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: {}, brandColors: { live: 'amber' } }),
+  useTheme: () => ({ systemColors: {}, brandColors: { live: 'amber', primaryFill: '#5B22F2' }, textStyles }),
 }));
 vi.mock('../../../../providers/queue-provider', () => ({
   useQueueSessionControls: () => ({ sessionId: phone.sessionId, participantId: 'my-seat' }),
@@ -127,13 +134,8 @@ vi.mock('../../../../lib/routing/scoped-navigation', () => ({
 }));
 vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: taps.haptic }));
-vi.mock('../../../boards/BoardThumbnail', () => ({
-  BoardThumbnail: ({ board }: { board: { uuid: string } }) =>
-    createElement('img', { alt: '', 'data-testid': 'thumbnail', 'data-board': board.uuid }),
-}));
 vi.mock('../../../Card', () => ({
-  Card: ({ children, style }: { children?: ReactNode; style?: { height?: number } }) =>
-    createElement('div', { 'data-height': style?.height }, children),
+  Card: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('react-native-mmkv', () => ({ createMMKV: () => new Map() }));
 vi.mock('../../../Icon', () => ({ Icon: () => null }));
@@ -172,11 +174,11 @@ vi.mock('../../../CardActionRow', () => ({
     ),
 }));
 
-const { HomeBoardCard: Card } = await import('../HomeBoardCard');
-const HomeBoardCard = ({ crewIsAsked = true }: { crewIsAsked?: boolean }) => createElement(Card, { crewIsAsked });
+const { HomeClimbTiles: Tiles } = await import('../HomeClimbTiles');
+const HomeClimbTiles = ({ crewIsAsked = true }: { crewIsAsked?: boolean }) => createElement(Tiles, { crewIsAsked });
 
 const buttons = () => screen.getAllByRole('button').map((button) => button.getAttribute('data-testid'));
-const summary = () => screen.getByTestId('home-board-switch').getAttribute('aria-label');
+const label = (testId: string) => screen.getByTestId(testId).getAttribute('aria-label');
 const tap = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));
 
 function on(board: object | null) {
@@ -185,6 +187,7 @@ function on(board: object | null) {
 }
 
 beforeEach(() => {
+  phone.layOut = () => {};
   on(KILTER);
   phone.myBoards = [];
   phone.bind = 'saves';
@@ -203,20 +206,17 @@ afterEach(() => {
 });
 
 describe('on a board', () => {
-  it('reads as one line: where you are, the board, its gym and angle', () => {
-    render(createElement(HomeBoardCard));
-    expect(summary()).toBe('mobile.home.boardCard.youreOn, Kilter 12×12, Blochaus · 40°');
-    expect(buttons()).toEqual(['home-board-switch', 'home-board-climb', 'home-board-start-session']);
+  it('has Climb and Session, in words a screen reader can act on', () => {
+    render(createElement(HomeClimbTiles));
+    expect(buttons()).toEqual(['home-board-climb', 'home-board-start-session']);
+    expect(screen.getByTestId('home-board-climb').textContent).toBe('mobile.home.boardCard.climb');
+    expect(screen.getByTestId('home-board-start-session').textContent).toBe('mobile.session.recordTab');
+    expect(label('home-board-start-session')).toBe('mobile.home.boardCard.startWithCrew');
+    expect(screen.queryByTestId('home-board-live-dot')).toBeNull();
   });
 
-  it('says the size on a wall with no gym', () => {
-    on(HOME_WALL);
-    render(createElement(HomeBoardCard));
-    expect(summary()).toContain("Marco's wall, 7x10 · 35°");
-  });
-
-  it('Climb opens the climb list of the board on the card, without picking it again', async () => {
-    render(createElement(HomeBoardCard));
+  it('Climb opens the climb list of the board in the bar, without picking it again', async () => {
+    render(createElement(HomeClimbTiles));
     await tap('home-board-climb');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/climbs']]);
     expect(taps.activate).not.toHaveBeenCalled();
@@ -228,7 +228,7 @@ describe('on a board', () => {
     ['home-board-start-session', '/(tabs)/record'],
   ])('%s picks a board Home worked out by itself first, once, so the next screen has it', async (button, route) => {
     phone.activeBoard = null;
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     await act(async () => {
       fireEvent.click(screen.getByTestId(button));
       fireEvent.click(screen.getByTestId(button));
@@ -241,7 +241,7 @@ describe('on a board', () => {
   it.each(['is refused', 'throws'] as const)('stays, says so and counts nothing when the pick %s', async (bind) => {
     phone.activeBoard = null;
     phone.bind = bind;
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     await tap('home-board-climb');
     expect(taps.toast.mock.calls).toEqual([['mobile.boardSwitchError', 'error']]);
     expect(taps.navigate).not.toHaveBeenCalled();
@@ -252,38 +252,16 @@ describe('on a board', () => {
     expect(taps.navigate).toHaveBeenCalledOnce();
   });
 
-  it('buzzes for the board name alone, as buttons buzz by themselves', async () => {
-    render(createElement(HomeBoardCard));
+  it('buzzes once per tap', async () => {
+    render(createElement(HomeClimbTiles));
     await tap('home-board-climb');
-    await tap('home-board-start-session');
-    expect(taps.haptic).not.toHaveBeenCalled();
-    await tap('home-board-switch');
     expect(taps.haptic).toHaveBeenCalledOnce();
-  });
-
-  it('takes the name and gym from the climber’s boards when the stored board has neither', () => {
-    on({ ...KILTER, name: '', gymName: undefined, angle: 25 });
-    phone.myBoards = [HOME_WALL, KILTER];
-    render(createElement(HomeBoardCard));
-    expect(summary()).toContain('Kilter 12×12, Blochaus · 25°');
-    cleanup();
-    phone.myBoards = [];
-    render(createElement(HomeBoardCard));
-    expect(summary()).toMatch(/youreOn, Kilter[^,]*, 12 x 12 with kickboard · 25°$/);
-  });
-
-  it('the board name opens the picker, and a new pick comes back to Home and changes the card', async () => {
-    const { rerender } = render(createElement(HomeBoardCard, { key: 'card' }));
-    await tap('home-board-switch');
-    expect(taps.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/home' } }]]);
-    on(HOME_WALL);
-    rerender(createElement(HomeBoardCard, { key: 'picked' }));
-    expect(screen.getByTestId('thumbnail').getAttribute('data-board')).toBe('board-2');
-    expect(summary()).toContain("Marco's wall");
+    await tap('home-board-start-session');
+    expect(taps.haptic).toHaveBeenCalledTimes(2);
   });
 
   it('starts a session on the Session tab', async () => {
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     await tap('home-board-start-session');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/record']]);
     expect(taps.track.mock.calls).toEqual([
@@ -310,8 +288,12 @@ describe('climbers on this board', () => {
       here('quiet', 0),
       here('other', 5, { boardUuid: 'board-2' }),
     ];
-    render(createElement(HomeBoardCard));
-    expect(line()?.textContent).toBe('mobile.home.boardCard.climbingHere:4');
+    render(createElement(HomeClimbTiles));
+    // On the Session tile, in its place.
+    expect(buttons()).toEqual(['home-board-climb', 'home-board-climbing-here']);
+    expect(line()?.textContent).toBe('mobile.session.recordTabmobile.home.boardCard.climbingHereShort:4');
+    expect(label('home-board-climbing-here')).toBe('mobile.session.recordTab, mobile.home.boardCard.climbingHere:4');
+    expect(screen.getByTestId('home-board-live-dot')).toBeTruthy();
     expect(phone.asksLive.mock.calls.every(([enabled]) => enabled === false)).toBe(true);
     await tap('home-board-climbing-here');
     expect(taps.push.mock.calls).toEqual([
@@ -339,13 +321,13 @@ describe('climbers on this board', () => {
   ])('says nothing when %s', (_why, change) => {
     phone.liveSessions = [here('big', 3)];
     change();
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(line()).toBeNull();
   });
 
   it('says nothing while the crew rings are off, as nobody keeps the answer fresh', () => {
     phone.liveSessions = [here('big', 3)];
-    render(createElement(HomeBoardCard, { crewIsAsked: false }));
+    render(createElement(HomeClimbTiles, { crewIsAsked: false }));
     expect(line()).toBeNull();
   });
 });
@@ -364,10 +346,13 @@ describe('with a session running', () => {
       { id: 'b', userId: 'alex', username: 'Alex R' },
       { id: 'c', userId: 'alex', username: 'Alex R' },
     ];
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(screen.getByTestId('home-board-live-dot')).toBeTruthy();
-    expect(summary()).toBe(
-      'mobile.home.sections.session.running · mobile.home.sections.session.lastWorkoutSends:14 · mobile.home.boardCard.withClimber:Alex R, Kilter 12×12, Blochaus · 40°',
+    expect(screen.getByTestId('home-board-open-session').textContent).toBe(
+      'mobile.home.sections.session.openmobile.home.sections.session.lastWorkoutSends:14',
+    );
+    expect(label('home-board-open-session')).toBe(
+      'mobile.home.sections.session.open, mobile.home.sections.session.running, mobile.home.sections.session.lastWorkoutSends:14, mobile.home.boardCard.withClimber:Alex R',
     );
   });
 
@@ -375,28 +360,35 @@ describe('with a session running', () => {
     phone.summarySends = 3;
     phone.liveStats = { sessionId: 'session-0', totalSends: 14 };
     phone.sessionUsers = ['me', 'alex', 'priya'].map((userId) => ({ id: userId, userId, username: userId }));
-    render(createElement(HomeBoardCard));
-    expect(summary()).toContain('lastWorkoutSends:3, Kilter');
+    render(createElement(HomeClimbTiles));
+    expect(label('home-board-open-session')).toMatch(/lastWorkoutSends:3$/);
   });
 
   it('never names the climber themselves', () => {
     phone.sessionUsers = [{ id: 'my-seat', userId: null, username: 'Marco' }];
-    render(createElement(HomeBoardCard));
-    expect(summary()).not.toContain('withClimber');
+    render(createElement(HomeClimbTiles));
+    expect(label('home-board-open-session')).not.toContain('withClimber');
+  });
+
+  it.each([undefined, 0])('says Live while there is no send to count: %s', (sends) => {
+    phone.summarySends = sends;
+    render(createElement(HomeClimbTiles));
+    expect(screen.getByTestId('home-board-open-session').textContent).toBe(
+      'mobile.home.sections.session.openmobile.liveSessions.live',
+    );
   });
 
   it('Open session goes to the running session', async () => {
-    render(createElement(HomeBoardCard));
-    expect(screen.getByTestId('home-board-open-session').textContent).toBe('mobile.home.sections.session.open');
+    render(createElement(HomeClimbTiles));
     await tap('home-board-open-session');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/record']]);
     expect(taps.track.mock.calls).toEqual([['Home Section Tapped', { section: 'jumpBackIn', target: 'open' }]]);
   });
 
   it('Keep climbing goes back to the climbs, and Start is gone', async () => {
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(screen.getByTestId('home-board-climb').textContent).toBe('mobile.home.boardCard.keepClimbing');
-    expect(buttons()).toEqual(['home-board-switch', 'home-board-climb', 'home-board-open-session']);
+    expect(buttons()).toEqual(['home-board-climb', 'home-board-open-session']);
     await tap('home-board-climb');
     expect(taps.navigate.mock.calls).toEqual([['/(tabs)/climbs']]);
     expect(taps.track.mock.calls).toEqual([['Home Climb Tapped', { board_name: 'kilter', has_session: true }]]);
@@ -407,7 +399,7 @@ describe('without a board', () => {
   beforeEach(() => on(null));
 
   it('offers Find your board, and the first pick goes on to Climbs', async () => {
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(buttons()).toEqual(['home-board-find']);
     await tap('home-board-find');
     expect(taps.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/climbs' } }]]);
@@ -415,34 +407,36 @@ describe('without a board', () => {
 
   it('offers nothing while the board is still being worked out', () => {
     phone.isResolving = true;
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(screen.getByTestId('home-board-loading')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('keeps the place as tall as the card was last time, without the climbers who were there', () => {
-    const placeHeight = () => {
+  it('keeps the place as tall as the tiles were last time, without the climbers who were there', () => {
+    const show = () => {
       cleanup();
+      phone.layOut = () => {};
+      render(createElement(HomeClimbTiles));
+    };
+    const placeHeight = () => {
       phone.homeBoard = null;
       phone.isResolving = true;
-      render(createElement(HomeBoardCard));
-      return screen.getByTestId('home-board-loading').parentElement?.getAttribute('data-height');
+      show();
+      return screen.getByTestId('home-board-loading').getAttribute('data-height');
     };
-    expect(placeHeight()).toBe('234');
-    phone.layOut(999);
-    cleanup();
+    expect(placeHeight()).toBe('56');
+    act(() => phone.layOut(999));
     phone.homeBoard = KILTER;
-    render(createElement(HomeBoardCard));
-    phone.layOut(261);
-    cleanup();
+    show();
+    act(() => phone.layOut(74));
     phone.liveSessions = [liveSession('big', ['kim'], { boardUuid: 'board-1' })];
-    render(createElement(HomeBoardCard));
-    phone.layOut(305);
-    expect(placeHeight()).toBe('261');
+    show();
+    act(() => phone.layOut(92));
+    expect(placeHeight()).toBe('74');
   });
 
   it('says Find your board once to a screen reader', () => {
-    const { container } = render(createElement(HomeBoardCard));
+    const { container } = render(createElement(HomeClimbTiles));
     const words = container.querySelector('[aria-label]');
     expect(words?.getAttribute('aria-label')).toBe('mobile.home.boardCard.findBody');
     expect(screen.getByTestId('home-board-find').textContent).toBe('mobile.home.boardCard.findTitle');
@@ -451,13 +445,13 @@ describe('without a board', () => {
   it('offers Retry, not a board Home worked out, when the stored board could not be read', () => {
     phone.isBoardError = true;
     phone.homeBoard = HOME_WALL;
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(buttons()).toEqual(['home-board-retry']);
   });
 
   it('offers Retry when the stored board could not be read', async () => {
     phone.isBoardError = true;
-    render(createElement(HomeBoardCard));
+    render(createElement(HomeClimbTiles));
     expect(buttons()).toEqual(['home-board-retry']);
     await tap('home-board-retry');
     expect(taps.refetch).toHaveBeenCalledOnce();

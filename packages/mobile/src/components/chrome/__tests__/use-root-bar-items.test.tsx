@@ -134,6 +134,13 @@ describe('useBoardSwitcherBarItem', () => {
     result.current?.onPress();
     expect(onPress).toHaveBeenCalledTimes(1);
   });
+
+  it('takes a name of its own, and is there without a board then', () => {
+    const { result } = renderHook(() =>
+      useBoardSwitcherBarItem({ onPress: vi.fn(), label: 'Find your board', badge: false }),
+    );
+    expect(result.current).toMatchObject({ label: 'Find your board' });
+  });
 });
 
 describe('useAngleBarItem', () => {

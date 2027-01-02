@@ -17,7 +17,7 @@ export const HOME_EVENTS = {
   // today), 'comp', and from the notice's menu 'noticeReport' and 'noticeRemove'. Never which gym.
   // rings sends 'video' for a crew ring that opened the player, with the ring counts; one of somebody on a wall is a Live Session Card Tapped.
   HomeSectionTapped: 'Home Section Tapped',
-  // Climb or Keep climbing on Home's board card (#9611): one tap from Home to the
+  // Climb or Keep climbing, the first tile on Home (#9611): one tap from Home to the
   // climb list. { board_name: the board's type, has_session: boolean }. Divide by
   // Home screen views for the share of Home visits that go climbing. Sent once Climbs opens,
   // so never for a board that could not be saved.

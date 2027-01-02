@@ -1,15 +1,16 @@
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 // Top chrome for the Home (feed) tab, routed by UI variant.
 //
-// The bar has no title: the tab already names the screen. It keeps the account
-// avatar leading, and find-climbers and notifications trailing.
+// The bar has no title: the tab already names the screen. In its place is the
+// board you're on (`HomeBoardPill`), between the account avatar and the
+// notifications and find-climbers actions.
 //
 // Liquid Glass: the floating chrome shared with the other tabs — an always-on
 // progressive blur plus glass islands the feed scrolls under.
 //
-// Material: the shared `MaterialTopAppBar`, with a spacer where a title would sit.
+// Material: the shared `MaterialTopAppBar`, with the board beside the avatar.
 
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useHorizontalSafeArea } from '../../hooks/use-horizontal-safe-area';
@@ -28,7 +29,9 @@ import {
 } from '../chrome';
 import { MaterialAppBarAction } from '../chrome/MaterialAppBarAction';
 import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
+import { NativeTitleMaxWidthContext } from '../chrome/native-header-action-context';
 import { NativeRootHeader } from '../chrome/NativeRootHeader';
+import { HOME_BOARD_PILL_HEIGHT } from '../home/board-pill/HomeBoardPillView';
 import { iconMap } from '../icon-map';
 
 const ROW_GUTTER = spacing[4];
@@ -39,6 +42,8 @@ export const TOP_ISLAND_BAND = spacing[1] + TOP_ACTION_SIZE + spacing[2];
 
 export type HomeTopChromeViewProps = {
   avatar: ReactNode;
+  /** The board you're on. A stable element that reads the board itself, so the bar never re-renders for it. */
+  boardPill: ReactNode;
   notifications: ReactNode;
   nativeRailHeader?: ReactNode;
   /** Open the full-screen climber search (the find-climbers action). */
@@ -58,6 +63,7 @@ export const HomeTopChromeView = createVariantComponent('HomeTopChrome', {
 
 function HomeTopChromeGlass({
   avatar,
+  boardPill,
   notifications,
   nativeRailHeader,
   onOpenSearch,
@@ -85,6 +91,9 @@ function HomeTopChromeGlass({
         onHeightChange={onHeightChange}
         leftActionsStandalone
         leftActions={<GlassActionToolbar actionCount={1}>{avatar}</GlassActionToolbar>}
+        centerContent={boardPill}
+        centerContentHeight={HOME_BOARD_PILL_HEIGHT}
+        centerActionWidths={{ leading: NATIVE_ACTION_SIZE, trailing: 2 * NATIVE_ACTION_SIZE }}
         rightActions={
           <GlassActionToolbar actionCount={2}>
             {notifications}
@@ -125,7 +134,7 @@ function HomeTopChromeGlass({
       >
         <View pointerEvents="box-none" style={styles.headerRow}>
           <GlassActionToolbar actionCount={1}>{avatar}</GlassActionToolbar>
-          <View pointerEvents="none" style={styles.spacer} />
+          <BoardPillSlot>{boardPill}</BoardPillSlot>
           {/* Trailing island, two slots wide (the island sizes itself from
               actionCount): the notifications bell, then find-climbers.
               Find-climbers uses a person-add glyph (not a magnifier) so it doesn't
@@ -144,6 +153,7 @@ function HomeTopChromeGlass({
 
 function HomeTopChromeMaterial({
   avatar,
+  boardPill,
   notifications,
   onOpenSearch,
   searchAccessibilityLabel,
@@ -154,8 +164,7 @@ function HomeTopChromeMaterial({
   return (
     <MaterialTopAppBar onHeightChange={onHeightChange}>
       {avatar}
-      {/* Holds the actions to the trailing edge, where a title would push them. */}
-      <View style={styles.spacer} />
+      <BoardPillSlot>{boardPill}</BoardPillSlot>
       {notifications}
       <MaterialAppBarAction
         icon={iconMap['person.badge.plus'].android}
@@ -164,6 +173,24 @@ function HomeTopChromeMaterial({
         accessibilityLabel={searchAccessibilityLabel}
       />
     </MaterialTopAppBar>
+  );
+}
+
+/**
+ * The room between the avatar and the actions, with the pill at its leading
+ * edge. It tells the pill how wide it is, as UIKit's title slot does, so a
+ * narrow bar drops the words instead of cutting the angle.
+ */
+function BoardPillSlot({ children }: { children: ReactNode }) {
+  const [width, setWidth] = useState<number>();
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextWidth = event.nativeEvent.layout.width;
+    setWidth((previous) => (previous === nextWidth ? previous : nextWidth));
+  }, []);
+  return (
+    <View pointerEvents="box-none" style={styles.boardPillSlot} onLayout={handleLayout}>
+      <NativeTitleMaxWidthContext.Provider value={width}>{children}</NativeTitleMaxWidthContext.Provider>
+    </View>
   );
 }
 
@@ -191,8 +218,11 @@ const styles = StyleSheet.create({
     marginHorizontal: ROW_GUTTER,
     height: TOP_ACTION_SIZE,
   },
-  // Takes the slack between the avatar and the trailing actions.
-  spacer: {
+  // Takes the slack between the avatar and the trailing actions, and holds the actions to the trailing edge.
+  boardPillSlot: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing[2],
   },
 });

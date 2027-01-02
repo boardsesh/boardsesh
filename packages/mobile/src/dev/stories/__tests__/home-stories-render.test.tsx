@@ -62,6 +62,7 @@ vi.mock('react-native', () => ({
     announceForAccessibility: () => {},
     addEventListener: () => ({ remove: () => {} }),
     isReduceMotionEnabled: async () => false,
+    isReduceTransparencyEnabled: async () => false,
   },
   Animated: { View: passthrough, Value: class {}, createAnimatedComponent: () => passthrough },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },

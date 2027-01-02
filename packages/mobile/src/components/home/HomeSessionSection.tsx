@@ -33,7 +33,7 @@ const SHORT_DATE: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' 
 /**
  * "Session", off until the climber switches it on: the running session's timer
  * and Open session, or the last workout this phone ran (#7689). With neither it
- * draws nothing. Start a session is on Jump back in's board card, which always
+ * draws nothing. Start a session is on Jump back in's Session tile, which always
  * shows, so it has no button here.
  *
  * The session id is local, so the card shows with no signal. The timer needs

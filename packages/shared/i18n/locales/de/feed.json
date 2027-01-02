@@ -14,6 +14,8 @@
         "withClimber": "mit {{name}}",
         "climbingHere_one": "{{count}} klettert gerade hier",
         "climbingHere_other": "{{count}} klettern gerade hier",
+        "climbingHereShort_one": "{{count}} klettert hier",
+        "climbingHereShort_other": "{{count}} klettern hier",
         "switchHint": "Öffnet deine Boards zum Wechseln",
         "findTitle": "Finde dein Board",
         "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
