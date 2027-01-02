@@ -16,7 +16,10 @@ vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => native.
 async function load(module: NativeStub | null) {
   vi.resetModules();
   native.module = module;
-  return import('../../../../modules/wifi-join/src/guest');
+  // The real module file: the runner's alias only catches the path without its ending.
+  return vi.importActual<typeof import('../../../../modules/wifi-join/src/guest')>(
+    '../../../../modules/wifi-join/src/guest.ts',
+  );
 }
 
 const NETWORK = { ssid: 'Gym Guest', passphrase: 'climbhard' };
