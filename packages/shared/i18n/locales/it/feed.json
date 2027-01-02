@@ -23,6 +23,7 @@
       "boardSwitcher": {
         "title": "Pannelli",
         "otherBoards": "Gli altri tuoi pannelli",
+        "allBoards": "Vedi tutti i tuoi pannelli",
         "search": "Cerca pannelli",
         "onlyOne": "Per ora solo questo. Tocca + per aggiungerne un altro, o cercane uno vicino a te.",
         "offline": "Gli altri tuoi pannelli compaiono quando torni online."

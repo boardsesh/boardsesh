@@ -7,6 +7,8 @@ export type SwitcherItem =
   | { type: 'covers'; key: 'covers'; boards: SwitcherBoard[]; isLoading: boolean }
   | { type: 'board'; key: string; board: SwitcherBoard }
   | { type: 'skeleton'; key: string }
+  /** They have more boards than are listed. */
+  | { type: 'more'; key: 'more' }
   | { type: 'note'; key: 'note' };
 
 const SKELETONS: readonly SwitcherItem[] = [
@@ -20,11 +22,13 @@ const boardItem = (board: SwitcherBoard): SwitcherItem => ({ type: 'board', key:
 export function homeSwitcherItems({
   boards: { gym, own },
   isLoadingOwn,
+  hasMore,
   hasNote,
   isStacked,
 }: {
   boards: SwitcherBoards;
   isLoadingOwn: boolean;
+  hasMore: boolean;
   hasNote: boolean;
   isStacked: boolean;
 }): SwitcherItem[] {
@@ -43,6 +47,9 @@ export function homeSwitcherItems({
     items.push({ type: 'heading', key: 'ownHeading', title: gym ? 'other' : 'own' });
   }
   items.push(...own.map(boardItem), ...(isLoadingOwn ? SKELETONS : []));
+  if (hasMore) {
+    items.push({ type: 'more', key: 'more' });
+  }
   if (hasNote) {
     items.push({ type: 'note', key: 'note' });
   }

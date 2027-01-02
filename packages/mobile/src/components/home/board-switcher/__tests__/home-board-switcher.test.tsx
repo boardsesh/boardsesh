@@ -1,164 +1,30 @@
 // @vitest-environment jsdom
 import { createElement } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import type { HomeBoardSwitcherSheetViewProps } from '../HomeBoardSwitcherSheetView';
+import {
+  KILTER,
+  MOON,
+  GARAGE,
+  calls,
+  nextFrame,
+  open,
+  phase,
+  phone,
+  settle,
+  sheet,
+  shown,
+  tap,
+  untilGone,
+  setUpHomeBoardSwitcher,
+} from './home-board-switcher-harness';
+import { HomeBoardSwitcher } from '../HomeBoardSwitcher';
+import { openHomeBoardSwitcher } from '../home-board-switcher-store';
 
 // The sheet's data and taps on the real switch and shortcut hooks, so what is bound and opened is what the app does.
 
-const phone = vi.hoisted(() => ({
-  activeBoard: null as object | null,
-  myBoards: undefined as object[] | undefined,
-  myBoardsState: { isLoading: false, isError: false, isFetching: false },
-  gymBoards: [] as object[] | undefined,
-  isOffline: false,
-  downloaded: [] as object[],
-  isSignedIn: true,
-  sessionId: null as string | null,
-  accepted: true as boolean | Promise<boolean>,
-  hidden: '',
-  segments: ['(tabs)', 'home'],
-}));
-const calls = vi.hoisted(() => ({
-  setActiveBoard: vi.fn(),
-  adopt: vi.fn(),
-  push: vi.fn(),
-  navigate: vi.fn(),
-  dismissArrival: vi.fn(),
-  pick: vi.fn(),
-  track: vi.fn(),
-  haptic: vi.fn(),
-  toast: vi.fn(),
-  refetch: vi.fn(),
-  gymAsked: vi.fn(),
-}));
-const sheet = vi.hoisted(() => ({ props: null as unknown }));
-
-vi.mock('expo-router', () => ({
-  useRouter: () => ({ push: calls.push, navigate: calls.navigate, dismissTo: vi.fn() }),
-}));
-vi.mock('../../../../lib/see-through-screen', () => ({ useSegmentsInSight: () => phone.segments }));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, values?: { board: string }) => (values ? `${key} ${values.board}` : key) }),
-}));
-vi.mock('../HomeBoardSwitcherSheetView', () => ({
-  HomeBoardSwitcherSheetView: (props: unknown) => {
-    sheet.props = props;
-    return null;
-  },
-}));
-vi.mock('../../../../hooks/use-board-visibility', () => ({
-  useIsBoardConfigVisible: () => (board: UserBoard) => board.boardType !== phone.hidden,
-}));
-vi.mock('../../../../lib/boards/board-angle-store', () => ({
-  getStoredBoardAngles: () => Promise.resolve({ moon: 25 }),
-  resolveBoardAngle: (board: UserBoard) => Promise.resolve(board.uuid === 'moon' ? 25 : board.angle),
-}));
-vi.mock('../../../../lib/graphql/use-active-board', () => ({
-  useActiveBoard: () => ({ data: phone.activeBoard, isSuccess: true, isError: false, refetch: vi.fn() }),
-  getActiveBoardWriteGeneration: () => 0,
-  useSetActiveBoard: () => (board: object) => {
-    calls.setActiveBoard(board);
-    return Promise.resolve(phone.accepted);
-  },
-}));
-vi.mock('../../../../lib/gym-arrival/arrival-store', () => ({
-  dismissArrival: calls.dismissArrival,
-  noteExplicitBoardPick: calls.pick,
-}));
-vi.mock('../../../../lib/board-discovery/use-adopt-found-board', () => ({ useAdoptFoundBoard: () => calls.adopt }));
-vi.mock('../../../../lib/graphql/hooks/use-gym-boards', () => ({
-  useGymBoards: (gymUuid: string | null) => {
-    calls.gymAsked(gymUuid);
-    return { data: gymUuid ? phone.gymBoards : undefined, isLoading: false };
-  },
-}));
-vi.mock('../../../../lib/graphql/hooks/use-my-boards', () => ({
-  useMyBoards: (_input: undefined, { enabled }: { enabled: boolean }) => ({
-    ...phone.myBoardsState,
-    data: enabled && phone.myBoards ? { boards: phone.myBoards } : undefined,
-    refetch: calls.refetch,
-  }),
-}));
-vi.mock('../../../../lib/connectivity/use-connectivity', () => ({
-  useConnectivity: () => ({
-    effectiveOffline: phone.isOffline,
-    reason: phone.isOffline ? 'device_offline' : null,
-  }),
-}));
-vi.mock('../../../../settings/offline-boards', () => ({ useOfflineBoards: () => phone.downloaded }));
-vi.mock('../../../../offline/use-downloaded-scope-keys', () => ({
-  useDownloadedScopeKeys: () => ({ data: ['kilter:8:17'] }),
-}));
-vi.mock('../../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: phone.isSignedIn }) }));
-vi.mock('../../../../providers/bluetooth-provider', () => ({
-  useOptionalBluetoothContext: () => ({ isConnected: true }),
-}));
-vi.mock('../../../../providers/queue-provider', () => ({
-  useQueueSessionControls: () => ({ sessionId: phone.sessionId }),
-}));
-vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: calls.toast }) }));
-vi.mock('../../../../lib/analytics', () => ({ track: calls.track }));
-vi.mock('../../../../lib/haptics', () => ({ hapticSelection: calls.haptic }));
-vi.mock('../../../../lib/error-reporting', () => ({ reportError: vi.fn() }));
-
-import {
-  closeHomeBoardSwitcher,
-  getHomeBoardSwitcher,
-  openHomeBoardSwitcher,
-  resetHomeBoardSwitcher,
-  type SwitcherQuestion,
-} from '../home-board-switcher-store';
-import { HomeBoardSwitcher } from '../HomeBoardSwitcher';
-
-const board = (uuid: string, more: Partial<UserBoard> = {}) =>
-  ({
-    uuid,
-    slug: uuid,
-    name: uuid,
-    boardType: 'kilter',
-    layoutId: 1,
-    sizeId: 10,
-    setIds: '1,20',
-    angle: 40,
-    gymUuid: null,
-    ...more,
-  }) as UserBoard;
-const KILTER = board('kilter', { gymUuid: 'gym-1', gymName: 'Blochaus' });
-const MOON = board('moon', { gymUuid: 'gym-1', gymName: 'Blochaus', boardType: 'moonboard', layoutId: 3, sizeId: 1 });
-const GARAGE = board('garage', { layoutId: 8, sizeId: 17, setIds: '26,27', angle: 35 });
-
-const shown = () => sheet.props as HomeBoardSwitcherSheetViewProps;
-const open = (anchor: UserBoard = KILTER) => {
-  render(createElement(HomeBoardSwitcher));
-  act(() => openHomeBoardSwitcher(anchor));
-  return act(async () => {});
-};
-const tap = (target: UserBoard) => act(async () => shown().onSelect(target));
-const phase = () => getHomeBoardSwitcher().phase;
-
-beforeEach(() => {
-  Object.assign(phone, {
-    activeBoard: KILTER,
-    myBoards: [KILTER, GARAGE],
-    myBoardsState: { isLoading: false, isError: false, isFetching: false },
-    gymBoards: [KILTER, MOON],
-    isOffline: false,
-    downloaded: [],
-    isSignedIn: true,
-    sessionId: null,
-    accepted: true,
-    hidden: '',
-    segments: ['(tabs)', 'home'],
-  });
-  sheet.props = null;
-});
-afterEach(() => {
-  cleanup();
-  resetHomeBoardSwitcher();
-  vi.clearAllMocks();
-});
+setUpHomeBoardSwitcher();
 
 it('mounts and asks for nothing until the pill is tapped, and unmounts once it is gone', async () => {
   render(createElement(HomeBoardSwitcher));
@@ -207,12 +73,45 @@ describe('a tap on a board', () => {
     expect(calls.push).not.toHaveBeenCalled();
   });
 
-  it('keeps a running session, as a pick in the board list does', async () => {
+  it('lets go of the board a climb was opened on', async () => {
+    await open();
+    await tap(MOON);
+    expect(calls.clearOverride).toHaveBeenCalledOnce();
+  });
+
+  it('tells the crew about a move at the same gym, and only then', async () => {
+    await open();
+    await tap(MOON);
+    expect(calls.tellCrew).not.toHaveBeenCalled();
+    cleanup();
     phone.sessionId = 'session-1';
     await open();
+    await tap(MOON);
+    expect(calls.tellCrew.mock.calls).toEqual([['moonboard/3/1/1,20/25']]);
+    expect(calls.track).toHaveBeenLastCalledWith('Board Swap Completed', expect.objectContaining({ inSession: true }));
+    cleanup();
+    await open();
     await tap(GARAGE);
-    expect(calls.setActiveBoard).toHaveBeenCalledOnce();
-    expect(calls.track).toHaveBeenCalledWith('Board Swap Completed', expect.objectContaining({ inSession: true }));
+    expect(calls.setActiveBoard).toHaveBeenCalledTimes(3);
+    expect(calls.tellCrew).toHaveBeenCalledOnce();
+  });
+
+  it('tells the crew also when the board they leave was stored without its gym', async () => {
+    const { gymUuid: _gymUuid, ...stored } = KILTER;
+    phone.activeBoard = stored;
+    phone.sessionId = 'session-1';
+    await open(stored as UserBoard);
+    await tap(MOON);
+    expect(calls.tellCrew.mock.calls).toEqual([['moonboard/3/1/1,20/25']]);
+    expect(calls.track).toHaveBeenLastCalledWith('Board Swap Completed', expect.objectContaining({ sameGym: true }));
+  });
+
+  it('says the new board to a screen reader once the sheet is gone', async () => {
+    await open();
+    await tap(MOON);
+    expect(calls.announce).not.toHaveBeenCalled();
+    act(() => shown().onFullyDismissed());
+    expect(calls.announce.mock.calls).toEqual([['mobile.gymPicks.switchedTo moon']]);
   });
 
   it('only closes on the board they’re on', async () => {
@@ -250,6 +149,19 @@ describe('a tap on a board', () => {
     expect(phase()).toBe('closing');
   });
 
+  it('says nothing about a switch that a sign-out dropped', async () => {
+    let finish = (_accepted: boolean) => {};
+    phone.accepted = new Promise<boolean>((resolve) => {
+      finish = resolve;
+    });
+    await open();
+    await tap(GARAGE);
+    phone.credentials = 2;
+    await act(async () => finish(false));
+    expect(shown().error).toBeNull();
+    expect(calls.toast).not.toHaveBeenCalled();
+  });
+
   it('says so in a toast when the sheet was closed meanwhile', async () => {
     let finish = (_accepted: boolean) => {};
     phone.accepted = new Promise<boolean>((resolve) => {
@@ -265,113 +177,55 @@ describe('a tap on a board', () => {
   });
 });
 
-// docs/product/gym-arrival.md
-describe('when the app asks which board they are at', () => {
-  const AT_FAR = { gymUuid: 'gym-2', gymName: 'Far' };
-  const FITS = [board('far-1', AT_FAR), board('far-2', AT_FAR)];
-  const place = { ...AT_FAR, boardUuid: null, latitude: null, longitude: null };
-  const arrival = { outcome: 'ask', boards: FITS, evidence: 'box_and_gps', place, userId: 'me' };
-  const ask = (host: SwitcherQuestion['host'] = 'home') => {
-    phone.gymBoards = FITS;
-    render(createElement(HomeBoardSwitcher, { host }));
-    act(() => openHomeBoardSwitcher(KILTER, { arrival, host } as unknown as SwitcherQuestion));
-    return act(async () => {});
-  };
-  const close = () => {
-    act(() => shown().onClose());
-    act(() => shown().onFullyDismissed());
-  };
-
-  it('leads with the boards that fit, then has their own', async () => {
-    await ask();
-    expect(shown()).toMatchObject({ isAsking: true, boards: { gym: { name: 'Far' } } });
-    expect(shown().boards.gym?.boards.map(({ board: { uuid } }) => uuid)).toEqual(['far-1', 'far-2']);
-    expect(shown().boards.own[0]).toMatchObject({ name: 'kilter', isCurrent: true });
-    expect(calls.gymAsked).toHaveBeenLastCalledWith('gym-2');
-  });
-
-  it('goes on to Climbs with the pick, once the sheet is gone', async () => {
-    await ask();
-    await tap(FITS[1]);
-    expect(calls.pick.mock.calls).toEqual([[expect.objectContaining({ uuid: 'far-2' })]]);
-    expect(calls.navigate).not.toHaveBeenCalled();
-    close();
-    expect(calls.navigate.mock.calls).toEqual([['/(tabs)/climbs']]);
-    expect(calls.dismissArrival).not.toHaveBeenCalled();
-    expect(calls.track).toHaveBeenCalledWith('Gym Arrival Switched', { evidence: 'box_and_gps', surface: 'sheet' });
-  });
-
-  it('goes on to Climbs with the board they have too, which settles the visit and is no switch', async () => {
-    await ask();
-    await tap(KILTER);
-    close();
-    expect(calls.pick.mock.calls).toEqual([[KILTER]]);
-    expect(calls.navigate).toHaveBeenCalledOnce();
-    expect(calls.setActiveBoard).not.toHaveBeenCalled();
-    expect(calls.track).not.toHaveBeenCalled();
-  });
-
-  it('is a no for this visit when they close it without one, and stays there', async () => {
-    await ask();
-    close();
-    expect(calls.dismissArrival).toHaveBeenCalledOnce();
-    expect(calls.navigate).not.toHaveBeenCalled();
-    expect(calls.track.mock.calls).toEqual([['Gym Arrival Dismissed', { evidence: 'box_and_gps', surface: 'sheet' }]]);
-  });
-
-  it('goes on to Climbs from the board list as well, and that is no “no”', async () => {
-    await ask();
-    act(() => shown().onOpenPicker());
-    close();
-    expect(calls.push.mock.calls).toEqual([[{ pathname: '/boards', params: { returnTo: '/(tabs)/climbs' } }]]);
-    expect(calls.dismissArrival).not.toHaveBeenCalled();
-  });
-
-  it('closes when a link opens another screen, which is no answer', async () => {
-    const view = render(createElement(HomeBoardSwitcher, { host: 'home' }));
-    act(() => openHomeBoardSwitcher(KILTER, { arrival, host: 'home' } as unknown as SwitcherQuestion));
-    expect(phase()).toBe('open');
-    phone.segments = ['(tabs)', 'climbs', '[climbUuid]'];
-    // The same host in other words, so that it draws again.
-    view.rerender(createElement(HomeBoardSwitcher));
-    expect(shown().visible).toBe(false);
-    close();
-    expect(phase()).toBe('closed');
-    expect(calls.dismissArrival).not.toHaveBeenCalled();
-    expect(calls.track).not.toHaveBeenCalled();
-    expect(calls.navigate).not.toHaveBeenCalled();
-  });
-
-  it('leaves them on that screen when a pick was still on its way', async () => {
-    let accept = (_accepted: boolean): void => {};
-    phone.accepted = new Promise((resolve) => (accept = resolve));
-    await ask();
-    await tap(FITS[1]);
-    act(() => closeHomeBoardSwitcher());
-    await act(async () => accept(true));
-    act(() => shown().onFullyDismissed());
-    expect(calls.navigate).not.toHaveBeenCalled();
-  });
-
-  it('is drawn by the screen that asked, and the other one leaves it alone as it goes', async () => {
-    const home = render(createElement(HomeBoardSwitcher));
-    await ask('climbs');
-    expect(shown()).toMatchObject({ visible: true, isAsking: true });
-    home.unmount();
-    expect(phase()).toBe('open');
-  });
-});
-
 describe('the way to all boards', () => {
   const PICKER = [[{ pathname: '/boards', params: { returnTo: '/(tabs)/home' } }]];
 
-  it('opens once the sheet is gone', async () => {
+  it('opens once the sheet is gone and the title has drawn', async () => {
     await open();
     act(() => shown().onOpenPicker());
     expect(shown().visible).toBe(false);
     expect(calls.push).not.toHaveBeenCalled();
-    act(() => shown().onFullyDismissed());
+    await settle();
     expect(calls.push.mock.calls).toEqual(PICKER);
+  });
+
+  it('waits, with the title, for a sheet that iOS is slow to take away', async () => {
+    phone.isSlowToClose = true;
+    await open();
+    act(() => shown().onOpenPicker());
+    act(() => shown().onFullyDismissed());
+    await nextFrame();
+    await nextFrame();
+    expect(phase()).toBe('closing');
+    expect(calls.push).not.toHaveBeenCalled();
+    act(() => untilGone.forEach((run) => run()));
+    expect(phase()).toBe('closed');
+    await nextFrame();
+    await nextFrame();
+    expect(calls.push.mock.calls).toEqual(PICKER);
+  });
+
+  it('opens nothing when Home went away, as on a sign-out, before a slow sheet did', async () => {
+    phone.isSlowToClose = true;
+    await open();
+    act(() => shown().onOpenPicker());
+    act(() => shown().onFullyDismissed());
+    cleanup();
+    act(() => untilGone.forEach((run) => run()));
+    await nextFrame();
+    await nextFrame();
+    expect(phase()).toBe('closed');
+    expect(calls.push).not.toHaveBeenCalled();
+  });
+
+  it('does not open over a sheet that was opened again right after', async () => {
+    await open();
+    act(() => shown().onOpenPicker());
+    act(() => shown().onFullyDismissed());
+    act(() => openHomeBoardSwitcher(KILTER));
+    await nextFrame();
+    await nextFrame();
+    expect(calls.push).not.toHaveBeenCalled();
   });
 
   it('is dropped when the sheet is opened again on its way out', async () => {
@@ -381,7 +235,7 @@ describe('the way to all boards', () => {
     act(() => shown().onFullyDismissed());
     expect(shown().visible).toBe(true);
     act(() => shown().onClose());
-    act(() => shown().onFullyDismissed());
+    await settle();
     expect(calls.push).not.toHaveBeenCalled();
   });
 });
@@ -455,9 +309,17 @@ describe('when the climber’s boards are not all there', () => {
     expect(shown().boards.gym?.boards).toHaveLength(2);
     expect(shown()).toMatchObject({ isLoadingOwn: false, note: { kind: 'signedOut' } });
     act(() => shown().onSignIn());
-    expect(calls.push).not.toHaveBeenCalled();
-    act(() => shown().onFullyDismissed());
+    await settle();
     expect(calls.push.mock.calls).toEqual([['/auth/login']]);
+  });
+
+  it('says when there are more of them than it read', async () => {
+    await open();
+    expect(shown().hasMoreOwn).toBe(false);
+    cleanup();
+    phone.hasMore = true;
+    await open();
+    expect(shown().hasMoreOwn).toBe(true);
   });
 
   it('finds the gym of a board that was stored without it', async () => {

@@ -23,6 +23,7 @@
       "boardSwitcher": {
         "title": "Boards",
         "otherBoards": "Your other boards",
+        "allBoards": "See all your boards",
         "search": "Search boards",
         "onlyOne": "Only this one so far. Tap + to add another, or search for one near you.",
         "offline": "Your other boards show up when you're back online."

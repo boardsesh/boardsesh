@@ -59,6 +59,11 @@ export type AdoptFoundBoardOptions = {
    * offline half runs.
    */
   follow?: boolean;
+  /**
+   * Follow without a toast. For a caller that follows some time after the tap,
+   * when a toast would come out of nowhere. A failure is still reported.
+   */
+  quiet?: boolean;
 };
 
 /**
@@ -69,17 +74,23 @@ export type AdoptFoundBoardOptions = {
  * navigation; the offline confirm rides the root dialog, which survives the modal
  * dismiss that navigating away from the picker triggers.
  */
-export function useAdoptFoundBoard({ offerOffline = true, follow = true }: AdoptFoundBoardOptions = {}) {
+export function useAdoptFoundBoard({ offerOffline = true, follow = true, quiet = false }: AdoptFoundBoardOptions = {}) {
   const { showToast } = useToast();
   const { t } = useTranslation('boards');
   const { isAuthenticated, viewerId } = useViewer();
   // The toast rides useFollowBoard's config-level onSuccess (it fires after this
   // screen unmounts on navigation); a per-call mutate callback would be dropped.
   const followBoard = useFollowBoard({
-    onFollowed: (board) => showToast(t('mobile.discovery.followed', { name: board.name }), 'success'),
+    onFollowed: (board) => {
+      if (!quiet) {
+        showToast(t('mobile.discovery.followed', { name: board.name }), 'success');
+      }
+    },
     onFollowError: (board, error) => {
       reportError(error);
-      showToast(t('mobile.discovery.followError', { name: board.name }), 'error');
+      if (!quiet) {
+        showToast(t('mobile.discovery.followError', { name: board.name }), 'error');
+      }
     },
   });
   const { enableBoardsOffline } = useBoardDownloads();

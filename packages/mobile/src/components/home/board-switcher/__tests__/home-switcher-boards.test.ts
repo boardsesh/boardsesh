@@ -128,9 +128,11 @@ describe('what it says about a board', () => {
 describe('the rows', () => {
   const rows = (
     boards: SwitcherBoards,
-    more: { isLoadingOwn?: boolean; hasNote?: boolean; isStacked?: boolean } = {},
+    more: { isLoadingOwn?: boolean; hasMore?: boolean; hasNote?: boolean; isStacked?: boolean } = {},
   ) =>
-    homeSwitcherItems({ boards, isLoadingOwn: false, hasNote: false, isStacked: false, ...more }).map(({ key }) => key);
+    homeSwitcherItems({ boards, isLoadingOwn: false, hasMore: false, hasNote: false, isStacked: false, ...more }).map(
+      ({ key }) => key,
+    );
 
   it('are this gym’s covers, then the other boards', () => {
     expect(rows(build())).toEqual(['gymHeading', 'covers', 'ownHeading', 'far', 'garage']);
@@ -143,6 +145,10 @@ describe('the rows', () => {
   it('have no second heading over nothing', () => {
     expect(rows(build({ ownBoards: [] }))).toEqual(['gymHeading', 'covers']);
     expect(rows(build({ ownBoards: [] }), { hasNote: true })).toEqual(['gymHeading', 'covers', 'note']);
+  });
+
+  it('end with the way to the rest', () => {
+    expect(rows(build(), { hasMore: true }).slice(-2)).toEqual(['garage', 'more']);
   });
 
   it('hold the place of boards that are still being read', () => {

@@ -34,8 +34,8 @@ export function useArrivalActions(
   const { data: activeBoard } = useActiveBoard();
   const readActiveBoard = useReadActiveBoard();
   const setActiveBoard = useSetActiveBoard();
-  // As in Home's board sheet: followed, and no question about a download.
-  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: false });
+  // As in Home's board sheet: followed, and no question about a download. Quiet, because it comes after Undo is over.
+  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: false, quiet: true });
   // A climber is never moved in a session, while a stored one may still come back,
   // or with a board link up or on its way.
   const isFree = session === 'none' && link === 'none';

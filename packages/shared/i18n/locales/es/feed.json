@@ -23,6 +23,7 @@
       "boardSwitcher": {
         "title": "Plafones",
         "otherBoards": "Tus otros plafones",
+        "allBoards": "Ver todos tus plafones",
         "search": "Buscar plafones",
         "onlyOne": "De momento, solo este. Toca + para añadir otro o busca uno cerca de ti.",
         "offline": "Tus otros plafones aparecerán cuando vuelvas a tener conexión."

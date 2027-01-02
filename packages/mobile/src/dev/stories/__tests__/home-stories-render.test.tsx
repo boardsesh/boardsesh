@@ -109,6 +109,7 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
   I18nextProvider: passthrough,
 }));
+vi.mock('../use-story-sheet-visible', () => ({ useStorySheetVisible: () => true }));
 // A story that draws another locale clones the app's instance.
 vi.mock('../../../lib/i18n', () => ({ i18n: { cloneInstance: () => ({}) } }));
 vi.mock('@shopify/flash-list', () => ({

@@ -147,6 +147,7 @@ function AskSheet({ onReady, onError }: StoryRenderControls) {
         isAsking
         boards={ASKED}
         isLoadingOwn={false}
+        hasMoreOwn={false}
         note={null}
         error={null}
         onSelect={noop}

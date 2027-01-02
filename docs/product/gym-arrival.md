@@ -65,7 +65,7 @@ A board the app switched them to by itself is not followed for them
 (`use-active-board-follow-heal.ts`) and not recorded as opened (`BoardOpenRecorder`), so it
 doesn't move up in Your boards: nobody chose it. That holds until they pick a board
 themselves. **Switch** on the card is such a pick, so it is recorded at once, and followed
-as in Home's sheet once Undo is over. Followed any sooner, Undo would leave it behind in
+as in Home's sheet, without a message, once Undo is over. Followed any sooner, Undo would leave it behind in
 Your boards.
 
 ## When it listens
