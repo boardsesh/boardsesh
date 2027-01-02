@@ -235,6 +235,8 @@ export const socialGymClaimRevertMutations = {
 
       // Nobody shows it while the gym is unclaimed, and the next owner must not inherit it.
       await clearStaffContent(tx, gym.id, performedBy);
+      // The devices were registered by staff who turned out not to run this gym.
+      await tx.delete(dbSchema.gymBeacons).where(eq(dbSchema.gymBeacons.gymId, gym.id));
 
       emailClaimantAfterCommit(tx, lockedClaim, sendGymClaimRevokedEmail);
 

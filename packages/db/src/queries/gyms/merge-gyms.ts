@@ -12,6 +12,8 @@ import {
   type GymMergeCandidate,
   type PhysicalGymCluster,
 } from './location-dedupe';
+import { executeCount, setVoteCountMaintenanceSkipped, sqlNumberList, sqlTextList } from '../merge-sql';
+import { repointGymBeacons } from './merge-gym-beacons';
 import { emptyMergeCounts, type MergeCounts } from './merge-counts';
 
 export { addMergeCounts, emptyMergeCounts, type MergeCounts } from './merge-counts';
@@ -43,6 +45,7 @@ export type MergeMovedRows = {
   // extra claims that would trip the unique-pending index, or superseded claims).
   expiredClaimIds: number[];
   kioskIds: number[];
+  beaconIds: string[];
   commentIds: number[];
   feedItemIds: number[];
   notificationIds: number[];
@@ -78,6 +81,7 @@ export function emptyMergeMovedRows(): MergeMovedRows {
     movedClaimIds: [],
     expiredClaimIds: [],
     kioskIds: [],
+    beaconIds: [],
     commentIds: [],
     feedItemIds: [],
     notificationIds: [],
@@ -87,10 +91,6 @@ export function emptyMergeMovedRows(): MergeMovedRows {
 }
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
-
-type CountRow = {
-  count: number | string | null;
-};
 
 type IdRow = {
   id: number | string;
@@ -136,29 +136,6 @@ function pickTextField(
     }
   }
   return null;
-}
-
-function sqlNumberList(values: number[]): SQLWrapper {
-  return sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  );
-}
-
-function sqlTextList(values: string[]): SQLWrapper {
-  return sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  );
-}
-
-async function executeCount(commandDb: MergeExecuteDb, query: SQLWrapper): Promise<number> {
-  const [row] = await executeRows<CountRow>(commandDb, query);
-  return Number(row?.count ?? 0);
-}
-
-async function setVoteCountMaintenanceSkipped(commandDb: MergeExecuteDb, skipped: boolean): Promise<void> {
-  await commandDb.execute(sql`SELECT set_config('boardsesh.skip_vote_counts', ${skipped ? 'on' : 'off'}, true)`);
 }
 
 async function rebuildGymVoteCounts(commandDb: MergeExecuteDb, gymUuids: string[]): Promise<void> {
@@ -557,6 +534,7 @@ export async function mergeGymsIntoCanonical(
   const { movedClaimIds, expiredClaimIds } = await repointClaims(commandDb, canonicalGym.id, duplicateGymIdList);
 
   const { kioskIds, warnings } = await repointKiosks(commandDb, canonicalGym.id, duplicateGymIdList);
+  const beaconIds = await repointGymBeacons(commandDb, canonicalGym.id, duplicateGymIdList);
 
   const commentRows = await executeRows<IdRow>(
     commandDb,
@@ -683,6 +661,7 @@ export async function mergeGymsIntoCanonical(
     movedClaimIds,
     expiredClaimIds,
     kioskIds,
+    beaconIds,
     commentIds: commentRows.map((row) => Number(row.id)),
     feedItemIds: feedItemRows.map((row) => Number(row.id)),
     notificationIds: notificationRows.map((row) => Number(row.id)),

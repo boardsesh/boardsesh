@@ -49,6 +49,7 @@ import { climbVideoWatchesTypeDefs } from './climb-video-watches';
 import { climberReportsTypeDefs } from './climber-reports';
 import { betaLinkReportsTypeDefs } from './beta-link-reports';
 import { commentReportsTypeDefs } from './comment-reports';
+import { gymBeaconsTypeDefs } from './gym-beacons';
 import { gymGuestWifiTypeDefs } from './gym-guest-wifi';
 import { gymNoticesTypeDefs } from './gym-notices';
 import { reportNoticesTypeDefs } from './report-notices';
@@ -180,6 +181,7 @@ export const typeDefs = [
   gymTodayTypeDefs,
   gymGuestWifiTypeDefs,
   gymNoticesTypeDefs,
+  gymBeaconsTypeDefs,
   boardSetupSourceTypeDefs,
   contributionsTypeDefs,
 ];

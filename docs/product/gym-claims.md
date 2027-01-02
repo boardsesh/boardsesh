@@ -59,7 +59,7 @@ For 14 days after a claim on a gym approves itself, nobody at that gym can:
 - add an admin (`addGymMember` with role `admin`), because a second account would get round the rest
 - share the gym's [guest Wi-Fi](gym-guest-wifi.md) (`saveGymGuestWifi`), because a revert can't take a wrong network off the phones that joined it
 
-It binds every owner and admin of the gym. A gym with an admin or editor never approves itself (`gym_has_staff`), so any other admin there arrived after the claim. Global admins are exempt. Editing the gym and its boards, adding members and editors, and taking climbers' boards off the listing and posting a [notice](gym-notices.md) all stay open: a revert undoes those, with one gap: a member from before the claim whom the claimant promotes to editor keeps the role after a revert, because the revert removes rows by when they were created. We accept that; an admin removes the editor by hand.
+It binds every owner and admin of the gym. A gym with an admin or editor never approves itself (`gym_has_staff`), so any other admin there arrived after the claim. Global admins are exempt. Editing the gym and its boards, adding members and editors, and taking climbers' boards off the listing and posting a [notice](gym-notices.md) all stay open: a revert undoes those, with one gap: a member from before the claim whom the claimant promotes to editor keeps the role after a revert, because the revert removes rows by when they were created. We accept that; an admin removes the editor by hand. Adding or moving a [beacon](gym-beacons.md) waits as well, because it can send climbers to the gym.
 
 A refusal is a `GraphQLError` with `extensions.code = 'GYM_CLAIM_PROBATION'` and `extensions.endsAt` (ISO time). The message names the day it opens: "For 14 days after a gym is claimed, nobody at it can delete the gym or its synced boards, remove members or add admins. This opens on 7 December 2026." The Wi-Fi has its own words: "You can share the gym's Wi-Fi 14 days after the gym was claimed." There the wait also outlasts a handover: see [who can save it](gym-guest-wifi.md#who-can-save-it).
 
@@ -100,7 +100,8 @@ In one transaction under the gym's row lock:
 4. Sets every `approved` claim on the gym to `revoked` (migration 0335): this one and any older one. The sync reads any approved claim on a gym as owner-curated, so an older approved claim left behind would keep the sync off the gym. The listing state stops counting them too. `reviewed_by` is untouched, so an auto-approval still counts as its account's one.
 5. Removes the claimant's membership row and every member or editor added since the approval. Staff from before the claim stay.
 6. Takes down the gym's [notice](gym-notices.md) (`removal_reason` `admin`) and deletes its [guest Wi-Fi](gym-guest-wifi.md#when-it-is-deleted) (`clearStaffContent`).
-7. Writes a `gym_owner_reassignments` row: previous owner the claimant, new owner SYSTEM, the freeze before and after, and the reason. This row also makes any claim filed before the revert read as superseded.
+7. Deletes the gym's [beacons](gym-beacons.md).
+8. Writes a `gym_owner_reassignments` row: previous owner the claimant, new owner SYSTEM, the freeze before and after, and the reason. This row also makes any claim filed before the revert read as superseded.
 
 After the commit, best effort, it sends the claimant the in-app `gym_claim_denied` notice (flag permitting) and an email ("We reversed your gym claim"). A notice or email that fails is logged and never undoes the revert. It returns `{ claimId, gymUuid, gymName, removedMemberCount }`.
 

@@ -222,6 +222,7 @@ export default defineConfig({
       './packages/shared/connected-apps/vite.config.ts',
       './packages/shared/climb-filters/vite.config.ts',
       './packages/shared/board-layers/vite.config.ts',
+      './packages/shared/gym-beacons/vite.config.ts',
       './packages/shared/gym-filters/vite.config.ts',
       './packages/shared/gym-finder/vite.config.ts',
       './packages/shared/community-roles/vite.config.ts',
@@ -1287,11 +1288,9 @@ export default defineConfig({
         command: 'vp test run --project web',
         cache: false,
       },
-      // Both backend projects: `backend-serial` holds the files that share
-      // roles, pg-boss queues and the job ledger and must run one at a time
-      // (packages/backend/vitest-serial-files.ts).
-      // Two runs, one after the other: `backend-serial` files must never run
-      // beside `backend` files or each other (see vitest-serial-files.ts), and
+      // Two runs, one after the other: `backend-serial` holds the files that
+      // share roles, pg-boss queues and the job ledger, so they must never run
+      // beside `backend` files or each other (packages/backend/vitest-serial-files.ts).
       // CI runs them the same way (unsharded, after the sharded backend step).
       'test:backend': {
         command: 'vp test run --project backend && vp test run --project backend-serial',

@@ -15,6 +15,7 @@ export * from './board-presence';
 export * from './gyms';
 export * from './gym-picks';
 export * from './gym-today';
+export * from './gym-beacons';
 export * from './gym-guest-wifi';
 export * from './gym-notices';
 export * from './gym-directory';

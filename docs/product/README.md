@@ -38,6 +38,7 @@ a production rollout or a physical-device result.
 | [Existing-wall check: finding a gym's walls before adding another](existing-wall-check.md) | `existing-wall-check.md` |
 | [Climb-wide favorites rollout](favorites-rollout.md) | `favorites-rollout.md` |
 | [Followed authors and Crew](followed-authors.md) | `followed-authors.md` |
+| [Gym beacons](gym-beacons.md) | `gym-beacons.md` |
 | [Who fixes a wrong board: gym and board governance](gym-board-governance.md) | `gym-board-governance.md` |
 | [Gym claims: auto-approval, probation, revert and expiry](gym-claims.md) | `gym-claims.md` |
 | [Gym comps: tables, roles, flag and setup](gym-comps.md) | `gym-comps.md` |

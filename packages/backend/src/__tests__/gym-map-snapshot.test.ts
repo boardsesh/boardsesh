@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
-import type { IncomingMessage, ServerResponse } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
   auroraWallSources,
@@ -16,10 +15,12 @@ import { QUANTUM_BOARD_FLAG } from '@boardsesh/board-config/capabilities';
 import { AngleState, GymSnapshotFlag, type GymSnapshotRow, type GymSnapshotV1 } from '@boardsesh/gym-finder';
 import { SYSTEM_BOARD_OWNER_ID } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
-import { GYM_MAP_SNAPSHOT_CACHE_CONTROL, handleGymMapSnapshot } from '../handlers/gym-map-snapshot';
+import { handleGymMapSnapshot } from '../handlers/gym-map-snapshot';
+import { PUBLIC_JSON_FILE_CACHE_CONTROL } from '../handlers/public-json-file';
 import { publicDataRouteFor } from '../handlers/public-data-routes';
 import { resolveAnonymousBoardVisibility } from '../lib/gym-map-snapshot/anonymous-board-flags';
 import { GYM_MAP_SNAPSHOT_TTL_MS, resetGymMapSnapshotCacheForTests } from '../lib/gym-map-snapshot/cache';
+import { callPublicFile, type CapturedResponse } from './helpers/call-public-file';
 
 vi.mock('../utils/redis-rate-limiter', () => ({ checkRateLimitRedis: vi.fn(async () => {}) }));
 vi.mock('../lib/gym-map-snapshot/anonymous-board-flags', () => ({ resolveAnonymousBoardVisibility: vi.fn() }));
@@ -28,34 +29,8 @@ const DECIDED = { flags: { [QUANTUM_BOARD_FLAG]: false }, shareable: true };
 /** A released Quantum XL, so only the launch flag decides whether it shows. */
 const QUANTUM_XL = { boardType: 'quantum', layoutId: 9101, sizeId: 9201, setIds: '1' };
 
-type CapturedResponse = { status: number; headers: Record<string, string>; body: Buffer };
-
-function callSnapshot(headers: Record<string, string> = {}, method = 'GET'): Promise<CapturedResponse> {
-  const captured: Record<string, string> = {};
-  const chunks: Buffer[] = [];
-  let status = 0;
-  return new Promise((resolve, reject) => {
-    const res = {
-      setHeader: (name: string, value: string) => {
-        captured[name] = value;
-      },
-      writeHead: (code: number, headerBag?: Record<string, string | number>) => {
-        status = code;
-        for (const [name, value] of Object.entries(headerBag ?? {})) {
-          captured[name] = String(value);
-        }
-      },
-      end: (chunk?: Buffer | string) => {
-        if (chunk) {
-          chunks.push(Buffer.from(chunk));
-        }
-        resolve({ status, headers: captured, body: Buffer.concat(chunks) });
-      },
-    } as unknown as ServerResponse;
-    const req = { method, headers, socket: { remoteAddress: '10.0.0.1' } } as unknown as IncomingMessage;
-    handleGymMapSnapshot(req, res).catch(reject);
-  });
-}
+const callSnapshot = (headers: Record<string, string> = {}, method = 'GET') =>
+  callPublicFile(handleGymMapSnapshot, headers, method);
 
 function decode(response: CapturedResponse): GymSnapshotV1 {
   const raw = response.headers['Content-Encoding'] === 'gzip' ? gunzipSync(response.body) : response.body;
@@ -420,7 +395,7 @@ describe('GET /gyms/map/v1.json', () => {
     await makeGym();
     const response = await callSnapshot({ 'accept-encoding': 'br, gzip' });
     expect(response.headers).toMatchObject({
-      'Cache-Control': GYM_MAP_SNAPSHOT_CACHE_CONTROL,
+      'Cache-Control': PUBLIC_JSON_FILE_CACHE_CONTROL,
       'Content-Encoding': 'gzip',
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
@@ -446,7 +421,7 @@ describe('GET /gyms/map/v1.json', () => {
       const revalidated = await callSnapshot({ 'if-none-match': tag, 'accept-encoding': 'gzip' });
       expect(revalidated.status).toBe(304);
       expect(revalidated.body.length).toBe(0);
-      expect(revalidated.headers['Cache-Control']).toBe(GYM_MAP_SNAPSHOT_CACHE_CONTROL);
+      expect(revalidated.headers['Cache-Control']).toBe(PUBLIC_JSON_FILE_CACHE_CONTROL);
     }
     expect((await callSnapshot({ 'if-none-match': '"stale"' })).status).toBe(200);
 

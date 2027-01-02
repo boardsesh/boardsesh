@@ -2934,6 +2934,13 @@
       "when": 1798857859281,
       "tag": "0418_gym_guest_wifi",
       "breakpoints": true
+    },
+    {
+      "idx": 419,
+      "version": "7",
+      "when": 1798869887518,
+      "tag": "0419_gym_beacons",
+      "breakpoints": true
     }
   ]
 }
