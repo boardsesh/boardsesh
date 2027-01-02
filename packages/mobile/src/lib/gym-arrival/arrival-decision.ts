@@ -41,6 +41,11 @@ export type NearbyGym = ArrivalGym & {
    * staff is told that it has a private or unlisted board too.
    */
   isFullList: boolean;
+  /**
+   * False when only a rounded pin puts the gym here: a home wall's, which may be
+   * 800 m from the real one. Then it is a place to offer, and no proof of being there.
+   */
+  isSurelyHere: boolean;
 };
 
 export type ArrivalGpsEvidence = {
@@ -254,12 +259,17 @@ function isNearActiveBoard(
 
 /**
  * Whether the box with no serial can only be one of the boards found: every gym
- * in reach gave its whole list, and no other board that may be here has the type.
+ * in reach gave its whole list, no other board that may be here has the type, and
+ * the gyms with such a board are really here.
  */
 function isEveryBoxAccountedFor({ gps, heard }: ArrivalEvidence): boolean {
   const { gyms, otherBoards, possibleBoards } = surroundings(gps);
+  const types = unnamedTypes(heard);
   const others = [{ boards: otherBoards }, { boards: possibleBoards }];
-  return gyms.every((gym) => gym.isFullList) && boardsOfTypes(others, unnamedTypes(heard)).length === 0;
+  return (
+    boardsOfTypes(others, types).length === 0 &&
+    gyms.every((gym) => gym.isFullList && (gym.isSurelyHere || boardsOfTypes([gym], types).length === 0))
+  );
 }
 
 /** At the active board's own gym: another of its boards gets the card, never a switch. */

@@ -18,6 +18,7 @@ const near = (gym: typeof GYM_A, boards: UserBoard[], overrides: Partial<NearbyG
   boards,
   distanceMeters: 40,
   isFullList: true,
+  isSurelyHere: true,
   ...overrides,
 });
 
@@ -99,6 +100,24 @@ describe('a box with no serial', () => {
     });
   });
 
+  it('is a card at a place only a rounded pin puts here, also as one of two', () => {
+    const unsure = { isSurelyHere: false };
+    expect(decide({ heard, gyms: [near(GYM_B, [moonAtB], unsure)] })).toMatchObject({
+      outcome: 'card',
+      boards: [moonAtB],
+    });
+    expect(decide({ heard, gyms: [near(GYM_B, [moonAtB]), near(GYM_C, [moonAtC], unsure)] })).toMatchObject({
+      outcome: 'card',
+      boards: [moonAtB, moonAtC],
+    });
+  });
+
+  it('is a switch beside such a place with no board of its type', () => {
+    const kilterAtC = testBoard('kilter-c', GYM_C);
+    const gyms = [near(GYM_B, [moonAtB]), near(GYM_C, [kilterAtC], { isSurelyHere: false })];
+    expect(decide({ heard, gyms })).toMatchObject({ outcome: 'switch', board: moonAtB });
+  });
+
   it('is nothing at a home wall alone', () => {
     expect(decide({ heard, gyms: [], otherBoards: [homeMoon] })).toMatchObject({ reason: 'nothing_found' });
   });
@@ -125,6 +144,23 @@ describe('a board heard by its serial', () => {
     const gyms = [near(GYM_B, [kilterAtB])];
     const possibleBoards = [testBoard('unplaced', NO_GYM)];
     expect(decide({ heard: [heardBoard(kilterAtB)], gyms, possibleBoards })).toMatchObject({ outcome: 'switch' });
+  });
+
+  it('needs no exact pin of the gym it is at', () => {
+    const gyms = [near(GYM_B, [kilterAtB], { isSurelyHere: false })];
+    expect(decide({ heard: [heardBoard(kilterAtB)], gyms })).toMatchObject({ outcome: 'switch', evidence: 'serial' });
+  });
+
+  it.each([
+    ['rounded', 51.51, 'card'],
+    ['exact', 51.51001, 'switch'],
+  ])('is no proof of another gym 300 m from the active board’s %s pin', (_name, latitude, outcome) => {
+    const activeBoard = testBoard('near-mine', { ...GYM_A, latitude });
+    const found = testBoard('found', { ...GYM_B, latitude: 51.5127 });
+    expect(decide({ activeBoard, heard: [heardBoard(found)], gyms: [] })).toMatchObject({ outcome });
+    // And the other way round.
+    const back = decide({ activeBoard: found, heard: [heardBoard(activeBoard)], gyms: [] });
+    expect(back).toMatchObject({ outcome });
   });
 
   it('needs nothing of a gym list', () => {

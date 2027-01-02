@@ -83,11 +83,14 @@ goes when the box may be another board of that type:
 
 - a wall in reach that is at no gym;
 - **one of the climber's own or followed boards that isn't at a gym in reach, unless its
-  position says it is more than 150 m away.** No position says nothing. The server
-  shows a home wall's position to two decimals, up to 800 m from the wall, so a pin
-  like that must be more than 950 m away. Without this rule a climber with a MoonBoard at
-  home, next to a gym that lists one, would be switched to the gym's;
+  position says it is more than 150 m away.** No position says nothing, and a [rounded
+  pin](#rounded-pins) must be more than 950 m away. Without this rule a climber with a
+  MoonBoard at home, next to a gym that lists one, would be switched to the gym's;
 - a board at the gym that a feature flag hides. It is counted, and never offered.
+
+It is also a card when only a [rounded pin](#rounded-pins) puts the gym in reach: that
+may be a stranger's home wall, streets away. One exact pin in reach, the gym's or any
+board's there, is enough to say the climber is at the gym.
 
 **What nobody can check:** a gym's private or unlisted boards. `gymBoards` gives them
 to the gym's staff only, and doesn't say that there are any. So a second board of the
@@ -111,6 +114,20 @@ the server. After either, it is as if there were no position, and the next scan 
 again. What comes in late is ignored. Other screens that ask for a position have no
 limit. A session, a connect, a kill switch or sign-out calls it off.
 
+### Rounded pins
+
+The server shows a home wall's position to two decimals, and the wall can be up to 800 m
+from that pin. The app isn't told which pins those are, so every pin with two decimals or
+fewer on both coordinates is read as one. It can put a place on the card. It never
+proves that the climber is there, and it proves that two places are more than 150 m apart
+only when the pins are 950 m apart, or 1,750 m when both are rounded.
+
+A few real gyms have such a pin too: ones a climber listed with no street address, and
+ones whose source gave two decimals. A box with no serial gets the card there, not the
+switch. On 2027-01-02 that was about 57 of the 3,114 pairs of a listed gym with a
+position and a board type it has one listed board of. Three climbers or more had logged
+a climb at 5 of them, and at 483 of all the pairs.
+
 ## What counts as being there
 
 `decideArrival` (`arrival-decision.ts`) is a pure function, and each row is a test.
@@ -121,7 +138,7 @@ limit. A session, a connect, a kill switch or sign-out calls it off.
 | At the active board's gym, or within 150 m of it (a duplicate listing) | `card` at most |
 | One board elsewhere, heard by its serial or a box this phone has used | `switch` |
 | A box with no serial, and a position within 150 m of a gym (100 m accuracy or better, under a minute old), with one board of that type in reach | `switch` |
-| The same, but a gym's list isn't known in full, or the box may be another board of that type (a wall at no gym, a board of the climber's own or followed that nothing places elsewhere, one a flag hides) | `card` |
+| The same, but a gym's list isn't known in full, or the box may be another board of that type (a wall at no gym, a board of the climber's own or followed that nothing places elsewhere, one a flag hides), or only a rounded pin puts a gym with that type in reach | `card` |
 | The gym's Wi-Fi, and one board fits | `switch` |
 | Several boards fit | `ask` |
 | A position alone, one gym within 150 m | `card` |
@@ -135,9 +152,9 @@ either. Nothing supplies Wi-Fi yet.
 
 A `switch` or `ask` becomes a `card` when:
 
-- the active board and the gym found don't **both** have a position, more than 150 m
-  apart. With one missing, the gym found may be a duplicate listing of the one the
-  climber is on;
+- the active board and the gym found don't **both** have a position, surely more than
+  150 m apart ([rounded pins](#rounded-pins) need more), whatever was heard. Otherwise
+  the gym found may be a duplicate listing of the one the climber is on;
 - the position is within 150 m of the active board or its gym, whatever was heard;
 - the climber has no active board, or nobody knows where it is. A cold start reads
   a trimmed copy with no name, gym or position. The climber's own list of boards

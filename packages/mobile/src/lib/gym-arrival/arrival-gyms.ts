@@ -15,7 +15,7 @@ import { gymBoardsQueryOptions } from '../graphql/hooks/use-gym-boards';
 import { requestSearchBoards } from '../graphql/search-boards-request';
 import type { Coords, LocationFix } from '../use-device-location';
 import type { ArrivalGpsEvidence, ArrivalGym, NearbyGym } from './arrival-decision';
-import { SAME_PLACE_METERS } from './arrival-place';
+import { pinOffsetMeters, SAME_PLACE_METERS } from './arrival-place';
 
 /** The most `searchBoards` gives in one page. More boards than this in reach, and no list counts as whole. */
 const SEARCH_LIMIT = 50;
@@ -50,18 +50,6 @@ export function metersToListing(
     ? null
     : haversineMeters({ lat: from.latitude, lng: from.longitude }, { lat: spot.latitude, lng: spot.longitude });
 }
-
-/**
- * The server shows a home wall's position to two decimals. This is the furthest
- * the wall can be from that pin (`ROUNDED_PIN_MAX_OFFSET_METERS` in the backend's
- * gym-home-wall-pin.ts).
- */
-const ROUNDED_PIN_MAX_OFFSET_METERS = 800;
-
-const hasTwoDecimals = (degrees: number): boolean => Math.abs(degrees * 100 - Math.round(degrees * 100)) < 1e-6;
-
-/** It may be a home wall's rounded pin. An exact pin that happens to look like one is read as one too. */
-const isRoundedPin = ({ latitude, longitude }: Spot): boolean => hasTwoDecimals(latitude) && hasTwoDecimals(longitude);
 
 const isInReach = (from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean => {
   const meters = metersToListing(from, listing);
@@ -157,8 +145,13 @@ function isOutOfReach(from: Coords, listing: { latitude?: number | null; longitu
   if (spot === null || meters === null) {
     return false;
   }
-  const offsetMeters = isRoundedPin(spot) ? ROUNDED_PIN_MAX_OFFSET_METERS : 0;
-  return meters - offsetMeters > SAME_PLACE_METERS;
+  return meters - pinOffsetMeters(spot) > SAME_PLACE_METERS;
+}
+
+/** In reach, and not by a rounded pin, which puts a wall up to 800 m away here as well. */
+function isSurelyInReach(from: Coords, listing: { latitude?: number | null; longitude?: number | null }): boolean {
+  const spot = spotOf(listing);
+  return spot !== null && pinOffsetMeters(spot) === 0 && isInReach(from, spot);
 }
 
 /**
@@ -176,9 +169,14 @@ export function gpsEvidenceFrom(
   const gymUuids = new Set(gyms.map((gym) => gym.gymUuid));
   const whole = gyms.map((gym): NearbyGym => {
     const listedUuids = new Set(gym.boards.map((board) => board.uuid));
+    const boards = [
+      ...gym.boards,
+      ...mine.filter((board) => board.gymUuid === gym.gymUuid && !listedUuids.has(board.uuid)),
+    ];
     return {
       ...gym,
-      boards: [...gym.boards, ...mine.filter((board) => board.gymUuid === gym.gymUuid && !listedUuids.has(board.uuid))],
+      boards,
+      isSurelyHere: [gym, ...boards].some((listing) => isSurelyInReach(fix, listing)),
       distanceMeters: Math.min(
         ...[gym, ...gym.boards].map((listing) => metersToListing(fix, listing) ?? Number.POSITIVE_INFINITY),
       ),

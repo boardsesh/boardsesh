@@ -190,3 +190,55 @@ describe('a MoonBoard box near home, beside a gym that lists one MoonBoard', () 
     expect(decideWith(homeAt({ latitude: null, longitude: null }, 'kilter'))).toMatchObject({ outcome: 'switch' });
   });
 });
+
+describe('a MoonBoard box near a place with one MoonBoard', () => {
+  const active = testBoard('mine', GYM_A, { serialNumber: '111' });
+  const roundedPin = { latitude: 51.51, longitude: -0.1 };
+  // 133 m from the rounded pin, which may stand for a wall up to 800 m from it.
+  const nearPin = { ...fix, latitude: 51.5112 };
+  // Two kilometres away, so nothing here is about the active board's own place.
+  const farActive = { ...active, latitude: 51.4901 };
+
+  function decideAt(pin: { latitude: number; longitude: number }, boards: UserBoard[], knownBoards: UserBoard[] = []) {
+    const gym = { gymUuid: 'stranger', gymName: 'Their garage', ...pin, boards, isFullList: true };
+    return decideArrival({
+      session: 'none',
+      link: 'none',
+      activeBoard: farActive,
+      activePlace: placeOfActiveBoard(farActive, []),
+      evidence: {
+        heard: [heardMoonBoard],
+        gps: gpsEvidenceFrom({ gyms: [gym], gymless: [] }, nearPin, [farActive, ...knownBoards], visible),
+        wifi: null,
+      },
+      visit: null,
+      undone: [],
+      pickedThisOpening: false,
+      climbsListTouched: false,
+    });
+  }
+  const visible = () => true;
+  const theirs = (pin: { latitude: number; longitude: number }) =>
+    testBoard('theirs', { gymUuid: 'stranger', gymName: 'Their garage', ...pin }, { boardType: 'moonboard' });
+
+  it('is a card at a stranger’s home wall, whose pin is rounded', () => {
+    expect(decideAt(roundedPin, [theirs(roundedPin)])).toMatchObject({ outcome: 'card' });
+  });
+
+  it('is a card when the board’s own pin is exact and out of reach', () => {
+    expect(decideAt(roundedPin, [theirs({ latitude: 51.5131, longitude: -0.1 })])).toMatchObject({ outcome: 'card' });
+  });
+
+  it('is a switch at a real gym with an exact pin', () => {
+    const pin = { latitude: 51.5101, longitude: -0.1002 };
+    expect(decideAt(pin, [theirs(pin)])).toMatchObject({ outcome: 'switch', evidence: 'box_and_gps' });
+  });
+
+  it('is a switch when a board there says exactly where it is, in reach', () => {
+    const exact = theirs({ latitude: 51.5111, longitude: -0.1002 });
+    expect(decideAt(roundedPin, [exact])).toMatchObject({ outcome: 'switch' });
+    // Also one of the climber's own that the gym doesn't list.
+    const ownThere = testBoard('own', { ...GYM_B, gymUuid: 'stranger', latitude: 51.5111 }, { isPublic: false });
+    expect(decideAt(roundedPin, [theirs(roundedPin)], [ownThere])).toMatchObject({ outcome: 'switch' });
+  });
+});
