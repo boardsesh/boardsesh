@@ -69,7 +69,8 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ openPlayDrawer: mocks.openPlayDrawer }),
 }));
 vi.mock('../../ShelfHeader', () => import('../../../../test/shelf-section-stub'));
-vi.mock('../HomeClimbCards', () => import('./home-climb-cards-stub'));
+vi.mock('../cards/HomeCardShelf', () => import('./home-card-stubs'));
+vi.mock('../cards/ClimbPoster', () => import('./home-card-stubs'));
 
 import { STORY_BOARDS } from '../../../dev/fixtures/boards';
 import { toQueueClimbs } from '../../../lib/climb-types';
@@ -199,7 +200,7 @@ describe('draws nothing and asks for nothing', () => {
 });
 
 describe('the cards', () => {
-  it('are the last three saves, each on its board with its angle, with no request', async () => {
+  it('are the newest saves, a name on each and the rest spoken, with no request', async () => {
     await Promise.all([homewallClimb, otherHomewallClimb, tensionClimb, moonboardClimb].map((climb) => onPhone(climb)));
     hold(
       saveOf(otherHomewallClimb, 1),
@@ -208,47 +209,45 @@ describe('the cards', () => {
       saveOf(homewallClimb, 3, 20),
     );
     show();
-    await waitFor(() => expect(rows()).toEqual([tensionClimb.uuid, homewallClimb.uuid, moonboardClimb.uuid]));
-    const texts = screen.getAllByTestId(/^home-climb-later-(?!all)/).map((card) => card.textContent);
+    const shown = [tensionClimb, homewallClimb, moonboardClimb, otherHomewallClimb];
+    await waitFor(() => expect(rows()).toEqual(shown.map((climb) => climb.uuid)));
+    const cards = shown.map((climb) => screen.getByTestId(rowId(climb)));
+    expect(cards.map((card) => card.textContent)).toEqual(shown.map((climb) => climb.name));
+    const said = cards.map((card) => card.getAttribute('aria-label'));
     // Saved at 30, graded at 40: the grade says so. The climber's own board opens at its own 40.
-    expect(texts[0]).toMatch(/ \| setAngleMarker\(40\) \| [^|]+ \| savedAt\(30\)$/);
-    expect(texts[1]).toMatch(/^[^|]+ \| [^|]+ \| [^|]+ \| savedAt\(20\)$/);
-    expect(texts[1]).not.toContain('setAngleMarker');
-    expect(texts[2]).toMatch(/ \| setAngleMarker\(40\) \| [^|]+ \| savedAt\(25\)$/);
-    // Spoken as one sentence, with no line break or separator in it.
-    expect(screen.getByTestId(rowId(homewallClimb)).getAttribute('aria-label')).toMatch(
-      new RegExp(`^${homewallClimb.name}, [^·\\n]+, [^·\\n]+, savedAt\\(20\\)$`),
-    );
-    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
+    expect(said[0]).toMatch(/, setAngleMarker\(40\), [^,]+, savedAt\(30\)$/);
+    expect(said[1]).toMatch(new RegExp(`^${homewallClimb.name}, [^·\\n]+, [^·\\n]+, savedAt\\(20\\)$`));
+    expect(said[1]).not.toContain('setAngleMarker');
+    expect(said[2]).toMatch(/, setAngleMarker\(40\), [^,]+, savedAt\(25\)$/);
+    // Every save is on the shelf, so there is no number to give.
+    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('mobile.home.sections.climbLater.seeAll');
     await settle();
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
-  it('leave out the board and the angle on the cards while they are all the climber’s own, and still say them', async () => {
-    await onPhone(homewallClimb);
-    await onPhone(otherHomewallClimb);
-    hold(saveOf(homewallClimb, 2, 40), saveOf(otherHomewallClimb, 1, 20));
+  it('are ten at most, and See all says how many there are', async () => {
+    const climbs = Array.from({ length: 12 }, (_, index) => ({ ...homewallClimb, uuid: `saved-${index}` }));
+    await Promise.all(climbs.map((climb) => onPhone(climb)));
+    hold(...climbs.map((climb, index) => saveOf(climb, 20 - index)));
     show();
-    await waitFor(() => expect(rows()).toHaveLength(2));
-    const cardOf = (climb: Climb) => screen.getByTestId(rowId(climb));
-    expect(cardOf(homewallClimb).textContent).toMatch(/^[^|]+ \| [^|]+$/);
-    expect(cardOf(homewallClimb).getAttribute('aria-label')).toContain('savedAt(40)');
-    expect(cardOf(otherHomewallClimb).textContent).toMatch(/^[^|]+ \| [^|]+ \| savedAt\(20\)$/);
+    await waitFor(() => expect(rows()).toEqual(climbs.slice(0, 10).map((climb) => climb.uuid)));
+    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(12)');
   });
 
   it('lose a climb once it is sent, and the next save takes its place, with no request', async () => {
-    const climbs = [homewallClimb, otherHomewallClimb, tensionClimb, moonboardClimb];
+    const climbs = Array.from({ length: 11 }, (_, index) => ({ ...homewallClimb, uuid: `saved-${index}` }));
+    const uuids = climbs.map((climb) => climb.uuid);
     await Promise.all(climbs.map((climb) => onPhone(climb)));
-    hold(...climbs.map((climb, index) => saveOf(climb, 10 - index)));
+    hold(...climbs.map((climb, index) => saveOf(climb, 20 - index)));
     show();
-    await waitFor(() => expect(rows()).toHaveLength(3));
-    act(() => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid: homewallClimb.uuid }, { status: 'send' }));
+    await waitFor(() => expect(rows()).toEqual(uuids.slice(0, 10)));
+    act(() => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid: uuids[0] }, { status: 'send' }));
     // At once: the climbs were read already.
-    expect(rows()).toEqual([otherHomewallClimb.uuid, tensionClimb.uuid, moonboardClimb.uuid]);
-    // See all still opens on all four: the sent climb stays on the list.
-    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
+    expect(rows()).toEqual(uuids.slice(1));
+    // See all still opens on all eleven: the sent climb stays on the list.
+    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(11)');
     await settle();
-    expect(rows()).toHaveLength(3);
+    expect(rows()).toEqual(uuids.slice(1));
     expect(mocks.request).not.toHaveBeenCalled();
   });
 

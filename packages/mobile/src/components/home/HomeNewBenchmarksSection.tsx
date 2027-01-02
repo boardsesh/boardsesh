@@ -13,7 +13,9 @@ import {
   useNewBenchmarksSeenVersion,
 } from '../../lib/new-benchmarks-seen';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
-import { HomeClimbCards, type HomeClimbCard } from './HomeClimbCards';
+import type { HomeCardClimb } from './cards/home-card-climb';
+import { HomeCardShelf } from './cards/HomeCardShelf';
+import { SmallCoverCard } from './cards/SmallCoverCard';
 import { useNewBenchmarkWords, useOpenNewBenchmark } from './NewBenchmarkClimbRow';
 import { buildNewBenchmarksShelf, NEW_BENCHMARKS_SHELF_ROWS, type NewBenchmarkRow } from './new-benchmarks-shelf';
 import { useNewBenchmarkShelves } from './use-new-benchmark-shelves';
@@ -28,7 +30,7 @@ const NO_ROWS: readonly NewBenchmarkRow[] = [];
  * that they have not sent, their grade range first (`newBenchmarksForMe`,
  * docs/data/new-benchmarks.md).
  *
- * When three cards do not hold everything, See all opens the same shelves in
+ * When ten cards do not hold everything, See all opens the same shelves in
  * full (`app/(tabs)/home/new-benchmarks.tsx`), which hides this shelf until
  * something newer lands. When they do, the header's Mark as seen hides it, so
  * a climber can always clear it.
@@ -79,6 +81,20 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection()
     },
     [rows, openClimb],
   );
+  const renderCard = useCallback(
+    ({ climb, grade, angle, accessibilityLabel, testID }: NewBenchmarkCard, position: number) => (
+      <SmallCoverCard
+        climb={climb}
+        grade={grade}
+        angle={angle}
+        accessibilityLabel={accessibilityLabel}
+        position={position}
+        onOpen={openAt}
+        testID={testID}
+      />
+    ),
+    [openAt],
+  );
 
   if (!model) {
     return null;
@@ -107,7 +123,8 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection()
   return (
     <ShelfSection
       title={title}
-      caption={caption}
+      // See all has the number already.
+      caption={model.showSeeAll ? undefined : caption}
       action={
         model.showSeeAll
           ? {
@@ -132,30 +149,41 @@ export const HomeNewBenchmarksSection = memo(function HomeNewBenchmarksSection()
       }
       testID="home-section-new-benchmarks"
     >
-      <HomeClimbCards cards={cards} size="large" onOpen={openAt} />
+      <HomeCardShelf items={cards} keyOf={keyOfCard} renderCard={renderCard} />
     </ShelfSection>
   );
 });
 
-function useNewBenchmarkCards(rows: readonly NewBenchmarkRow[]): HomeClimbCard[] {
+type NewBenchmarkCard = {
+  key: string;
+  climb: HomeCardClimb;
+  grade: string | null;
+  angle: string;
+  accessibilityLabel: string;
+  testID: string;
+};
+const keyOfCard = ({ key }: NewBenchmarkCard) => key;
+
+function useNewBenchmarkCards(rows: readonly NewBenchmarkRow[]): NewBenchmarkCard[] {
   const wordsOf = useNewBenchmarkWords();
   return useMemo(
     () =>
       rows.map((row) => {
-        const { climb } = row.entry;
-        const { eyebrow, grade, angle, spoken } = wordsOf(row);
+        const { uuid, name, frames } = row.entry.climb;
+        const { grade, angle, spoken } = wordsOf(row);
         const { boardType, layoutId, sizeId, setIds } = row.board;
         return {
           key: row.key,
-          climbUuid: climb.uuid,
-          name: climb.name,
-          frames: climb.frames || null,
-          board: { boardName: toBoardName(boardType), layoutId, sizeId, setIds: setIds.join(',') },
+          climb: {
+            climbUuid: uuid,
+            name,
+            frames: frames || null,
+            board: { boardName: toBoardName(boardType), layoutId, sizeId, setIds: setIds.join(',') },
+          },
           grade,
-          meta: angle,
-          detail: [eyebrow],
+          angle,
           accessibilityLabel: spoken,
-          testID: `home-new-benchmark-${climb.uuid}`,
+          testID: `home-new-benchmark-${uuid}`,
         };
       }),
     [rows, wordsOf],

@@ -62,19 +62,24 @@ describe('why a climb is on the list', () => {
   });
 
   it.each([
-    ['es', es, '1 escalador esta semana', '9 escaladores esta semana'],
-    ['fr', fr, '1 grimpeur cette semaine', '9 grimpeurs cette semaine'],
-    ['de', de, '1 Kletterer*in diese Woche', '9 Kletterer*innen diese Woche'],
-    ['it', it_, '1 climber questa settimana', '9 climber questa settimana'],
-    ['zh-CN', zhCN, '本周 1 位攀爬者', '本周 9 位攀爬者'],
-  ])('counts one and several in %s', async (locale, catalogue, one, several) => {
+    ['es', es, ['1 escalador', '9 escaladores'], ['1 escalador esta semana', '9 escaladores esta semana']],
+    ['fr', fr, ['1 grimpeur', '9 grimpeurs'], ['1 grimpeur cette semaine', '9 grimpeurs cette semaine']],
+    [
+      'de',
+      de,
+      ['1 Kletterer*in', '9 Kletterer*innen'],
+      ['1 Kletterer*in diese Woche', '9 Kletterer*innen diese Woche'],
+    ],
+    ['it', it_, ['1 climber', '9 climber'], ['1 climber questa settimana', '9 climber questa settimana']],
+    ['zh-CN', zhCN, ['1 位攀爬者', '9 位攀爬者'], ['本周 1 位攀爬者', '本周 9 位攀爬者']],
+  ])('counts one and several in %s', async (locale, catalogue, drawn, spoken) => {
     const i18n = createInstance();
     await i18n.init({ lng: locale, ns: 'feed', defaultNS: 'feed', resources: { [locale]: { feed: catalogue } } });
     const localised = i18n.getFixedT(locale, 'feed');
     const said = [1, 9].map((count) =>
       boardWeekReason(weekRow('a', { count, usualCount: null }).reason, 'WEEK_AT_LEVEL', localised),
     );
-    expect(said).toEqual([one, several].map((words) => ({ short: words, spoken: [words] })));
+    expect(said).toEqual(drawn.map((words, index) => ({ drawn: words, spoken: [spoken[index]] })));
   });
 
   it('has room for one line on a card: who logged it before how many did', () => {
@@ -83,10 +88,24 @@ describe('why a climb is on the list', () => {
       followedClimbers: [{ id: 'alex', displayName: 'Alex', avatarUrl: null }],
     });
     expect(boardWeekReason(reason, 'WEEK_AT_LEVEL', t)).toEqual({
-      short: 'Alex logged\u00a0it',
+      drawn: 'Alex logged\u00a0it',
       spoken: ['9 climbers this week · usually 2', 'Alex logged\u00a0it'],
     });
-    expect(boardWeekReason(weekRow('a').reason, 'WEEK_AT_LEVEL', t).short).toBe('9 climbers this week · usually 2');
+  });
+
+  it.each([
+    ['this week needs no saying under This week', 'CLIMBERS', 'WEEK_AT_LEVEL', '9 climbers'],
+    ['nor for ascents', 'ASCENTS', 'WEEK_AT_LEVEL', '9 ascents'],
+    ['a count over a month says so', 'CLIMBERS', 'MONTH_AT_LEVEL', '9 climbers this month'],
+    ['at every grade too', 'ASCENTS', 'MONTH_ALL_GRADES', '9 ascents this month'],
+  ] as const)('draws the count on its own: %s', (_why, countKind, step, expected) => {
+    expect(boardWeekReason(weekRow('a', { countKind }).reason, step, t).drawn).toBe(expected);
+  });
+
+  it('draws one name and a number for the rest', () => {
+    const followedClimbers = ['Alex', 'Sam'].map((displayName) => ({ id: displayName, displayName, avatarUrl: null }));
+    const { reason } = weekRow('a', { followedClimberCount: 2, followedClimbers });
+    expect(boardWeekReason(reason, 'WEEK_AT_LEVEL', t).drawn).toBe('Alex +1 logged\u00a0it');
   });
 
   it.each([

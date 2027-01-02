@@ -103,7 +103,8 @@ vi.mock('../../../lib/playlists/cover-board-ready', () => ({
   useCoverBoardReady: () => ctrl.ready,
 }));
 
-import { COVER_UNLIT_HOLD_OPACITY, COVER_VEIL_OPACITY, PlaylistCoverArt } from '../PlaylistCoverArt';
+import { COVER_UNLIT_HOLD_OPACITY, COVER_VEIL_OPACITY } from '../CoverPlate';
+import { PlaylistCoverArt } from '../PlaylistCoverArt';
 import { GRADE_COVER_MARK_CLEARANCE } from '../playlist-grade-cover-layout';
 import { LIST_RENDER_WIDTH_FLOOR } from '../../climb-list-thumbnail-metrics';
 import { playlistCoverGrade } from '../../../lib/playlists/playlist-cover-grade';
