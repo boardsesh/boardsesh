@@ -60,7 +60,6 @@ vi.mock('../../../home/cards/ClimbCover', () => ({ ClimbCover: () => null }));
 vi.mock('../../SessionCoverBoard', () => ({ SessionCoverBoard: () => null, coverClimbOf: () => null }));
 vi.mock('../../CoverGrade', () => ({ CoverGrade: ({ grade }: { grade: string }) => <b>{grade}</b> }));
 vi.mock('../../beta/SessionBeta', () => ({
-  useSessionBeta: () => phone.beta,
   SessionBeta: () => <h2>Beta</h2>,
 }));
 vi.mock('../../../attempts/SessionVideos', () => ({
@@ -154,6 +153,8 @@ function show(given: SessionDetail, { viewerId = 'sam', isDaily = false, onEdit 
       viewerId={viewerId}
       isDaily={isDaily}
       workout={null}
+      beta={phone.beta as never}
+      videoActions={{ onOpenVideo: () => {}, onOpenLink: () => {}, onPosterError: () => {} }}
       headerHeight={98}
       onTitleEnd={() => {}}
       onOpenClimb={openClimb}

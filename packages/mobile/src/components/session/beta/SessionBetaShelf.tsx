@@ -2,14 +2,14 @@ import type { SessionDetailTick, SessionFeedParticipant } from '@boardsesh/share
 import { memo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, StyleSheet, View, type ListRenderItemInfo } from 'react-native';
-import type { BetaLink } from '../../../lib/beta-video-url';
 import type { SessionBetaItem, SessionLinkItem } from '../../../lib/climb-videos/session-page-videos';
-import type { ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { spacing } from '../../../theme/tokens';
 import { ShelfSection } from '../../ShelfHeader';
 import { TextAction } from '../../TextAction';
 import { LinkCaption, VideoCaption } from './SessionBetaCaption';
 import { SessionLinkStill, SessionVideoStill } from './SessionStill';
+import { useLinkLabel } from './use-link-label';
+import type { SessionVideoActions } from './use-session-beta';
 
 const CARD_WIDTH = 204;
 const STILL_HEIGHT = 362;
@@ -28,12 +28,8 @@ function CardGap() {
   return <View style={styles.gap} />;
 }
 
-export type SessionBetaActions = {
-  onOpenVideo: (video: ShownVideo) => void;
-  onOpenLink: (link: BetaLink) => void;
+export type SessionBetaActions = SessionVideoActions & {
   onOpenClimb: (tick: SessionDetailTick) => void;
-  /** A still did not load. */
-  onPosterError: () => void;
 };
 
 type SessionBetaShelfProps = SessionBetaActions & {
@@ -119,20 +115,14 @@ const LinkCard = memo(function LinkCard({
   /** Who of the crew added it. Null in a session of one, where that says nothing. */
   climber: SessionFeedParticipant | null;
 }) {
-  const { t } = useTranslation('session');
+  const labelOf = useLinkLabel();
   const addedBy = climber?.displayName?.trim();
   const username = link.foreign_username?.trim();
-  const say = () => {
-    if (addedBy) {
-      return t('mobile.betaVideos.cardLabelByUploader', { name: addedBy });
-    }
-    return username ? t('mobile.betaVideos.cardLabelWithUser', { username }) : t('mobile.betaVideos.cardLabel');
-  };
   return (
     <View style={styles.card}>
       <SessionLinkStill
         link={link}
-        label={[say(), tick.climbName].filter(Boolean).join(', ')}
+        label={labelOf({ link, tick }, addedBy)}
         onOpen={onOpenLink}
         style={styles.cardStill}
       />

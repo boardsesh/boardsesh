@@ -225,6 +225,7 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'queued-climb-uuid' }));
 vi.mock('../../../../src/hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ scrollBottomPadding: 0 }),
 }));
+vi.mock('../../../../src/hooks/use-capped-text-props', () => ({ useCappedTextProps: () => ({}) }));
 // The collapsed-bar ProgressiveBlur reads the surface mode; 'blur' renders its iOS
 // blur path and short-circuits the native a11y / glass-capability hooks.
 vi.mock('../../../../src/hooks/use-effective-surface-mode', () => ({ useEffectiveSurfaceMode: () => 'blur' }));
@@ -237,9 +238,7 @@ vi.mock('../../../../src/theme/tokens', () => ({
 vi.mock('../../../../src/theme/colors', () => ({
   withAlpha: (color: string, alpha: number) => `${color}|${alpha}`,
 }));
-vi.mock('../../../../src/theme/ios-colors', () => ({
-  iosSystemColors: { white: '#ffffff', systemGray4: '#aeaeb2' },
-}));
+vi.mock('../../../../src/theme/ios-colors', () => ({ iosSystemColors: { white: '#ffffff', systemGray4: '#aeaeb2' } }));
 
 // ── Leaf components ───────────────────────────────────────────────────────────
 vi.mock('../../../../src/components/Text', () => ({

@@ -204,5 +204,15 @@ describe('ProgressiveBlur', () => {
       expect(fades[0].height).toBe('24');
       expect(fades[0].plateau).toMatchObject({ flex: 1, backgroundColor: 'rgb(255,255,255)' });
     });
+
+    it("holds the page's own colour there when it gets one", () => {
+      surfaceMock.mode = 'material';
+      themeMock.colorScheme = 'dark';
+      const { container } = render(<ProgressiveBlur fadeLength={24} solidColor="#0E0E0E" />);
+
+      const [fade] = gradients(container);
+      expect(fade.colors).toEqual(['#0E0E0E', 'rgba(14, 14, 14, 0)']);
+      expect(fade.plateau).toMatchObject({ flex: 1, backgroundColor: '#0E0E0E' });
+    });
   });
 });

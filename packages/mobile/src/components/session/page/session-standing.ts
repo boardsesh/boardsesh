@@ -25,12 +25,14 @@ const isSent = ({ status }: SessionDetailTick) => status !== 'attempt';
 const harder = (best: GradedTick | null, next: GradedTick) =>
   best && best.difficulty >= next.difficulty ? best : next;
 
+/** The one that counts for the hardest grade. Null without any. */
+export function hardestOf(ticks: readonly SessionDetailTick[], boardseshActive: boolean): GradedTick | null {
+  return ticks.map((tick) => gradedTick(tick, boardseshActive)).reduce<GradedTick | null>(harder, null);
+}
+
 /** The hardest climb anyone sent. Null when nobody sent one. */
 export function hardestSendOf(ticks: readonly SessionDetailTick[], boardseshActive: boolean): GradedTick | null {
-  return ticks
-    .filter(isSent)
-    .map((tick) => gradedTick(tick, boardseshActive))
-    .reduce<GradedTick | null>(harder, null);
+  return hardestOf(ticks.filter(isSent), boardseshActive);
 }
 
 export type SessionStanding = {

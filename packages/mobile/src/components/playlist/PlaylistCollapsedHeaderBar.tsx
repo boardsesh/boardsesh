@@ -1,8 +1,10 @@
 import { memo, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { useCappedTextProps } from '../../hooks/use-capped-text-props';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
+import { CHROME_LABEL_MAX_FONT_SCALE } from '../../theme/typography';
 import { ProgressiveBlur } from '../ProgressiveBlur';
 import { Text } from '../Text';
 
@@ -22,6 +24,8 @@ type PlaylistCollapsedHeaderBarProps = {
   buttonsWidth: number;
   /** Keeps the blur strong behind the name too, on a page whose large words and pictures go under it. */
   isHeld?: boolean;
+  /** Of the page under it, where nothing blurs and the colour isn't the scene's: `#rrggbb`. */
+  pageColor?: string;
   /** Fades the bar in once the hero has scrolled away. */
   fadeStyle: ComponentProps<typeof Animated.View>['style'];
 };
@@ -39,18 +43,27 @@ export const PlaylistCollapsedHeaderBar = memo(function PlaylistCollapsedHeaderB
   height,
   buttonsWidth,
   isHeld = false,
+  pageColor,
   fadeStyle,
 }: PlaylistCollapsedHeaderBarProps) {
   const { systemColors } = useTheme();
+  // The bar is as tall in every text size.
+  const nameText = useCappedTextProps('headline', CHROME_LABEL_MAX_FONT_SCALE);
   // Set as `width` and never as `flexBasis`: React Native keeps the first basis a
   // view was laid out with, and the buttons are measured after that.
   const buttonsRoom = Math.max(SIDE_ROOM, buttonsWidth > 0 ? buttonsWidth + BUTTONS_SURROUND : 0);
   return (
     <Animated.View pointerEvents="none" style={[styles.bar, { height, paddingTop: topInset }, fadeStyle]}>
-      <ProgressiveBlur style={StyleSheet.absoluteFill} {...(isHeld && HELD_BLUR)} />
+      <ProgressiveBlur style={StyleSheet.absoluteFill} {...(isHeld && HELD_BLUR)} solidColor={pageColor} />
       <View style={styles.row}>
         <View style={[styles.buttonsRoom, { width: buttonsRoom }]} />
-        <Text variant="headline" numberOfLines={1} color={systemColors.label} style={styles.name}>
+        <Text
+          variant="headline"
+          numberOfLines={1}
+          {...nameText}
+          color={systemColors.label}
+          style={[nameText.style, styles.name]}
+        >
           {name}
         </Text>
         <View style={[styles.backRoom, { width: buttonsRoom }]} />

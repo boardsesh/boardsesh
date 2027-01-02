@@ -210,10 +210,10 @@ A quiet bookmark, one tap to save. It is an outline until the climb is on the li
 | --- | --- | --- |
 | Session card on Home and in a profile's Sessions tab (`SessionFeedCard`) | The climb the card shows: the one in its (large) video, else the hardest send | `feed` |
 | New-climb card (`NewClimbFeedCard`), on every page of it | That climb | `feed` |
-| A session's rows (`SessionTickRow`) | That climber's climb | `session` |
+| A session's rows (`SessionClimbRow`), which are one per climb. None once the viewer has a log on it in that session too | The climb, at the angle of the session | `session` |
 | Someone else's logbook, by day or by session (`LogbookRow`, `LogbookSessionTickRow`) | That climber's climb | `logbook` |
 
-The angle is the one that climber used. Workout sets and planned climbs have no bookmark, and neither have the Climbers card and a climb's logs, which are about the climb already on screen. A climb the server has no name for has none, because the list would never show it (`climbLaterTargetOfTick`).
+The angle is the one that climber used. Each set of a 4x4 has its own, for the same climb. Climbs of a workout that nobody logged have none, and neither have the Climbers card and a climb's logs, which are about the climb already on screen. A climb the server has no name for has none, because the list would never show it (`climbLaterTargetOfTick`).
 
 **On a row** it stands beside the press area, never inside or over it (`RowWithBookmark`), because the row owns tap, hold and swipe. The name gives up the room, about 40 pt, and the grade keeps its width. With a bookmark the grade ends 52 pt from the edge on every kind of row, drawn or text only: 44 for the bookmark's touch area and 8 that stay on the body, because a hold lifts the body without the bookmark. The glyph stands 8 pt toward the grade in its touch area. The lifted copy is about 8% larger and lies over the bookmark, and a glyph in the middle showed past its edge. A row with none is laid out as if there were no bookmarks: its host gets `undefined` from `useRowBookmark`, not an element that draws nothing. The place stays empty, so the grades keep one column, on your own rows in a session with several climbers and on a climb without a name beside others that have one.
 

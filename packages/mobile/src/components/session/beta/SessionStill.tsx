@@ -18,6 +18,21 @@ import { detectPlatform } from '../../play-drawer/BetaVideoCardView';
 import { Text } from '../../Text';
 import { formatClock } from '../../video-compare/format-clock';
 
+/** What a still beside a climb has room for. */
+function Badge({ icon, more }: { icon: IconName; more: number }) {
+  return (
+    <View style={styles.badge} pointerEvents="none">
+      {more > 0 ? (
+        <Text variant="caption2" emphasized numeric color={iosSystemColors.white} maxFontSizeMultiplier={1.2}>
+          {`+${more}`}
+        </Text>
+      ) : (
+        <Icon name={icon} size={11} color={iosSystemColors.white} />
+      )}
+    </View>
+  );
+}
+
 /** The words at the bottom of a still: how long it is, or where it opens. */
 function Pill({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -39,7 +54,20 @@ function Pill({ icon, children }: { icon: IconName; children: ReactNode }) {
   );
 }
 
-type VideoStillProps = {
+type StillSize = {
+  /** Beside its climb, with a badge in place of the words. */
+  isSmall?: boolean;
+  /** How many others of its climb there is no room for. The small badge says it. */
+  more?: number;
+};
+
+/** The badge in words, after what the still itself says. */
+function useLabelWithMore(label: string, more: number): string {
+  const { t } = useTranslation('feed');
+  return more > 0 ? `${label}, ${t('sessionFeedCard.moreVideos', { count: more })}` : label;
+}
+
+type VideoStillProps = StillSize & {
   item: SessionVideoItem;
   onOpen: (video: ShownVideo) => void;
   onPosterError: () => void;
@@ -48,13 +76,17 @@ type VideoStillProps = {
 
 /** A video posted here, as large as its page wants it. It plays in our own player. */
 export const SessionVideoStill = memo(function SessionVideoStill({
-  item: { video, largePosterUrl },
+  item,
+  isSmall = false,
+  more = 0,
   onOpen,
   onPosterError,
   style,
 }: VideoStillProps) {
   const { t } = useTranslation('video');
-  const label = usePlayLabel()(video);
+  const { video } = item;
+  const largePosterUrl = isSmall ? null : item.largePosterUrl;
+  const label = useLabelWithMore(usePlayLabel()(video), more);
   const words = useVideoWords()(video);
   const { id, seconds, posterUrl } = video;
   // The two covers are two pictures, so each has its own place in the cache.
@@ -86,7 +118,7 @@ export const SessionVideoStill = memo(function SessionVideoStill({
   return (
     <View style={[styles.still, style]}>
       <VideoCardFace
-        size="large"
+        size={isSmall ? 'compact' : 'large'}
         isFilling
         picture={picture}
         isDimmed={words !== null}
@@ -95,11 +127,9 @@ export const SessionVideoStill = memo(function SessionVideoStill({
         accessibilityLabel={label}
         accessibilityHint={t('card.hint')}
       >
-        {words ? (
-          <Pill icon="visibility.off">{words.short}</Pill>
-        ) : (
-          <Pill icon="play.fill">{seconds === null ? null : formatClock(seconds)}</Pill>
-        )}
+        {isSmall ? <Badge icon={words ? 'visibility.off' : 'play.fill'} more={more} /> : null}
+        {!isSmall && words ? <Pill icon="visibility.off">{words.short}</Pill> : null}
+        {!isSmall && !words ? <Pill icon="play.fill">{seconds === null ? null : formatClock(seconds)}</Pill> : null}
       </VideoCardFace>
     </View>
   );
@@ -111,9 +141,11 @@ const PLATFORM_NAMES = { instagram: 'Instagram', tiktok: 'TikTok' } as const;
 export const SessionLinkStill = memo(function SessionLinkStill({
   link,
   label,
+  isSmall = false,
+  more = 0,
   onOpen,
   style,
-}: {
+}: StillSize & {
   link: BetaLink;
   label: string;
   onOpen: (link: BetaLink) => void;
@@ -121,6 +153,7 @@ export const SessionLinkStill = memo(function SessionLinkStill({
 }) {
   const platform = detectPlatform(link.link);
   const { thumbnail } = link;
+  const spoken = useLabelWithMore([label, platform && PLATFORM_NAMES[platform.name]].filter(Boolean).join(', '), more);
   const picture = useMemo<VideoCardPicture | null>(
     () => (thumbnail ? { pictureKey: thumbnail, source: { uri: thumbnail }, recyclingKey: thumbnail } : null),
     [thumbnail],
@@ -129,20 +162,34 @@ export const SessionLinkStill = memo(function SessionLinkStill({
   return (
     <View style={[styles.still, style]}>
       <VideoCardFace
-        size="large"
+        size={isSmall ? 'compact' : 'large'}
         isFilling
         picture={picture}
         onPress={open}
         accessibilityRole="link"
-        accessibilityLabel={[label, platform && PLATFORM_NAMES[platform.name]].filter(Boolean).join(', ')}
+        accessibilityLabel={spoken}
       >
-        {platform ? <Pill icon={platform.icon}>{PLATFORM_NAMES[platform.name]}</Pill> : null}
+        {platform && isSmall ? <Badge icon={platform.icon} more={more} /> : null}
+        {platform && !isSmall ? <Pill icon={platform.icon}>{PLATFORM_NAMES[platform.name]}</Pill> : null}
       </VideoCardFace>
     </View>
   );
 });
 
+const BADGE_SIZE = 22;
+
 const styles = StyleSheet.create({
+  badge: {
+    position: 'absolute',
+    end: spacing[1],
+    bottom: spacing[1],
+    minWidth: BADGE_SIZE,
+    height: BADGE_SIZE,
+    borderRadius: BADGE_SIZE / 2,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   still: { overflow: 'hidden', borderRadius: borderRadius.xl, borderCurve: 'continuous' },
   pill: {
     position: 'absolute',

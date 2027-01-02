@@ -5,7 +5,9 @@ import { useBulkVoteSummaries } from '../../../lib/graphql/hooks';
 import { spacing } from '../../../theme/tokens';
 import { SessionVideosRow, useSessionVideos } from '../../attempts/SessionVideos';
 import { SHELF_SECTION_GAP } from '../../ShelfHeader';
-import { SessionBeta, useSessionBeta } from '../beta/SessionBeta';
+import type { SessionBetaItem } from '../../../lib/climb-videos/session-page-videos';
+import { SessionBeta } from '../beta/SessionBeta';
+import type { SessionVideoActions } from '../beta/use-session-beta';
 import type { SessionHeadRoom } from '../SessionDetailView';
 import type { SessionWorkoutView } from '../workout/types';
 import { SessionOwnPills, SessionSocial } from './SessionActions';
@@ -19,6 +21,9 @@ type SessionPageLeadProps = SessionHeadRoom & {
   /** A day's logs without a session: nothing on the server to like, comment on or keep videos with. */
   isDaily: boolean;
   workout: SessionWorkoutView | null;
+  /** From `useSessionBeta`. */
+  beta: readonly SessionBetaItem[];
+  videoActions: SessionVideoActions;
   onOpenClimb: (tick: SessionDetailTick) => void;
   onOpenComments: (sessionId: string) => void;
   /** Null for who can't edit it. */
@@ -33,6 +38,8 @@ export const SessionPageLead = memo(function SessionPageLead({
   viewerId,
   isDaily,
   workout,
+  beta,
+  videoActions,
   onOpenClimb,
   onOpenComments,
   onEdit,
@@ -42,7 +49,6 @@ export const SessionPageLead = memo(function SessionPageLead({
   const { data: voteSummaries } = useBulkVoteSummaries('session', isDaily ? [] : [sessionId], !isDaily);
   const votes = voteSummaries.at(0);
   const hasOwnLogs = viewerId !== null && ticks.some(({ userId }) => userId === viewerId);
-  const beta = useSessionBeta(session);
   const ownVideos = useSessionVideos(
     { sessionId, startedAt: session.firstTickAt, endedAt: session.lastTickAt },
     hasOwnLogs && !isDaily,
@@ -73,7 +79,7 @@ export const SessionPageLead = memo(function SessionPageLead({
       beta={
         beta.length > 0 ? (
           <SessionBeta
-            sessionId={sessionId}
+            {...videoActions}
             items={beta}
             participantById={participantById}
             isMultiUser={participants.length > 1}

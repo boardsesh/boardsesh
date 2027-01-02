@@ -81,10 +81,17 @@ vi.mock('../SessionCoverBoard', () => ({ SessionCoverBoard: () => <i data-testid
 vi.mock('../CoverGrade', () => ({ CoverGrade: ({ grade }: { grade: string }) => <b>{grade}</b> }));
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';
+import {
+  betaOfSession,
+  type SessionBetaItem,
+  type SessionVideoItem,
+} from '../../../lib/climb-videos/session-page-videos';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
 import { videoLikes } from '../../../lib/climb-videos/video-likes';
 import { resetNative } from '../../video-post/__tests__/fake-native';
-import { SessionBeta, useSessionBeta } from '../beta/SessionBeta';
+import { SessionBeta } from '../beta/SessionBeta';
+import { SessionVideoStill } from '../beta/SessionStill';
+import { stillsByTick, useSessionBeta, useSessionVideoActions } from '../beta/use-session-beta';
 
 const REEL = 'https://www.instagram.com/reel/aaa/';
 const TIKTOK = 'https://www.tiktok.com/@user/video/12345';
@@ -130,14 +137,9 @@ const client = new QueryClient();
 type Shown = { videos: ReturnType<typeof video>[]; ticks: SessionDetailTick[]; isMultiUser: boolean };
 function Beta({ isMultiUser, ...session }: Shown) {
   const items = useSessionBeta(session as never);
+  const actions = useSessionVideoActions('session-1', items);
   return (
-    <SessionBeta
-      sessionId="session-1"
-      items={items}
-      participantById={CREW}
-      isMultiUser={isMultiUser}
-      onOpenClimb={openClimb}
-    />
+    <SessionBeta {...actions} items={items} participantById={CREW} isMultiUser={isMultiUser} onOpenClimb={openClimb} />
   );
 }
 const show = (videos: Shown['videos'], ticks: SessionDetailTick[], isMultiUser = false) =>
@@ -258,6 +260,15 @@ describe('the only video of a session', () => {
   });
 });
 
+it('go to the log they are on, for the row of its climb', () => {
+  const item = (key: string, uuid: string | null) => ({ key, tick: uuid && tick(uuid) }) as unknown as SessionBetaItem;
+  const byTick = stillsByTick([item('one', 'a'), item('two', 'b'), item('three', 'a'), item('no log here', null)]);
+  expect([...byTick].map(([uuid, items]) => [uuid, ...items.map(({ key }) => key)])).toEqual([
+    ['a', 'one', 'three'],
+    ['b', 'two'],
+  ]);
+});
+
 describe('the stills', () => {
   const pictures = () => screen.getAllByTestId('picture').map((picture) => picture.getAttribute('data-uri'));
 
@@ -265,6 +276,24 @@ describe('the stills', () => {
     show([video('a', { largePosterUrl: 'https://videos/a-large' }), video('b')], [tick('a'), tick('b')]);
     expect(pictures()).toEqual(['https://videos/a-large', 'https://videos/b?1']);
     expect(screen.getAllByTestId('masked')).toHaveLength(2);
+  });
+
+  it('beside a climb are the small one, and say aloud how many more there are', () => {
+    const [item] = betaOfSession(
+      [video('a', { largePosterUrl: 'https://videos/a-large' })],
+      [tick('a')],
+      new Set(),
+    ) as SessionVideoItem[];
+    const still = (more: number) => (
+      <SessionVideoStill isSmall more={more} item={item} onOpen={() => {}} onPosterError={() => {}} style={{}} />
+    );
+    const { rerender } = render(still(2));
+    expect(pictures()).toEqual(['https://videos/a?1']);
+    expect(screen.getByText('+2')).toBeTruthy();
+    expect(labels().at(-1)).toMatch(/^Play .*, \+2 more videos$/);
+    rerender(still(0));
+    expect(screen.getByTestId('icon-play.fill')).toBeTruthy();
+    expect(labels().at(-1)).not.toContain('more');
   });
 
   it('ask for new links when one breaks, and whenever they come back to the page', () => {

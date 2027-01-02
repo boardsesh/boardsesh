@@ -73,7 +73,6 @@
     "deleteAscentConfirm": "Vuoi davvero eliminarla? Non si può annullare.",
     "delete": "Elimina",
     "climberFallback": "Climber",
-    "setBy": "tracciato da {{username}}",
     "weekday": {
       "sunday": "domenica",
       "monday": "lunedì",
@@ -862,9 +861,7 @@
       "stillSaving_one": "Ancora {{count}} salita da salvare. I tuoi totali si aggiornano appena arriva.",
       "stillSaving_other": "Ancora {{count}} salite da salvare. I tuoi totali si aggiornano appena arrivano.",
       "stillSavingOffline_one": "Sei offline, quindi {{count}} salita aspetta su questo telefono. I tuoi totali si aggiornano appena torni online.",
-      "stillSavingOffline_other": "Sei offline, quindi {{count}} salite aspettano su questo telefono. I tuoi totali si aggiornano appena torni online.",
-      "tickCount_one": "{{count}} salita",
-      "tickCount_other": "{{count}} salite"
+      "stillSavingOffline_other": "Sei offline, quindi {{count}} salite aspettano su questo telefono. I tuoi totali si aggiornano appena torni online."
     },
     "session": {
       "headerStart": "Inizia una session",

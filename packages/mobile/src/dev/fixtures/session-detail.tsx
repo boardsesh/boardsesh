@@ -1,121 +1,31 @@
 import { useStoryBottomInset } from '../stories/use-story-bottom-inset';
-import { formatGrade } from '@boardsesh/play-view';
 import type { SessionDetail, SessionFeedParticipant } from '@boardsesh/shared-schema';
 import type { FlashListRef } from '@shopify/flash-list';
 import { useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useWindowDimensions } from 'react-native';
 import { ChromeIconButton } from '../../components/ChromeIconButton';
-import { PressableSurface } from '../../components/PressableSurface';
 import { SessionBetaFeature } from '../../components/session/beta/SessionBetaFeature';
 import { SessionBetaShelf } from '../../components/session/beta/SessionBetaShelf';
+import { stillsByTick } from '../../components/session/beta/use-session-beta';
+import { sessionClimbRows, type SessionClimbsRow } from '../../components/session/climbs/session-climb-rows';
 import { hardestSendOf } from '../../components/session/page/session-standing';
 import { sessionHeaderOptions } from '../../components/session/page/session-header-options';
 import { SessionOwnPills, SessionSocialPills } from '../../components/session/page/SessionActions';
 import { SessionPageHeader } from '../../components/session/page/SessionPageHeader';
 import { SessionDetailView } from '../../components/session/SessionDetailView';
-import { SessionTickRowView } from '../../components/session/SessionTickRowView';
-import {
-  WorkoutBlockSectionRow,
-  WorkoutListSectionLabel,
-  WorkoutPlannedClimbRow,
-  WorkoutSetRowView,
-} from '../../components/session/workout/WorkoutClimbsListRowsView';
 import type { SessionWorkoutView } from '../../components/session/workout/types';
-import {
-  buildWorkoutClimbRows,
-  plainTickRows,
-  type WorkoutClimbsRow,
-} from '../../components/session/workout/workout-climb-rows';
-import { gradeBadgeColor } from '../../components/you/profile-chart-colors';
 import type { SessionBetaItem } from '../../lib/climb-videos/session-page-videos';
-import { sessionTickToClimb } from '../../lib/session-tick-mapping';
-import { renderStoryClimbContent, StoryClimbArtObserverProvider, StoryClimbThumbnail } from '../stories/StoryClimbRow';
+import { StoryClimbArtObserverProvider, StoryClimbThumbnail } from '../stories/StoryClimbRow';
 import type { StoryRenderControls } from '../stories/types';
 import { readFlashListViewport, useVisibleArtReadiness } from '../stories/use-visible-art-readiness';
 import { useAllThere } from '../stories/VideoPageScene';
-import { STORY_BOARD, STORY_CLIMBS } from './climbs';
+import { SessionClimbsStoryItem, sessionRowAssetId } from './session-climbs';
 const noop = () => {};
 const NO_BETA: readonly SessionBetaItem[] = [];
 const renderShare = () => (
   <ChromeIconButton icon="share" role="action" appearance="bare" accessibilityLabel="Share" onPress={noop} />
 );
-const wrapClimbRow: import('../../components/session/SessionTickRowView').SessionTickRowViewProps['wrapClimbRow'] = (
-  children,
-  accessibilityLabel,
-  style,
-) => (
-  <PressableSurface onPress={noop} accessibilityLabel={accessibilityLabel} style={style}>
-    {children}
-  </PressableSurface>
-);
-const formatStoryGrade = (grade: string | null | undefined, board?: string | null) =>
-  formatGrade(grade, 'v-grade', board);
-export function SessionClimbsStoryItem({ row }: { row: WorkoutClimbsRow }) {
-  switch (row.type) {
-    case 'tick': {
-      const tick = {
-        ...row.tick,
-        frames: row.tick.frames ?? STORY_CLIMBS[0].frames,
-        layoutId: STORY_BOARD.layoutId,
-        renderBoard: {
-          layoutId: STORY_BOARD.layoutId,
-          sizeId: STORY_BOARD.sizeId,
-          setIds: STORY_BOARD.setIds.split(',').map(Number),
-        },
-      };
-      const climb = sessionTickToClimb(tick);
-      return (
-        <SessionTickRowView
-          tick={tick}
-          isMultiUser={false}
-          onPress={noop}
-          wrapClimbRow={wrapClimbRow}
-          climbContent={climb ? renderStoryClimbContent({ ...STORY_BOARD, climb, showAscentStatus: false }) : undefined}
-          gradeLabel={formatStoryGrade(row.tick.difficultyName, row.tick.boardType)}
-          gradeColor={gradeBadgeColor(row.tick.difficultyName ?? '')}
-        />
-      );
-    }
-    case 'block':
-      return <WorkoutBlockSectionRow stage={row.stage} />;
-    case 'set':
-      return (
-        <WorkoutSetRowView
-          climb={row.climb}
-          setNumber={row.setNumber}
-          repsPerSet={row.repsPerSet}
-          tick={row.tick}
-          thumbnail={
-            <StoryClimbThumbnail
-              {...STORY_BOARD}
-              climbUuid={row.climb.climbUuid}
-              frames={STORY_CLIMBS[0].frames}
-              mirrored={row.climb.isMirror ?? false}
-              size={{ width: 44, height: 56 }}
-            />
-          }
-          onPress={noop}
-        />
-      );
-    case 'climb':
-      return <WorkoutPlannedClimbRow climb={row.climb} />;
-    case 'offPlan':
-      return <WorkoutListSectionLabel kind="offPlan" count={row.count} />;
-    case 'crew':
-      return <WorkoutListSectionLabel kind="crew" count={row.count} />;
-  }
-}
-export const sessionRowAssetId = (row: WorkoutClimbsRow) => {
-  if (row.type === 'tick') {
-    return row.tick.climbUuid;
-  } else {
-    if (row.type === 'set') {
-      return row.climb.climbUuid;
-    } else {
-      return null;
-    }
-  }
-};
 type SessionDetailStoryProps = Partial<StoryRenderControls> & {
   session: SessionDetail;
   workout?: SessionWorkoutView | null;
@@ -124,7 +34,9 @@ type SessionDetailStoryProps = Partial<StoryRenderControls> & {
   isOnlyMine?: boolean;
   /** A day's logs without a session: nothing to like or to comment on. */
   isDaily?: boolean;
-  /** How far down the page it opens. */
+  /** Somebody else's: every climb has its bookmark. */
+  hasBookmarks?: boolean;
+  /** How far down the page it opens, in the default text size. Larger text makes the page longer. */
   scrolledBy?: number;
 };
 export function SessionDetailStory({
@@ -133,6 +45,7 @@ export function SessionDetailStory({
   beta = NO_BETA,
   isOnlyMine = false,
   isDaily = false,
+  hasBookmarks = false,
   scrolledBy = 0,
   onReady = noop,
   onError = noop,
@@ -166,18 +79,27 @@ export function SessionDetailStory({
   useEffect(() => {
     navigation.setOptions(sessionHeaderOptions(title, true, renderShare));
   }, [navigation, title]);
-  const rows = useMemo(
-    () => (workout ? buildWorkoutClimbRows(session.ticks, workout).rows : plainTickRows(session.ticks).rows),
-    [session.ticks, workout],
-  );
-  const listRef = useRef<FlashListRef<WorkoutClimbsRow>>(null);
+  const { rows } = useMemo(() => sessionClimbRows(session.ticks, workout, false), [session.ticks, workout]);
+  const stills = useMemo(() => stillsByTick(beta), [beta]);
+  const listRef = useRef<FlashListRef<SessionClimbsRow>>(null);
+  const offset = scrolledBy * Math.max(1, useWindowDimensions().fontScale);
   const onLoad = useCallback(() => {
     if (listRef.current) {
-      listRef.current.scrollToOffset({ offset: scrolledBy, animated: false });
+      listRef.current.scrollToOffset({ offset, animated: false });
       onInitialViewport(readFlashListViewport(listRef.current, rows));
     }
-  }, [rows, scrolledBy, onInitialViewport]);
-  const renderItem = useCallback(({ item }: { item: WorkoutClimbsRow }) => <SessionClimbsStoryItem row={item} />, []);
+  }, [rows, offset, onInitialViewport]);
+  const renderItem = useCallback(
+    ({ item }: { item: SessionClimbsRow }) => (
+      <SessionClimbsStoryItem
+        row={item}
+        participantById={participantById.size > 1 ? participantById : null}
+        stills={stills}
+        hasBookmarks={hasBookmarks}
+      />
+    ),
+    [participantById, stills, hasBookmarks],
+  );
   return (
     <StoryClimbArtObserverProvider onDisplayed={onArt} onError={onError}>
       <SessionDetailView

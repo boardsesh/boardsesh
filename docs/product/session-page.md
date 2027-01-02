@@ -50,9 +50,29 @@ videos), and `page/SessionPageHeader` draws everything above the climbs from pla
 5. **The sent grades** as one line, each as long as its sends.
 6. **The crew**, from two climbers on: most sends first, then flashes, then the hardest send, then the fewest tries
    (`page/session-standing.ts`).
-7. **The climbs.**
+7. **The climbs**, or without a workout one list of them under that name. See below.
 
 A day's logs (`daily:` ids) have no session on the server. They can't be liked, commented on, edited or imported to.
+
+## The climbs in the app
+
+`sessionClimbRows` (`components/session/climbs/session-climb-rows.ts`) makes the rows, `SessionClimbRow` draws one.
+
+- **One row per climb**, mirror and angle (`session-climb-entries.ts`), the hardest first. It has a line for everyone who was on it, with their result over all their logs of it here. The name is
+  only there in a crew.
+- **What sets a climb apart** has a small line under its name: a benchmark, its rules, a route of several frames, and
+  the angle and "Mirrored" when the session has the same climb both ways.
+- **A tap** plays from that climb on. The player knows a climb by its id, so each comes up once, at its first place in
+  the list: a second angle, the mirrored one and a second block are not reached by a swipe. A hold opens its menu. A
+  video or link added there goes on the viewer's last send of it, or on their last try.
+- **Its videos** stand beside it: two, or one next to a bookmark and in large text. The last one says how many more there are, and the
+  shelf has them all.
+- **A workout** has a heading per block, and a 4x4 a row per set with its reps. The server says which log is of which
+  block. An older one doesn't, and then a climb that is in two blocks fills them in turn (`assignWorkoutTicks`).
+- **A climb of the plan without a log to open** keeps its place. It says that it was skipped, or what its block counted
+  when the log is one that the viewer may not see.
+- **Off plan** has the other climbs of whoever ran the workout, and **Crew** everybody else's. Both come last.
+- **Profiles** open from the crew further up. The names on a row are not links.
 
 ## The videos in the app
 

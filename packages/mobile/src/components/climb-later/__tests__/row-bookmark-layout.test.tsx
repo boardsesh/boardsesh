@@ -8,7 +8,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { climbLaterStore } from '@boardsesh/climb-actions';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
-import type { SessionDetailTick, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
+import type { SessionDetailTick, SessionFeedParticipant, SessionFeedTickHighlight } from '@boardsesh/shared-schema';
 import '../../you/__tests__/helpers/no-log-videos';
 import { flattenStyle } from '../../../../test/flatten-style';
 import { layOutRendered } from '../../../../test/yoga-rendered-layout';
@@ -20,6 +20,7 @@ vi.mock('react-native', () => ({
   View: ({ style, children, testID }: Box) =>
     createElement('div', { 'data-style': JSON.stringify(flattenStyle(style)), 'data-testid': testID }, children),
   StyleSheet: { create: (styles: unknown) => styles, flatten: flattenStyle, hairlineWidth: 1 },
+  useWindowDimensions: () => ({ width: 375, fontScale: 1 }),
 }));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({ style, children, testID }: Box) =>
@@ -78,6 +79,15 @@ vi.mock('../../you/LogbookSwipeShell', () => ({
     createElement('div', { 'data-style': JSON.stringify(flattenStyle(rowStyle)) }, children),
 }));
 vi.mock('../../climb-actions/ClimbActionsMenu', () => ({ useClimbMenu: () => ({ rows: [] }) }));
+vi.mock('../../ClimbListThumbnail', () => ({
+  ClimbListThumbnail: ({ size }: { size: object }) => createElement('div', { 'data-style': JSON.stringify(size) }),
+}));
+vi.mock('../../session/climbs/ClimbRowGrade', () => ({ LiveClimbRowGrade: () => <span>V4</span> }));
+vi.mock('../../Avatar', () => ({ Avatar: () => null }));
+vi.mock('../../session/beta/SessionStill', () => ({
+  SessionVideoStill: ({ style }: Box) =>
+    createElement('div', { 'data-style': JSON.stringify(flattenStyle(style)), 'data-testid': 'still' }),
+}));
 vi.mock('../../PressableAvatar', () => ({ PressableAvatar: () => createElement('i', { 'data-size': 28 }) }));
 vi.mock('../../ClimbAttributeIcons', () => ({ ClimbAttributeIcons: () => null }));
 vi.mock('../../profile/ProfileGradePill', () => import('../../../../test/profile-grade-pill-stub'));
@@ -90,9 +100,11 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 }));
 
 import { startClimbLaterSession } from '../../../lib/climb-later/climb-later-session';
+import type { SessionBetaItem } from '../../../lib/climb-videos/session-page-videos';
 import { NewClimbHeroView } from '../../feed/NewClimbHeroView';
 import { ListRow } from '../../ListRow';
-import { SessionTickRow } from '../../session/SessionTickRow';
+import { climbEntryOf } from '../../session/climbs/session-climb-entries';
+import { SessionClimbRow } from '../../session/climbs/SessionClimbRow';
 import { LogbookRow } from '../../you/LogbookRow';
 import { LogbookSessionTickRow } from '../../you/logbook-sessions/LogbookSessionTickRow';
 import { SESSION_HERO_BOOKMARK_TOP } from '../../you/feed-hero-media';
@@ -119,10 +131,7 @@ const tick = {
 } as unknown as SessionDetailTick;
 const TEXT_ONLY = { frames: null };
 
-type RowProps = { climberId: string; changes?: Partial<SessionDetailTick>; isMultiUser?: boolean };
-const sessionRow = ({ climberId, changes, isMultiUser = false }: RowProps) => (
-  <SessionTickRow tick={{ ...tick, ...changes, userId: climberId }} isMultiUser={isMultiUser} onPress={vi.fn()} />
-);
+type RowProps = { climberId: string; changes?: Partial<SessionDetailTick> };
 // The lists say "someone else's" here, as while your own profile is still loading.
 const logbook = ({ climberId, changes }: RowProps) => ({
   ascent: { ...tick, ...changes } as unknown as AscentFeedItem,
@@ -175,8 +184,6 @@ afterEach(() => {
 });
 
 const rows = [
-  { name: 'a session', draw: sessionRow, ownPadding: 12 },
-  { name: 'a session, as text', draw: sessionRow, changes: TEXT_ONLY, ownPadding: 16 },
   { name: 'a logbook by day', draw: flatRow, ownPadding: 16 },
   { name: 'a logbook by session', draw: cardRow, ownPadding: 12 },
   { name: 'a logbook by session, as text', draw: cardRow, changes: TEXT_ONLY, ownPadding: 12 },
@@ -249,9 +256,66 @@ describe.each(rows)('a climb in $name', ({ draw, ownPadding, ...rest }) => {
   });
 });
 
-it.each([undefined, TEXT_ONLY])('lines your own climbs in a shared session up with the rest: %o', (changes) => {
-  expect(gradeInset(sessionRow({ climberId: 'viewer', changes, isMultiUser: true }))).toBe(52);
-  expect(screen.queryByTestId('climb-later-bookmark')).toBeNull();
+describe('a climb on the page of a session', () => {
+  const STILLS = new Map([['tick-1', [{ kind: 'video', key: 'one' }] as unknown as SessionBetaItem[]]]);
+  const videoActions = { onOpenVideo: vi.fn(), onOpenLink: vi.fn(), onPosterError: vi.fn() };
+  const CREW: ReadonlyMap<string, SessionFeedParticipant> = new Map();
+
+  function measure(climberId: string, { isShared = false, hasVideo = false } = {}) {
+    const entry = climbEntryOf([{ ...tick, userId: climberId }], false);
+    const { container } = render(
+      <SessionClimbRow
+        entry={entry as NonNullable<typeof entry>}
+        set={null}
+        isVariant={false}
+        logsByClimb={new Map()}
+        participantById={isShared ? CREW : null}
+        stillsByTick={hasVideo ? STILLS : new Map()}
+        videoActions={videoActions}
+        onOpenClimb={vi.fn()}
+      />,
+    );
+    const { boxOf, free } = layOutRendered(container, WIDTH, leafSize);
+    const boxFor = (testID: string) => {
+      const element = screen.queryByTestId(testID);
+      return element && boxOf(element);
+    };
+    const boxes = {
+      row: boxOf(container),
+      body: boxOf(container.firstElementChild?.firstElementChild as Element),
+      still: boxFor('still'),
+      bookmark: boxFor('climb-later-bookmark'),
+    };
+    free();
+    return boxes;
+  }
+
+  it('has its bookmark at the edge, beside what opens the climb', () => {
+    const { body, bookmark } = measure('someone');
+    expect(bookmark).toMatchObject({ left: body.right, right: WIDTH, width: 44 });
+  });
+
+  it('has its video between the two', () => {
+    const { body, still, bookmark } = measure('someone', { hasVideo: true });
+    expect(still?.left).toBe(body.right);
+    expect(still).toMatchObject({ width: 52, height: 84 });
+    expect(bookmark?.left).toBeGreaterThanOrEqual(still?.right ?? WIDTH);
+    expect(bookmark?.right).toBe(WIDTH);
+  });
+
+  it('is as tall with a video and a bookmark as without', () => {
+    const { row } = measure('someone', { hasVideo: true });
+    cleanup();
+    expect(measure('viewer').row.height).toBe(row.height);
+  });
+
+  it('ends 16 pt from the edge when it is your own, and in line with the rest in a shared session', () => {
+    expect(measure('viewer', { hasVideo: true })).toMatchObject({ still: { right: WIDTH - 16 }, bookmark: null });
+    cleanup();
+    const shared = measure('viewer', { isShared: true });
+    cleanup();
+    expect(shared.body.right).toBe(measure('someone', { isShared: true }).body.right);
+  });
 });
 
 it('leaves the 16 pt at the end of any other list row', () => {

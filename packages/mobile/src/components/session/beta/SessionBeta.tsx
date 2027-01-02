@@ -1,31 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query';
-import type { SessionDetail, SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
+import type { SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
 import { useFocusEffect } from 'expo-router';
-import { memo, useCallback, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { useAuthGeneration } from '../../../hooks/use-auth-generation';
-import type { BetaLink } from '../../../lib/beta-video-url';
+import { memo, useCallback } from 'react';
 import { retryPosters } from '../../../lib/climb-videos/crew-posters';
-import { betaOfSession, rowsOfSessionPage, type SessionBetaItem } from '../../../lib/climb-videos/session-page-videos';
-import { isUnfinished, type ShownVideo } from '../../../lib/climb-videos/shown-video';
-import { useGoneVideos } from '../../../lib/climb-videos/use-gone-videos';
-import { renewSessionStills } from '../../../lib/graphql/hooks/use-session-page';
-import { useToast } from '../../../providers/toast-provider';
-import { openBetaLink } from '../../play-drawer/open-beta-link';
-import { openVideo } from '../../video-player/open-video';
+import type { SessionBetaItem } from '../../../lib/climb-videos/session-page-videos';
+import { isUnfinished } from '../../../lib/climb-videos/shown-video';
 import { SessionBetaFeature } from './SessionBetaFeature';
 import { SessionBetaShelf } from './SessionBetaShelf';
+import { videosOf, type SessionVideoActions } from './use-session-beta';
 
-/** The videos of a session and its links, as the page shows them. */
-export function useSessionBeta(session: Pick<SessionDetail, 'ticks' | 'videos'>): readonly SessionBetaItem[] {
-  const gone = useGoneVideos();
-  const rows = rowsOfSessionPage(session);
-  const { ticks } = session;
-  return useMemo(() => betaOfSession(rows, ticks, gone), [rows, ticks, gone]);
-}
-
-type SessionBetaProps = {
-  sessionId: string;
+type SessionBetaProps = SessionVideoActions & {
   /** From `useSessionBeta`. */
   items: readonly SessionBetaItem[];
   participantById: ReadonlyMap<string, SessionFeedParticipant>;
@@ -35,43 +18,22 @@ type SessionBetaProps = {
 
 /** The videos of a session: a shelf of them, or one wide cover for the only one. Nothing without any. */
 export const SessionBeta = memo(function SessionBeta({
-  sessionId,
   items,
   participantById,
   isMultiUser,
+  onOpenVideo,
+  onOpenLink,
+  onPosterError,
   onOpenClimb,
 }: SessionBetaProps) {
-  const { t } = useTranslation('session');
-  const { showToast } = useToast();
-  const videos = useMemo(() => items.flatMap((item) => (item.kind === 'video' ? item.video : [])), [items]);
-
-  const client = useQueryClient();
-  const generation = useAuthGeneration();
-  const renewStills = useCallback(
-    () => renewSessionStills(client, generation, sessionId),
-    [client, generation, sessionId],
-  );
   // Back from a video or a climb, which can have taken longer than the links to the stills last.
   useFocusEffect(
     useCallback(() => {
-      renewStills();
+      onPosterError();
       retryPosters();
-    }, [renewStills]),
+    }, [onPosterError]),
   );
-
-  const play = useCallback(
-    (video: ShownVideo) =>
-      openVideo({ video, list: { videos, from: { kind: 'session', sessionId } }, source: 'session' }),
-    [videos, sessionId],
-  );
-  const openLink = useCallback(
-    async (link: BetaLink) => {
-      if (!(await openBetaLink(link))) {
-        showToast(t('mobile.betaVideos.openError'), 'error');
-      }
-    },
-    [showToast, t],
-  );
+  const videos = videosOf(items);
   const [first] = items;
   // The climber's own comes first also while nobody else can see it. That is no start for all of them.
   const firstToPlay = videos.find((video) => !isUnfinished(video)) ?? videos[0];
@@ -86,20 +48,20 @@ export const SessionBeta = memo(function SessionBeta({
           {...only}
           climber={participantById.get(only.tick.userId) ?? null}
           isMultiUser={isMultiUser}
-          onOpenVideo={play}
+          onOpenVideo={onOpenVideo}
           onOpenClimb={onOpenClimb}
-          onPosterError={renewStills}
+          onPosterError={onPosterError}
         />
       ) : (
         <SessionBetaShelf
           items={items}
           participantById={participantById}
           isMultiUser={isMultiUser}
-          onPlayAll={videos.length > 1 ? () => play(firstToPlay) : null}
-          onOpenVideo={play}
-          onOpenLink={openLink}
+          onPlayAll={videos.length > 1 ? () => onOpenVideo(firstToPlay) : null}
+          onOpenVideo={onOpenVideo}
+          onOpenLink={onOpenLink}
           onOpenClimb={onOpenClimb}
-          onPosterError={renewStills}
+          onPosterError={onPosterError}
         />
       )}
     </>

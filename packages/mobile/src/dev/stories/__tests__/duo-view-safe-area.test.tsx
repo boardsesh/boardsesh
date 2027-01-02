@@ -102,7 +102,7 @@ function Detail() {
     <SessionDetailView
       loading={false}
       found
-      rows={[{ type: 'offPlan', key: 'one', count: 1 }]}
+      rows={[{ type: 'heading', key: 'one', heading: { kind: 'offPlan' }, isFirst: true }]}
       renderItem={() => <InsetProbe id="row" />}
       title="Session"
       lightGrade={null}

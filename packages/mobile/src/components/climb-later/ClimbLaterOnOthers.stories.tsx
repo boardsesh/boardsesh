@@ -7,26 +7,22 @@ import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 import { formatGrade } from '@boardsesh/play-view';
 import type { Climb, SessionDetailTick, SessionFeedItem } from '@boardsesh/shared-schema';
 import { useCallback, useRef, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { buildStoryAscents } from '../../dev/fixtures/ascents';
 import { STORY_BOARDS } from '../../dev/fixtures/boards';
 import { StoryLogbookSessionRow } from '../../dev/fixtures/logbook-session-row';
+import { renderStoryClimbPress } from '../../dev/fixtures/session-climbs';
 import { SessionFeedStoryCard } from '../../dev/fixtures/session-feed';
-import {
-  renderStoryClimbContent,
-  StoryClimbArtObserverProvider,
-  StoryClimbThumbnail,
-} from '../../dev/stories/StoryClimbRow';
+import { StoryClimbArtObserverProvider, StoryClimbThumbnail } from '../../dev/stories/StoryClimbRow';
 import { StoryPage, StoryPageLabel, useStoryArtReadiness } from '../../dev/stories/StoryPage';
 import { StoryBoardFixtureContext, type StoryBoardPresentation } from '../../dev/stories/story-board-fixture';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { spacing } from '../../theme/tokens';
-import { Avatar } from '../Avatar';
 import { Card } from '../Card';
 import { NewClimbHeroView } from '../feed/NewClimbHeroView';
-import { PressableSurface } from '../PressableSurface';
-import { formatAttemptText, SessionTickRowView, type SessionTickRowViewProps } from '../session/SessionTickRowView';
+import { ClimbRowGrade } from '../session/climbs/ClimbRowGrade';
+import { climbEntryOf } from '../session/climbs/session-climb-entries';
+import { SessionClimbRowView } from '../session/climbs/SessionClimbRowView';
 import { STORY_FEED_SESSION } from '../session/workout/workout-story-fixtures';
 import { LogbookSessionCardCell } from '../you/logbook-sessions/LogbookSessionCardCell';
 import { LogbookRowView, type LogbookRowViewProps } from '../you/LogbookRowView';
@@ -183,12 +179,6 @@ function NewClimbStory(controls: StoryRenderControls) {
 const YOUR_ROW = 1;
 const CREW = ['Lena', 'Alex', 'Sam'];
 
-const wrapClimbRow: SessionTickRowViewProps['wrapClimbRow'] = (children, accessibilityLabel, style) => (
-  <PressableSurface onPress={noop} accessibilityLabel={accessibilityLabel} style={style}>
-    {children}
-  </PressableSurface>
-);
-
 function sessionTick(climb: Climb, index: number): SessionDetailTick {
   return {
     uuid: `story-tick-${index}`,
@@ -211,31 +201,33 @@ function sessionTick(climb: Climb, index: number): SessionDetailTick {
   };
 }
 const SESSION_TICKS = CLIMBS.map(sessionTick);
+const SESSION_CREW = new Map(
+  SESSION_TICKS.map(({ userId }, index) => [
+    userId,
+    { userId, displayName: CREW[index], avatarUrl: null, sends: 1, flashes: 0, attempts: 0 },
+  ]),
+);
 
 function SessionRowsStory(controls: StoryRenderControls) {
-  const { t } = useTranslation('session');
   return (
     <BeforeAndAfter {...controls} art={ROW_ART}>
       {(look) =>
-        SESSION_TICKS.map((tick, index) => (
-          <SessionTickRowView
-            key={tick.uuid}
-            tick={tick}
-            isMultiUser
-            onPress={noop}
-            gradeLabel={null}
-            avatar={<Avatar uri={null} name={CREW[index]} size={28} />}
-            wrapClimbRow={wrapClimbRow}
-            bookmark={look === 'after' && index === YOUR_ROW ? <ClimbLaterBookmarkSpace /> : rowBookmark(look, index)}
-            climbContent={renderStoryClimbContent({
-              ...BOARD.board,
-              climb: { ...CLIMBS[index], uuid: artId(look, tick.climbUuid) },
-              subtitleDetailParts: [formatAttemptText(tick, t)].filter((part): part is string => !!part),
-              showAscentStatus: false,
-              primarySubtitleOverride: CREW[index],
-            })}
-          />
-        ))
+        SESSION_TICKS.map((tick, index) => {
+          const entry = climbEntryOf([{ ...tick, climbUuid: artId(look, tick.climbUuid) }], false);
+          return entry ? (
+            <SessionClimbRowView
+              key={tick.uuid}
+              entry={entry}
+              set={null}
+              isVariant={false}
+              participantById={SESSION_CREW}
+              grade={<ClimbRowGrade graded={entry.lead} />}
+              bookmark={look === 'after' && index === YOUR_ROW ? <ClimbLaterBookmarkSpace /> : rowBookmark(look, index)}
+              renderPress={renderStoryClimbPress}
+              Thumbnail={StoryClimbThumbnail}
+            />
+          ) : null;
+        })
       }
     </BeforeAndAfter>
   );
