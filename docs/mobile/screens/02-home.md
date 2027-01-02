@@ -18,16 +18,16 @@ The web landing page (`/`) is marketing only since W-16 (#4435). This page cover
 
 | Shelf | Card (`src/components/home/cards/`) |
 | --- | --- |
-| Trending | `GradeCoverCard`: a 160 pt cover in the climb's grade colour, its grade and angle on it, the name and one line on why under it |
+| Trending | `GradeCoverCard`: a 160 pt cover with the climb's grade colour in one corner, its grade and angle on it, the name and one line on why under it |
 | New | `ClimbTile`: 212×64 tiles in two rows from four climbs up, the board flush at the leading edge |
 | Back to your projects | `ProjectCard`: 268×136, the board in the light of its own holds (`project-glow.ts`), with the tries and the last day |
 | Climb later | `ClimbPoster`: the bare board, 112 pt high, and its name |
-| New Verified climbs | `SmallCoverCard`: a 104 pt gold cover |
+| New Verified climbs | `SmallCoverCard`: a 104 pt cover on the same ground as Trending's, with the grade under it |
 | At your level | Discover's cover card |
 
 - `HomeCardShelf` is the sideways list under all of the climb cards.
 - A board is always drawn whole, at its own shape, with no filled frame around it. On a cover it stands beside the grade or under it, whichever draws it larger (`climb-cover-layout.ts`).
-- Only Trending takes the grade's colour. Most climbers see three grades next to each other, and a page in those colours would be one red.
+- A colour behind one climb is always its grade's. It fills the top left corner and is nearly black under the board (`climb-cover-ground.ts`): a cover in the full colour hid red, orange and pink holds. A climb nobody graded gets grey.
 - White type holds 4.5:1 on every ground it stands on. Covers and the project card look the same in light and dark mode; tiles follow the theme.
 - Text grows to 1.5 times its size and the cards with text inside grow with it. A grade is never cut.
 - A climb with no holds, or on a board this app can't draw, shows its card's plain ground.
@@ -261,7 +261,7 @@ Taps send `Home Section Tapped` with `section: 'climbLater'`, `target: 'climb' |
 
 `HomeNewBenchmarksSection`, on by default after Climb later. It reads `newBenchmarksForMe` (docs/data/new-benchmarks.md): climbs that became benchmarks in the last 30 days, fit the board's size and sets, and the climber has not sent, their grade range first. It asks for every board they own or follow, and boards that fit the same way share one shelf.
 
-- A shelf of up to ten small gold covers, the title in the board's own word: "New Verified climbs" on Kilter, "New benchmarks" elsewhere, "New on your boards" across a mix. Each card has the grade and the angle. The word, the date it was marked and the setter are on the See all list and in the spoken label.
+- A shelf of up to ten small covers, the title in the board's own word: "New Verified climbs" on Kilter, "New benchmarks" elsewhere, "New on your boards" across a mix. Each card has the grade and the angle. The word, the date it was marked and the setter are on the See all list and in the spoken label.
 - A card opens the climb in the play drawer at its marked angle, on the board's size and sets.
 - When ten cards do not hold everything (more than ten new climbs, or more than one shelf), "See all N" is beside the title, and the line with the count and the board's size goes. It pushes `app/(tabs)/home/new-benchmarks.tsx` (`NewBenchmarksScreen`) in Home's stack. That screen asks `newBenchmarksForMe` for 50 climbs a shelf and lists every shelf in one FlashList: a header per shelf (its boards and "N new Verified climbs" / "N new benchmarks"), then its climbs as large-art rows (`NewBenchmarkClimbRow`), opening the same way. It is not the generated playlist, whose 100 newest marks per layout and angle would not match the shelf's count.
 - Opening See all stores a seen mark for the shelves it shows, and only those (`newBenchmarksSeen:{viewerId}:{fitKey}` in its own MMKV instance, `src/lib/new-benchmarks-seen.ts`); the shelf stays hidden until a newer mark lands. When everything fits in the ten cards there is no See all, and the header's "Mark as seen" stores the same mark, so a climber can always clear the shelf.

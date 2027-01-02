@@ -34,15 +34,19 @@ vi.mock('../../../playlist/CoverPlate', () => ({
   CoverPlate: ({ render: art }: { render: { climbUuid: string } }) =>
     createElement('i', { 'data-testid': 'board-art' }, art.climbUuid),
 }));
-vi.mock('../../../playlist/PlaylistCoverArt', () => ({
-  GradeGround: () => createElement('i', { 'data-testid': 'ground' }),
+vi.mock('../../../playlist/GradeGround', () => ({
+  GradeGround: ({ stops }: { stops: string[] }) =>
+    createElement('i', { 'data-testid': 'ground', 'data-stops': stops.join() }),
 }));
 vi.mock('../ProjectGlow', () => ({ ProjectGlow: () => createElement('i', { 'data-testid': 'glow' }) }));
 vi.mock('../../../../lib/use-board-render-data', () => ({ useBoardRenderData: () => null }));
 
 import { ClimbCover } from '../ClimbCover';
 import type { HomeCardClimb } from '../home-card-climb';
+import { gradeStops } from '../climb-cover-ground';
+import { GradeCoverCard } from '../GradeCoverCard';
 import { ProjectCard } from '../ProjectCard';
+import { SmallCoverCard } from '../SmallCoverCard';
 
 const CLIMB: HomeCardClimb = {
   climbUuid: 'a',
@@ -105,7 +109,7 @@ describe('a project card', () => {
 
 describe('a climb cover', () => {
   const cover = (climb: HomeCardClimb) =>
-    render(<ClimbCover climb={climb} size={160} stops={['#111111', '#222222']} grade="V6" angle="40°" />);
+    render(<ClimbCover climb={climb} size={160} gradeColor="#E22A2A" grade="V6" angle="40°" />);
 
   it('is the climb on its ground, with its grade', () => {
     const { container } = cover(CLIMB);
@@ -122,5 +126,32 @@ describe('a climb cover', () => {
     expect(screen.getByTestId('ground')).toBeTruthy();
     expect(screen.queryByTestId('board-art')).toBeNull();
     expect(container.textContent).toContain('V6');
+  });
+});
+
+describe('the colour behind a climb', () => {
+  const shared = { climb: CLIMB, angle: '40°', accessibilityLabel: SAID, position: 0, onOpen, testID: 'card' };
+  const ground = () => screen.getByTestId('ground').getAttribute('data-stops');
+
+  it.each([
+    ['V1', '#FFB300'],
+    ['V6', '#E22A2A'],
+    ['7a+', '#CF1F3C'],
+  ])('is its own grade’s on a New Verified cover: %s', (grade, color) => {
+    render(<SmallCoverCard {...shared} grade={grade} />);
+    expect(ground()).toBe(gradeStops(color).join());
+  });
+
+  it('is the grade the climber sees on a Trending cover', () => {
+    render(<GradeCoverCard {...shared} grade="≈V6" gradeColor="#E22A2A" line="7 climbers" />);
+    expect(ground()).toBe(gradeStops('#E22A2A').join());
+  });
+
+  it('is grey on both for a climb nobody graded', () => {
+    render(<SmallCoverCard {...shared} grade={null} />);
+    expect(ground()).toBe(gradeStops(null).join());
+    cleanup();
+    render(<GradeCoverCard {...shared} grade={null} gradeColor="#E22A2A" line="7 climbers" />);
+    expect(ground()).toBe(gradeStops(null).join());
   });
 });

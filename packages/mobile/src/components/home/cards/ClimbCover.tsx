@@ -5,15 +5,16 @@ import { borderRadius } from '../../../theme/tokens';
 import { textStyles } from '../../../theme/typography';
 import type { ClimbArtThumbnail } from '../../ClimbArtCard';
 import { CoverPlate } from '../../playlist/CoverPlate';
-import { GradeGround } from '../../playlist/PlaylistCoverArt';
-import { COVER_GRADE, climbCoverLayout, type CoverStops } from './climb-cover-layout';
+import { GradeGround } from '../../playlist/GradeGround';
+import { COVER_STOP_LOCATIONS, gradeStops } from './climb-cover-ground';
+import { COVER_GRADE, climbCoverLayout } from './climb-cover-layout';
 import { useCardAspect, useCardRender, type HomeCardClimb } from './home-card-climb';
 
 /** A square cover with one whole climb on it, and its grade when asked. The same in light and dark mode. */
 export const ClimbCover = memo(function ClimbCover({
   climb,
   size,
-  stops,
+  gradeColor,
   grade = null,
   angle,
   inset,
@@ -21,7 +22,8 @@ export const ClimbCover = memo(function ClimbCover({
 }: {
   climb: HomeCardClimb;
   size: number;
-  stops: CoverStops;
+  /** The ground's colour. Grey without one. */
+  gradeColor: string | null | undefined;
   grade?: string | null;
   /** Beside the grade: "40°". */
   angle?: string;
@@ -31,13 +33,14 @@ export const ClimbCover = memo(function ClimbCover({
 }) {
   const render = useCardRender(climb);
   const aspect = useCardAspect(render);
+  const stops = useMemo(() => gradeStops(gradeColor), [gradeColor]);
   const { plate, grade: lockup } = useMemo(
     () => climbCoverLayout({ size, aspect, grade, inset }),
     [size, aspect, grade, inset],
   );
   return (
     <View style={[styles.cover, { width: size, height: size }]}>
-      <GradeGround stops={stops} />
+      <GradeGround stops={stops} locations={COVER_STOP_LOCATIONS} />
       {render ? <CoverPlate render={render} plate={plate} loadSprayWall Thumbnail={Thumbnail} /> : null}
       {lockup ? (
         <View style={[styles.lockup, lockup.isAcross ? styles.across : null, { width: lockup.width }]}>

@@ -1,38 +1,13 @@
 import { V_GRADE_COLORS } from '@boardsesh/board-constants/grade-colors';
-import { whiteContrast } from '@boardsesh/playlist-covers';
 import { describe, expect, it } from 'vitest';
 import { heavyTextWidth } from '../../../playlist/playlist-grade-cover-layout';
-import { COVER_GRADE, TRENDING_STOPS, climbCoverLayout, gradeStops, type CoverStops } from '../climb-cover-layout';
+import { COVER_GRADE, climbCoverLayout } from '../climb-cover-layout';
 
 const GRADES = Object.entries(V_GRADE_COLORS);
 /** A narrow spray wall, a 7x10 Homewall, a 12x12 Kilter and a wide spray wall. */
 const ASPECTS = [0.5, 0.7, 1, 1.5, 2.2];
 const SIZE = 160;
 const INSET = 8;
-
-// Trending's covers: the gold of New Verified climbs has nothing printed on it.
-describe('a cover’s ground', () => {
-  it.each([
-    ...GRADES.map(([grade, color]): [string, CoverStops] => [grade, gradeStops(color)]),
-    ['no grade', gradeStops(null)],
-  ])('carries white type from corner to corner: %s', (_name, stops) => {
-    // A gradient between two colours is never lighter than the lighter of them.
-    stops.forEach((stop) => expect(whiteContrast(stop)).toBeGreaterThanOrEqual(4.5));
-  });
-
-  it('is the list’s own colour for a climb nobody graded, or a colour off the scale', () => {
-    expect(gradeStops(null)).toBe(TRENDING_STOPS);
-    expect(gradeStops(undefined)).toBe(TRENDING_STOPS);
-    expect(gradeStops('#123456')).toBe(TRENDING_STOPS);
-  });
-
-  it('tells the grades most climbers see apart', () => {
-    const covers = ['V3', 'V4', 'V5', 'V6', 'V7'].map((grade) =>
-      gradeStops(V_GRADE_COLORS[grade as keyof typeof V_GRADE_COLORS]).join(),
-    );
-    expect(new Set(covers).size).toBe(covers.length);
-  });
-});
 
 describe('where the climb stands', () => {
   const cases = ASPECTS.flatMap((aspect) =>

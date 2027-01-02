@@ -1,37 +1,4 @@
-import { V_GRADE_COLORS } from '@boardsesh/board-constants/grade-colors';
-import { PLAYLIST_MIX_IDENTITIES, coverFallbackGradient, tameForWhite } from '@boardsesh/playlist-covers';
-import { smartPlaylistByType } from '../../../lib/smart-playlists';
 import { heavyTextWidth, type GradeCoverPlate } from '../../playlist/playlist-grade-cover-layout';
-
-/** A cover's ground, top left to bottom right. */
-export type CoverStops = readonly [string, string];
-
-/** Deeper than a playlist cover's 4.6: here the climb is the picture, and its lit holds need a darker ground. */
-const GROUND_CONTRAST = 5.3;
-const GRADE_SCALE = Object.values(V_GRADE_COLORS);
-
-const TRENDING_COLOR = smartPlaylistByType('RECOMMENDED_TRENDING')?.color;
-/** A Trending climb nobody graded: the list's own colour, as on its cover in Discover. */
-export const TRENDING_STOPS: CoverStops = coverFallbackGradient(TRENDING_COLOR, 'smart:RECOMMENDED_TRENDING');
-/** New Verified climbs: the gold of Discover's New benchmarks lists. */
-export const VERIFIED_STOPS: CoverStops = coverFallbackGradient(
-  PLAYLIST_MIX_IDENTITIES['new-benchmarks'].color,
-  'new-benchmarks',
-);
-
-/**
- * A climb's grade colour as a ground: from the grade under it to the one above, so its own colour
- * sits in the middle and a V5, a V6 and a V7 beside each other are three covers, not one red.
- */
-export function gradeStops(gradeColor: string | null | undefined): CoverStops {
-  const place = gradeColor ? GRADE_SCALE.indexOf(gradeColor) : -1;
-  if (place < 0) {
-    return TRENDING_STOPS;
-  }
-  const under = GRADE_SCALE[Math.max(0, place - 1)];
-  const above = GRADE_SCALE[Math.min(GRADE_SCALE.length - 1, place + 1)];
-  return [tameForWhite(under, GROUND_CONTRAST), tameForWhite(above, GROUND_CONTRAST)];
-}
 
 /** The grade's type on a cover. It is part of the artwork, as on Discover's covers, so it has one size. */
 export const COVER_GRADE = { fontSize: 28, lineHeight: 30, letterSpacing: -0.84, left: 12, top: 7 } as const;

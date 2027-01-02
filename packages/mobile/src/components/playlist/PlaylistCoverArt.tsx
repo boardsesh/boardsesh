@@ -1,8 +1,6 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { Image, Text as RNText, StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Text as RNText, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import grainSource from '@boardsesh/frosted-bokeh/grain.png';
 import { playlistCoverColors, type PlaylistMixKind } from '@boardsesh/playlist-covers';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius } from '../../theme/tokens';
@@ -35,11 +33,11 @@ import {
   rangeLetterSpacing,
   rangeLineHeight,
   type GradeCoverLayout,
-  type GradeCoverPlate,
   type GradeCoverSpec,
   type GradeCoverSurface,
 } from './playlist-grade-cover-layout';
 import { CoverPlate } from './CoverPlate';
+import { GradeGround } from './GradeGround';
 import { PlaylistCover } from './PlaylistCover';
 import { resolvePlaylistEmojiIcon } from './playlist-icon';
 
@@ -263,21 +261,6 @@ export function gradeCoverAccessibilityLabel(grade: PlaylistCoverGrade, t: Trans
     : t('library.cover.grades', { low: grade.low, high: grade.high });
 }
 
-const GRADIENT_START = { x: 0, y: 0 };
-const GRADIENT_END = { x: 1, y: 1 };
-/** How strong the grain is over the ground. White keeps 4.5:1 through it. */
-const GRAIN_OPACITY = 0.06;
-
-/** The ground: the two stops corner to corner, and a soft grain so it reads as print, not a flat fill. */
-export const GradeGround = memo(function GradeGround({ stops }: { stops: readonly [string, string] }) {
-  return (
-    <>
-      <LinearGradient colors={stops} start={GRADIENT_START} end={GRADIENT_END} style={StyleSheet.absoluteFill} />
-      <Image source={grainSource} resizeMode="repeat" style={styles.grain} />
-    </>
-  );
-});
-
 type GradeCoverBodyProps = {
   grade: PlaylistCoverGrade;
   render: PlaylistCoverRender | null;
@@ -481,16 +464,6 @@ function GradeTileType({ grade }: { grade: PlaylistCoverGrade }) {
 
 const styles = StyleSheet.create({
   cover: { overflow: 'hidden', borderCurve: 'continuous' },
-  grain: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%',
-    opacity: GRAIN_OPACITY,
-  },
   lockup: { position: 'absolute' },
   // Full white: at 92% the kicker fell to 4.1:1 on the lightest grade grounds, under the 4.5:1 small type needs.
   kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },

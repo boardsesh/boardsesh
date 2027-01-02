@@ -1,10 +1,9 @@
-import { memo, useMemo } from 'react';
+import { memo } from 'react';
 import { StyleSheet } from 'react-native';
 import { spacing } from '../../../theme/tokens';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import { ClimbCover } from './ClimbCover';
-import { gradeStops } from './climb-cover-layout';
 import { CARD_TEXT_MAX_SCALE } from './home-card-climb';
 import { useCardPress, type HomeCardProps } from './home-card-props';
 
@@ -22,7 +21,6 @@ export const GradeCoverCard = memo(function GradeCoverCard({
   Thumbnail,
   ...place
 }: HomeCardProps & { grade: string | null; gradeColor?: string; angle: string; line: string }) {
-  const stops = useMemo(() => gradeStops(grade ? gradeColor : null), [grade, gradeColor]);
   return (
     <PressableSurface
       onPress={useCardPress(place)}
@@ -31,7 +29,14 @@ export const GradeCoverCard = memo(function GradeCoverCard({
       style={styles.card}
       testID={testID}
     >
-      <ClimbCover climb={climb} size={SIZE} stops={stops} grade={grade} angle={angle} Thumbnail={Thumbnail} />
+      <ClimbCover
+        climb={climb}
+        size={SIZE}
+        gradeColor={grade ? gradeColor : null}
+        grade={grade}
+        angle={angle}
+        Thumbnail={Thumbnail}
+      />
       <Text
         variant="subheadline"
         emphasized

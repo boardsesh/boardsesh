@@ -1,18 +1,18 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { getGradeColor } from '@boardsesh/board-constants/grade-colors';
 import { spacing } from '../../../theme/tokens';
 import { PressableSurface } from '../../PressableSurface';
 import { ProfileGradePill } from '../../profile/ProfileGradePill';
 import { Text } from '../../Text';
 import { ClimbCover } from './ClimbCover';
-import { VERIFIED_STOPS } from './climb-cover-layout';
 import { CARD_TEXT_MAX_SCALE } from './home-card-climb';
 import { useCardPress, type HomeCardProps } from './home-card-props';
 
 const SIZE = 104;
 const INSET = 6;
 
-/** New Verified climbs: the climb on gold, its name, its grade and the angle it holds at. */
+/** New Verified climbs: the climb on its grade's colour, its name, its grade and the angle it holds at. */
 export const SmallCoverCard = memo(function SmallCoverCard({
   climb,
   grade,
@@ -30,7 +30,7 @@ export const SmallCoverCard = memo(function SmallCoverCard({
       style={styles.card}
       testID={testID}
     >
-      <ClimbCover climb={climb} size={SIZE} stops={VERIFIED_STOPS} inset={INSET} Thumbnail={Thumbnail} />
+      <ClimbCover climb={climb} size={SIZE} gradeColor={getGradeColor(grade)} inset={INSET} Thumbnail={Thumbnail} />
       <Text
         variant="footnote"
         emphasized
