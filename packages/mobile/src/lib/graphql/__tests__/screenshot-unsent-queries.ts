@@ -199,11 +199,10 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetVideoBoards',
   // The full-screen gym map's place card (/gym-map); no capture flow opens it.
   'GymBoardSetups',
-  // The admins' queue of reported gym notices, and the gym page with its composer; no capture flow opens either.
+  // The admins' queue of reported gym notices, and the gym page with its guest Wi-Fi and notice; no capture flow opens either.
   'GymNoticeReports',
-  'GymPageNotice',
-  // The gym page with the staff's guest Wi-Fi form; no capture flow opens either.
   'GymPageGuestWifi',
+  'GymPageNotice',
   // The staff picks editor (/gyms/picks) and its add sheet; no capture flow signs in as gym staff.
   'GymPickOptions',
   'GymPicksForEditor',
