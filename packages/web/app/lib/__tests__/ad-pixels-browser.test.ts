@@ -135,10 +135,10 @@ describe('ad pixels in the browser', () => {
     ]);
   });
 
-  it('never loads on kiosk, embed or auth pages', async () => {
+  it('never loads on kiosk or auth pages', async () => {
     grant();
     const pixels = await loadModule();
-    for (const path of ['/kiosk/gym', '/embed/board/x', '/auth/login']) {
+    for (const path of ['/kiosk/gym', '/auth/login']) {
       setLocation(path);
       pixels.syncAdPixels(path);
       pixels.reportAdLead({ platform: 'ios' });

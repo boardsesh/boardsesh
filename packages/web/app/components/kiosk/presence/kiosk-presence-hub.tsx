@@ -9,8 +9,7 @@
 // a Map context that widgets (board slots, session leaderboard) read from —
 // see use-kiosk-board-presence.ts.
 //
-// The default export is the LOGIN-LESS hub the display routes (/kiosk/**,
-// /embed/**) mount: it connects anonymously and never touches
+// The default hub connects anonymously. Kiosk displays never request
 // `/api/internal/ws-auth`, so a TV boots straight into its socket instead of
 // waiting on a session check it has no use for. Every read it makes is already
 // anon-tolerant server-side (`requireAnonReadableBoard`), and its presence

@@ -1512,8 +1512,8 @@ export const socialBoardQueries = {
    * listed boards (isPublic AND NOT isUnlisted, matching searchBoards' discovery
    * convention: unlisted = link-only, never enumerated). A missing gym, or a
    * private gym seen by a non-editor, is masked as NOT_FOUND. Auth-optional and
-   * rate-limited like the other anon board reads; the leaderboard embed reuses
-   * it without any auth. Boards are ordered by name, then createdAt and uuid, so
+   * rate-limited like the other anonymous board reads.
+   * Boards are ordered by name, then createdAt and uuid, so
    * the walls a gym names identically keep a fixed position between refetches.
    * Populates each board's `boardId` (presence channel) via the shared
    * enrichBoards visibility rule.
@@ -1541,8 +1541,7 @@ export const socialBoardQueries = {
     // same `userCanEditGym` rule (#3648); they express it as `null` rather than a
     // thrown NOT_FOUND because their SDL types are nullable, so `null` IS their
     // missing-entity response. This query's `[UserBoard!]!` type leaves throwing
-    // as its only option. The embed depends on this one being safe to call
-    // anonymously against any uuid.
+    // as its only option.
     if (!gym || (!gym.isPublic && !canEdit)) {
       throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
     }

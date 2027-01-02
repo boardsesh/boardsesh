@@ -14,7 +14,7 @@ import { NextRequest } from 'next/server';
 // only the dev Metro proxy, which is an EXTERNAL rewrite — Next forwards
 // Metro's own response headers and never runs headers() over them. A
 // next.config /app rule would be dead code that this test made look
-// load-bearing. Do not "restore" it. The global `/((?!embed/).*)` rule is the
+// load-bearing. Do not "restore" it. The global `/:path*` rule is the
 // only next.config input left on that path, and it is still asserted below.
 const require = createRequire(import.meta.url);
 const { EXPO_WEB_SECURITY_HEADERS, EXPO_WEB_ROBOTS_VALUE, EXPO_WEB_STRICT_TRANSPORT_SECURITY } =
@@ -78,9 +78,9 @@ describe('/app security-header parity across middleware, next.config, and Metro'
   it('next.config global security rule matches the canonical Metro headers', async () => {
     const headers = (await nextConfig.headers?.()) ?? [];
 
-    // /app responses inherit the global (non-embed) security headers, including
+    // /app responses inherit the global security headers, including
     // the canonical HSTS value which next.config sets unconditionally.
-    const globalRule = headers.find(({ source }) => source === '/((?!embed/).*)');
+    const globalRule = headers.find(({ source }) => source === '/:path*');
     const globalHeaders = headerMap(globalRule?.headers ?? []);
     for (const [name, value] of Object.entries(EXPO_WEB_SECURITY_HEADERS)) {
       expect(globalHeaders[name]).toBe(value);

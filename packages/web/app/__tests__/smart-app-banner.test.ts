@@ -153,7 +153,7 @@ describe('root layout Smart App Banner', () => {
     },
   );
 
-  it.each(['/kiosk/some-gym', '/kiosk/some-gym/front-wall', '/embed/board/abc', '/embed/gym/abc/leaderboard'])(
+  it.each(['/kiosk/some-gym', '/kiosk/some-gym/front-wall'])(
     "puts no banner over %s, which is a display and not a page on someone's phone",
     async (pathname) => {
       expect(await bannerFor({ [PATHNAME_HEADER]: pathname })).toBeNull();

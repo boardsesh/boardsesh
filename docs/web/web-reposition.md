@@ -101,7 +101,7 @@ ProfileHeaderShareProvider, and PlaylistsAdapterProvider. The playlist adapter i
 required by shared playlist hooks. The root does not mount the retired queue,
 Bluetooth, session WebSocket, or persistent climbing bar.
 
-Kiosk and embed presence are explicit exceptions to static public content.
+Kiosk presence is an explicit exception to static public content.
 `app/components/kiosk/presence/kiosk-presence-hub.tsx` shares one live connection
 among distinct boards and distinguishes anonymous public displays from
 viewer-scoped authenticated previews. The anonymous public hub connects without

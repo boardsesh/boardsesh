@@ -183,7 +183,7 @@ per page load while the cookie holds no answer or a region default. The banner
 renders only after a prompt region or an unknown answer (capped at 5 seconds),
 so a visitor outside those regions never sees it flash. A `false` answer writes
 the region-default cookie; this is the one consent cookie written without a
-click. Kiosk and embed pages never look up the region and never write it. The
+click. Kiosk pages never look up the region and never write it. The
 lookup is a cross-origin POST, so backend CORS answers its preflight with
 `Access-Control-Max-Age: 600`: one OPTIONS per ten minutes, not per page load.
 
@@ -288,7 +288,7 @@ operations in `@boardsesh/graphql/operations/analytics-consent`):
 | --- | --- | --- |
 | PostHog capture and identify (web, app) | Consent in the prompt regions; legitimate interest with opt-out elsewhere | Only after "Allow" in the prompt regions; on by default elsewhere (region default). Feature flags still resolve without consent. A signed-in No thanks or switch-off (unless the account already said No), and account deletion, erase the PostHog person ([Erasure](#erasure)). |
 | Feature-flag bucketing id (web, app) | Strictly necessary (ePrivacy Art. 5(3) exemption), not asked | One random UUID per browser (IndexedDB) or app install (app preferences). Why it is necessary: kill switches and staged rollouts are how we keep the service a climber asked for working, and both need a stable bucket. Without one a 20% rollout re-rolls every launch, so a climber flips between the old and new screen from one launch to the next, and a kill switch scoped to a percentage cannot hold anyone out. It carries no account, no person and no GeoIP, and is never sent next to an account id or beside the SDK's own anonymous id. Lifetime: replaced 13 months after it was minted (CNIL's ceiling for an exempt tracker), and in the app also when the platform reports a different install time (an Android Auto Backup restore). On www it is only the distinct id of signed-out flag requests. In the app it is also the distinct id of the anonymous `OTA Update Status` event (`ota-install:<uuid>`, row below), which is stored. See [feature-flags.md](../operations/feature-flags.md#anonymous-bucketing). |
-| Meta Pixel and Reddit Pixel (www only) | Consent in the prompt regions; legitimate interest with opt-out elsewhere | Ad measurement for our Reddit and Instagram ads: page views and a `Lead` on store-button clicks. Prompt regions need a website Allow given on or after `AD_MEASUREMENT_COPY_SINCE`; elsewhere the region default runs them. Global Privacy Control, No thanks, an older Allow and an app Allow all keep them off. Never on kiosk, embed, auth or admin pages, never in the app, no advanced matching. See [Ad pixels](#ad-pixels). |
+| Meta Pixel and Reddit Pixel (www only) | Consent in the prompt regions; legitimate interest with opt-out elsewhere | Ad measurement for our Reddit and Instagram ads: page views and a `Lead` on store-button clicks. Prompt regions need a website Allow given on or after `AD_MEASUREMENT_COPY_SINCE`; elsewhere the region default runs them. Global Privacy Control, No thanks, an older Allow and an app Allow all keep them off. Never on kiosk, auth or admin pages, never in the app, no advanced matching. See [Ad pixels](#ad-pixels). |
 | PostHog session replay | Consent | Off unless analytics is on and the climber also switches replay on; never on by default. |
 | Self-hosted Observe | Legitimate interest | First-party performance/error diagnostics, independent of the analytics choice. Retains SDK installation/session IDs for update health; no account identity is assigned. A failed request is recorded as its operation and the server's code or status, never with what was sent ([mobile-error-telemetry.md](mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)). |
 | Android install-referrer attribution | Consent, everywhere | The Play referrer is not even read before the climber's own Allow: reading it is access to information on the device for attribution (ePrivacy Art. 5(3)). Play keeps it for 90 days after install, and the first Allow triggers the read. `Install Attributed` and the install person properties are sent only after the climber's own Allow (`isAttributionPublicationGranted`). The region default does not enable them. |
@@ -772,8 +772,7 @@ and synchronizes the signed-in account.
 
 The banner offers Allow and No thanks with equal weight and a privacy-policy
 link. Privacy choices in the footer reopens it, as does the Analytics settings
-card. Embed and kiosk routes do not show a banner. Embeds never send product
-analytics. Kiosks send only an operational Kiosk Page Loaded event with a random
+card. Kiosks show no consent banner and send only an operational Kiosk Page Loaded event with a random
 ID per event and an allowlist of non-personal properties; they have no SDK
 identifier, full URL or referrer.
 
@@ -913,7 +912,7 @@ prompt never names the pixels. GPC turns them off even after an Allow: it is
 the browser asking not to share for advertising, which is what a pixel does.
 On top of the record rule, the live gate needs `hasAnalyticsConsent()` (account
 resolved, region default confirmed), a production host (`boardsesh.com`,
-`www.boardsesh.com`) and a page outside `/kiosk`, `/embed`, `/auth` and
+`www.boardsesh.com`) and a page outside `/kiosk`, `/auth` and
 `/admin` (any locale, any case), and a page that is not the retired Capacitor
 app (tracking in its WebView would be app tracking without Apple's ATT prompt).
 The Capacitor bridge appears slightly after page JS, so a WebView-like user

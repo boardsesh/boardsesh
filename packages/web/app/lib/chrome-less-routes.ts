@@ -6,8 +6,6 @@
 //
 // - /kiosk — public smart-TV surfaces: full-viewport 100dvh grids where any
 //   overlaid chrome breaks the no-scroll contract.
-// - /embed — iframe embeds (PR G, stacked on the kiosk foundation): embedded
-//   third-party pages must never show Boardsesh navigation.
 // - /poster — printable sheets (`/poster/b/<slug>`, #4415). As with the gym
 //   poster below, the header is `position: fixed` and prints on top of the
 //   sheet, and the footer pushes it onto a second page.
@@ -15,7 +13,7 @@
 //   would drop the app's request, and the analytics banner has nothing to ask
 //   about there: no product analytics run on these pages.
 
-export const CHROME_LESS_ROUTE_PREFIXES = ['/kiosk', '/embed', '/poster', '/oauth'] as const;
+export const CHROME_LESS_ROUTE_PREFIXES = ['/kiosk', '/poster', '/oauth'] as const;
 
 // Chrome-less surfaces that are NOT a whole route subtree, so a prefix cannot
 // express them.

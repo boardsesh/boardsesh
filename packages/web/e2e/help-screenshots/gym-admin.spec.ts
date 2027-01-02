@@ -126,11 +126,6 @@ test('Kiosks tab, new display and the editor', async ({ page }) => {
   await shoot(page, 'kiosk-editor-boards', { target: section(page, 'Boards on this screen') });
   await shoot(page, 'kiosk-editor-leaderboard', { target: section(page, 'Leaderboard rail') });
   await shoot(page, 'kiosk-preview', { target: section(page, 'Live preview') });
-
-  await page.getByRole('button', { name: /embed/i }).first().click();
-  const embedDialog = page.getByRole('dialog');
-  await expect(embedDialog).toBeVisible();
-  await shoot(page, 'embed-code', { target: embedDialog });
 });
 
 test('a screen that stopped checking in', async ({ page }) => {

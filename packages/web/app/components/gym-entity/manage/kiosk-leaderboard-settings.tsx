@@ -21,8 +21,6 @@ import FormHelperText from '@mui/material/FormHelperText';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import CodeOutlined from '@mui/icons-material/CodeOutlined';
 import { KIOSK_LEADERBOARD_PERIODS, type KioskLeaderboardPeriod } from '@boardsesh/kiosk';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { KioskEditorLeaderboard } from './kiosk-editor-state';
@@ -39,10 +37,6 @@ type KioskLeaderboardSettingsProps = {
   onToggle: (enabled: boolean) => void;
   onScopeChange: (boardUuid: string | null) => void;
   onPeriodChange: (period: KioskLeaderboardPeriod) => void;
-  /** Open the leaderboard embed-code dialog. */
-  onEmbedLeaderboard: () => void;
-  /** The gym leaderboard embed only exists for public gyms. */
-  isGymPublic: boolean;
 };
 
 export default function KioskLeaderboardSettings({
@@ -52,8 +46,6 @@ export default function KioskLeaderboardSettings({
   onToggle,
   onScopeChange,
   onPeriodChange,
-  onEmbedLeaderboard,
-  isGymPublic,
 }: KioskLeaderboardSettingsProps) {
   const { t } = useTranslation('kiosk');
   const hasBoards = assignedBoards.length > 0;
@@ -92,7 +84,7 @@ export default function KioskLeaderboardSettings({
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
+      <Box>
         {switchDisabled ? (
           <Tooltip title={t('manage.editor.railDisabledTooltip')}>
             <span>{switchControl}</span>
@@ -100,20 +92,6 @@ export default function KioskLeaderboardSettings({
         ) : (
           switchControl
         )}
-        <Tooltip title={isGymPublic ? t('embed.railButton') : t('embed.publicOnlyGym')}>
-          <span>
-            <Button
-              size="small"
-              variant="text"
-              startIcon={<CodeOutlined />}
-              onClick={onEmbedLeaderboard}
-              disabled={!isGymPublic}
-              sx={{ textTransform: 'none' }}
-            >
-              {t('embed.railButton')}
-            </Button>
-          </span>
-        </Tooltip>
       </Box>
 
       {railEnabled && (

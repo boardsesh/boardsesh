@@ -21,10 +21,7 @@ const queueControlBar = '[data-testid="queue-control-bar"]';
 const bottomBarWrapper = '[data-testid="bottom-bar-wrapper"]';
 
 // Target the chrome by testid, not by tag. `<header>` and `<footer>` are used
-// by page content too — `kiosk/embed/embed-leaderboard.tsx` and
-// `kiosk/leaderboard-rail/leaderboard-rail.tsx` both render their own
-// `<footer>` — so a tag selector would make the chrome-less assertions below
-// wrong in the one direction that matters.
+// by page content too, including the kiosk leaderboard rail's own footer.
 const marketingHeader = '[data-testid="marketing-header"]';
 const siteFooter = '[data-testid="site-footer"]';
 
@@ -223,21 +220,8 @@ test.describe('Site chrome - chrome-less surfaces', () => {
     await expectNoChrome(page);
   });
 
-  test('renders zero chrome on an embed route', async ({ page }) => {
-    await page.goto('/embed/gym/00000000-0000-0000-0000-000000000000/leaderboard');
-    await page.waitForLoadState('domcontentloaded');
-    await expectNoBottomBar(page);
-    await expectNoChrome(page);
-  });
-
-  // Socket budget. Before W-16 the root `PersistentSessionWrapper` opened a
-  // `connectionName: 'session'` client on *every* route, kiosk TVs and embeds
-  // included. Both routes below are unseeded and 404 through `notFound()`, so
-  // neither mounts a product socket of its own — `KioskPresenceHub` never
-  // renders. That makes zero the only correct count on both, and what these two
-  // guard is precisely the root socket coming back: a restored root client
-  // attaches before the route resolves and would push either count to 1.
-  // `embed-access.test.ts` and the leaderboard page pin the embed side.
+  // An unseeded kiosk 404 never mounts KioskPresenceHub. A WebSocket here
+  // would mean a session client had returned to the root layout.
   async function countSockets(page: Page, url: string): Promise<number> {
     let sockets = 0;
     page.on('websocket', () => {
@@ -251,9 +235,5 @@ test.describe('Site chrome - chrome-less surfaces', () => {
 
   test('opens no root WebSocket on a kiosk route', async ({ page }) => {
     expect(await countSockets(page, '/kiosk/does-not-exist/does-not-exist')).toBe(0);
-  });
-
-  test('opens zero WebSockets on an embed route', async ({ page }) => {
-    expect(await countSockets(page, '/embed/gym/00000000-0000-0000-0000-000000000000/leaderboard')).toBe(0);
   });
 });

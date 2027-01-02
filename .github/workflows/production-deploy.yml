@@ -1322,7 +1322,6 @@ jobs:
           SMOKE_EXPECTED_DEPLOYMENT_ID: ${{ steps.railway-redeploy.outputs.deployment_id }}
           SMOKE_EXPECTED_RELEASE: ${{ github.sha }}
           SMOKE_KIOSK_GYM_SLUG: ${{ vars.SMOKE_KIOSK_GYM_SLUG }}
-          SMOKE_EMBED_BOARD_UUID: ${{ vars.SMOKE_EMBED_BOARD_UUID }}
         # Plain `node` executes the TypeScript directly (type stripping). The
         # script imports only node: builtins, so no workspace install is needed.
         run: |
@@ -1370,7 +1369,6 @@ jobs:
           SMOKE_EXPECTED_DEPLOYMENT_ID: ${{ steps.railway-rollback.outputs.rollback_deployment_id }}
           SMOKE_EXPECTED_RELEASE: ${{ needs.publish-next-assets.outputs.rollback_release }}
           SMOKE_KIOSK_GYM_SLUG: ${{ vars.SMOKE_KIOSK_GYM_SLUG }}
-          SMOKE_EMBED_BOARD_UUID: ${{ vars.SMOKE_EMBED_BOARD_UUID }}
         run: |
           node scripts/production-smoke.ts --base "$RAILWAY_WEB_ORIGIN"
           node scripts/retained-next-assets-smoke.ts --base "$RAILWAY_WEB_ORIGIN"

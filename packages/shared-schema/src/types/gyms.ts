@@ -89,13 +89,13 @@ export type Gym = {
   /** Omitted by older cached clients; absence means listed. */
   isListed?: boolean;
   imageUrl?: string | null;
-  /** Square gym logo (transparent brand mark) for the kiosk and embeds — distinct from imageUrl, the gym photo. */
+  /** Square gym logo (transparent brand mark) for the kiosk — distinct from imageUrl, the gym photo. */
   logoUrl?: string | null;
-  /** Kiosk/embed brand primary colour as #RRGGBB (null when unset). */
+  /** Kiosk brand primary colour as #RRGGBB (null when unset). */
   brandPrimaryColor?: string | null;
-  /** Kiosk/embed brand accent colour as #RRGGBB (null when unset). */
+  /** Kiosk brand accent colour as #RRGGBB (null when unset). */
   brandAccentColor?: string | null;
-  /** Kiosk/embed brand background colour as #RRGGBB (null when unset). */
+  /** Kiosk brand background colour as #RRGGBB (null when unset). */
   brandBackgroundColor?: string | null;
   createdAt: string;
   boardCount: number;

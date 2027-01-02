@@ -136,19 +136,6 @@ export const GET_BOARD = gql`
   }
 `;
 
-/**
- * The board behind a gym-website embed. Its own operation because the embed
- * subscribes to wall presence and needs `boardId`, which `GetBoard` cannot
- * select without changing its recorded text.
- */
-export const GET_EMBED_BOARD = gql`
-  query GetEmbedBoard($boardUuid: ID!) {
-    board(boardUuid: $boardUuid) {
-      ${BOARD_FIELDS_WITH_BOARD_ID}
-    }
-  }
-`;
-
 export const GET_BOARD_BY_SLUG = gql`
   query GetBoardBySlug($slug: String!) {
     boardBySlug(slug: $slug) {

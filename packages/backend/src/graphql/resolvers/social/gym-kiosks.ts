@@ -28,9 +28,8 @@ type GymRow = typeof dbSchema.gyms.$inferSelect;
 type KioskRow = typeof dbSchema.gymKiosks.$inferSelect;
 
 // Rate limits (requests/minute). Reads are generous because a kiosk TV polls its
-// config and the public read is shared with embeds; writes sit behind gym-edit
-// access and the 10-kiosks-per-gym cap, so a higher-than-createGym ceiling is
-// safe and lets the manage UI save a layout repeatedly while configuring.
+// config. Gym-edit access and the 10-kiosks-per-gym cap allow a higher write
+// ceiling than createGym so staff can save a layout repeatedly during setup.
 const RATE_LIMIT_GYM_KIOSK = 120;
 const RATE_LIMIT_GYM_KIOSKS = 60;
 const RATE_LIMIT_CREATE_GYM_KIOSK = 60;

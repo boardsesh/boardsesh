@@ -113,7 +113,7 @@ describe('MarketingHeader', () => {
   });
 
   // `e2e/site-chrome.spec.ts` selects the chrome by this testid rather than by
-  // tag, because kiosk/embed page content renders its own <header>/<footer>.
+  // tag, because kiosk page content renders its own <header>/<footer>.
   // e2e is workflow_dispatch-only (standing rule 6), so pin the contract here
   // where every PR runs it.
   it('tags every header branch with the marketing-header testid the e2e spec selects', () => {
@@ -312,12 +312,6 @@ describe('MarketingHeader', () => {
   describe('on chrome-less surfaces', () => {
     it('renders nothing on a kiosk route', () => {
       mockPathname = '/kiosk/some-gym/lobby';
-      const { container } = render(<MarketingHeader />);
-      expect(container.firstChild).toBeNull();
-    });
-
-    it('renders nothing on an embed route', () => {
-      mockPathname = '/embed/gym/some-uuid/leaderboard';
       const { container } = render(<MarketingHeader />);
       expect(container.firstChild).toBeNull();
     });

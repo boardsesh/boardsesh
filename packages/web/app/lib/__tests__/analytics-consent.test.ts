@@ -441,7 +441,7 @@ describe('web analytics consent lifecycle', () => {
     analytics.track('After signout');
     expect(harness.clients[0].capture).toHaveBeenLastCalledWith('After signout', undefined);
   });
-  it.each(['/embed/board/test', '/es/kiosk/one'])('never uses product analytics on %s', async (pathname) => {
+  it.each(['/kiosk/test', '/es/kiosk/one'])('never uses product analytics on %s', async (pathname) => {
     harness.granted = true;
     Object.defineProperty(window, 'location', {
       configurable: true,

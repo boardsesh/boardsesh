@@ -2,7 +2,6 @@
 // details, seed the latest climb from boardRecentClimbs (anonymous HTTP,
 // uncached — this is "what's lit right now"), and pre-build the raster
 // placeholder URLs the slot paints before its live subscription attaches.
-// Shared by the kiosk page renderer and the /embed/board/[board_uuid] widget.
 
 import 'server-only';
 import { boardFieldColorForScheme } from '@boardsesh/board-look';
@@ -57,7 +56,7 @@ function resolveBoardDetails(board: BoardSlotSource): BoardImageDetails | null {
 /** Latest climbs for a board (newest first; index 0 = current). Anonymous,
  * uncached — this is the SSR seed for what's lit right now.
  *
- * `cache: 'no-store'` means every kiosk/embed render pays this call for real,
+ * `cache: 'no-store'` means every kiosk render pays this call for real,
  * so it is the one with the least excuse to be unbounded. It already degrades
  * to `[]` (the slot paints the bare board and the live subscription fills it in
  * a moment later), which is a far better answer than a render that never ends. */
@@ -83,7 +82,7 @@ async function fetchInitialClimbs(boardId: number, boardUuid: string): Promise<B
 /**
  * Everything a `BoardSlot` needs beyond its identity props. Returns null when
  * the board's config can't be resolved to render details — the caller drops
- * the slot (kiosk presets degrade; the embed 404s).
+ * the slot and adjusts the kiosk layout.
  */
 export async function buildBoardSlotData(
   board: BoardSlotSource,

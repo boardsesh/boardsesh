@@ -19,7 +19,7 @@ import { logger } from '../utils/logger';
  * Its own handler rather than a third `createGymImageUploadHandler` config,
  * because the two uploads disagree about the one thing that matters: gym images
  * are raster-only precisely so an inline `<svg>` can never execute on the
- * kiosk, embed and gym pages that serve them back to anonymous readers. Build
+ * kiosk and gym pages that serve them back to anonymous readers. Build
  * pack artwork is the opposite — SVG is the format that routes well, and
  * nothing ever renders these bytes in a browser. They go to the private bucket
  * and come back out exactly once, to the generator, over an authenticated

@@ -18,13 +18,13 @@ import { db, runWithDatabaseTransaction } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { socialGymMutations, userCanEditGym } from '../graphql/resolvers/social/gyms';
 
-// Shared machinery behind the two gym image uploads — the kiosk/embed LOGO
+// Shared machinery behind the two gym image uploads — the kiosk LOGO
 // (gym-logos.ts) and the public-page PHOTO (gym-photos.ts). The pieces that are
 // not gym-specific (the mime/extension map, the size-cap message,
 // the bearer-token reader) are exported and also used by the feedback-screenshot
 // upload; keep them free of gym assumptions. Both accept the
 // same raster mime allowlist (NO svg — an inline <svg> would execute script
-// when rendered on the unauthenticated kiosk/embed/gym surfaces), authorize
+// when rendered on the unauthenticated kiosk/gym surfaces), authorize
 // through userCanEditGym, and store to S3 or local-dev disk. Everything that
 // differs between them is config: the multipart field name, the storage
 // prefix, the size cap, the URL builder, the response key and the (English)

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectionContext, GymGradeComparison } from '@boardsesh/shared-schema';
 import { z } from 'zod';
 import { GraphQLError } from 'graphql';
-import { buildBoardEmbedSnippet, buildLeaderboardEmbedSnippet } from '@boardsesh/kiosk';
 
 const domain = vi.hoisted(() => ({
   resolveGymForTool: vi.fn(),
@@ -18,7 +17,7 @@ const domain = vi.hoisted(() => ({
 }));
 vi.mock('../domain', () => domain);
 
-import { buildGymSharingLinks, findGymMcpTool, gymMcpTools } from '../registry';
+import { findGymMcpTool, gymMcpTools } from '../registry';
 
 const gymUuid = '00000000-0000-4000-8000-000000000001';
 const canonicalGymUuid = '00000000-0000-4000-8000-000000000002';
@@ -472,35 +471,29 @@ describe('gym MCP action registry', () => {
     ).resolves.toEqual({ requestGymClaim: { status: 'email_requested', email: 'staff@gym.example' } });
   });
 
-  it('never offers a private board as a public embed, and escapes visible names', () => {
-    const result = buildGymSharingLinks(
-      { uuid: gymUuid, slug: 'crew', name: 'Crew "<gym>"', isPublic: true },
-      [
-        { uuid: boardUuid, name: 'Private', isPublic: false },
-        { uuid: canonicalGymUuid, name: 'A "<wall>"', isPublic: true },
-      ],
-      [],
+  it('returns only gym, poster and TV links without loading boards', async () => {
+    domain.executeGymDocument.mockResolvedValueOnce({
+      gymKiosks: [{ uuid: 'tv', name: 'Front desk', slug: 'front desk' }],
+    });
+    await expect(findGymMcpTool('get_gym_sharing_links')!.run({ gymUuid }, context)).resolves.toEqual({
+      public: true,
+      requiresSignIn: false,
+      gymUrl: 'https://www.boardsesh.com/gym/crew',
+      posterUrl: 'https://www.boardsesh.com/gym/crew/poster',
+      kioskUrls: [{ uuid: 'tv', name: 'Front desk', url: 'https://www.boardsesh.com/kiosk/crew/front%20desk' }],
+    });
+    expect(domain.executeGymDocument).toHaveBeenCalledExactlyOnceWith(
+      'getKiosks',
+      { gymUuid: canonicalGymUuid },
+      context,
     );
-    const embeds = result.boardEmbeds as Array<{ snippet: string }>;
-    expect(embeds).toHaveLength(1);
-    expect(embeds[0]?.snippet).toContain('&quot;&lt;wall&gt;&quot;');
-    expect(embeds[0]?.snippet).toBe(
-      buildBoardEmbedSnippet({
-        siteOrigin: 'https://www.boardsesh.com',
-        boardUuid: canonicalGymUuid,
-        boardName: 'A "<wall>"',
-      }),
-    );
-    expect(result.leaderboardEmbed).toBe(
-      buildLeaderboardEmbedSnippet({ siteOrigin: 'https://www.boardsesh.com', gymUuid, gymName: 'Crew "<gym>"' }),
-    );
-    expect(JSON.stringify(result)).not.toContain(boardUuid);
-    expect(
-      buildGymSharingLinks({ uuid: gymUuid, slug: 'private', name: 'Private', isPublic: false }, [], []),
-    ).toMatchObject({
+  });
+
+  it('marks private gym links as requiring sign-in', async () => {
+    domain.resolveGymForTool.mockResolvedValueOnce({ uuid: gymUuid, slug: 'private', isPublic: false });
+    await expect(findGymMcpTool('get_gym_sharing_links')!.run({ gymUuid }, context)).resolves.toMatchObject({
+      public: false,
       requiresSignIn: true,
-      leaderboardEmbed: null,
-      boardEmbeds: [],
       gymUrl: 'https://www.boardsesh.com/gym/private',
     });
   });

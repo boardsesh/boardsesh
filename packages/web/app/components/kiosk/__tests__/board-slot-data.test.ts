@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 // `fetchInitialClimbs` is the SSR seed for "what's lit on the wall right now".
-// It is `cache: 'no-store'`, so every kiosk and every board embed render pays
+// It is `cache: 'no-store'`, so every kiosk render pays
 // it for real — which makes it the backend read with the least excuse to be
 // unbounded. It already degrades to `[]` (the slot paints the bare board and
 // the live subscription fills it in a moment later); these pin that a stalled

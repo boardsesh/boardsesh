@@ -1,6 +1,6 @@
 ---
 title: "Metti la tua parete su una TV"
-description: "Trasforma una TV o un tablet vicino ai pannelli in uno schermo in parete in diretta: cosa è illuminato adesso, chi sta chiudendo blocchi e un codice da scansionare per unirsi. In più gli embed per il sito della tua palestra."
+description: "Trasforma una TV o un tablet vicino ai pannelli in uno schermo in parete in diretta: cosa è illuminato adesso, chi sta chiudendo blocchi e un codice da scansionare per unirsi."
 ---
 
 Uno schermo in parete è una pagina web che gira su qualsiasi schermo con un browser. Appendi una TV vicino al Kilter e i climber in attesa del loro turno vedono il blocco in parete, chi l'ha messo e chi sta chiudendo blocchi. Nessuno deve accedere sulla TV, e si tiene aggiornata da sola.
@@ -62,7 +62,7 @@ Un pannello può stare in una sola posizione di un kiosk. Vuoi lo stesso pannell
 
 Se un pannello non è nell'elenco, non è ancora nella tua palestra. [Gestisci i pannelli della tua palestra](/it/help/gym-boards#add) spiega come aggiungerlo.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Pannelli su questo schermo con due posizioni, ciascuna con i pulsanti per spostare, incorporare e rimuovere"} caption={"L'ordine delle posizioni è l'ordine sullo schermo."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Pannelli su questo schermo con due posizioni, ciascuna con i pulsanti per spostare e rimuovere"} caption={"L'ordine delle posizioni è l'ordine sullo schermo."} />
 
 <Callout title={"Quattro pannelli e una classifica"}>
 È un po' stretto. Su una TV 1080p ogni pannello ha circa 740 per 420 pixel. Controlla che l'anteprima si legga ancora da lontano, dall'altra parte della palestra.
@@ -81,7 +81,7 @@ Una classifica dà ai climber un motivo per registrare le ripetizioni e un nome 
 
 Session ordina le ripetizioni delle ultime 3 ore, quindi segue chi sta arrampicando stasera e si aggiorna man mano che chiudono. Ultime 24 ore, Settimana e Mese vanno meglio per una parete più tranquilla. Finché due climber non hanno ripetizioni, la barra dice Nessuno è ancora sul pannello.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"Le impostazioni della barra della classifica con l'interruttore attivo, Classifica le ripetizioni su impostato su Tutti i pannelli del kiosk e Settimana selezionata"} caption={"Scegli quali pannelli contano e in quale periodo."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={440} alt={"Le impostazioni della barra della classifica con l'interruttore attivo, Classifica le ripetizioni su impostato su Tutti i pannelli del kiosk e Settimana selezionata"} caption={"Scegli quali pannelli contano e in quale periodo."} />
 
 ## Chiaro o scuro [#appearance]
 
@@ -156,24 +156,6 @@ Tocca <UiLabel>Modifica</UiLabel> sulla card di un kiosk per cambiarlo, poi <UiL
 Per eliminarne uno, tocca <UiLabel>Elimina</UiLabel>, poi di nuovo <UiLabel>Elimina</UiLabel>. Una TV che lo mostra finisce su una pagina non trovata. Non si può annullare.
 
 Le card nella scheda Kiosk riassumono ogni kiosk: il layout, quanti pannelli, e Classifica attiva o Nessuna classifica.
-
-## Mettilo sul tuo sito [#embed]
-
-Il tuo sito può mostrare lo stesso pannello o la stessa classifica in diretta, così i climber guardano la parete prima di venire. Ogni embed è un breve pezzo di codice da incollare nel tuo sito. Resta in diretta e continua a funzionare anche se rinomini la palestra o un pannello.
-
-Per un pannello:
-
-<Steps>
-<Step>Apri nell'editor un kiosk che ha quel pannello.</Step>
-<Step>Tocca il pulsante del codice sulla posizione del pannello. Il suo tooltip dice Incorpora questo pannello.</Step>
-<Step>Tocca <UiLabel>Copia</UiLabel> e incolla il codice nella tua pagina web.</Step>
-</Steps>
-
-Per la classifica, tocca <UiLabel>Incorpora la classifica</UiLabel> nella sezione Barra della classifica dell'editor, oppure <UiLabel>Incorpora nel tuo sito</UiLabel> nella scheda Panoramica. Il codice mostra la classifica della settimana. Per cambiarla, modifica la fine dell'indirizzo nel codice: `period=day`, `period=week` o `period=month`.
-
-Si possono incorporare solo i pannelli pubblici, e solo una palestra pubblica può incorporare la sua classifica. Gli embed portano il badge Powered by Boardsesh.
-
-<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"La finestra dell'embed con il codice iframe su una riga e un pulsante Copia"} caption={"Incollalo in qualsiasi pagina HTML."} />
 
 ## Risoluzione dei problemi [#troubleshooting]
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createTestQueryClient } from '@/app/test-utils/test-providers';
@@ -28,12 +28,6 @@ vi.mock('next-auth/react', () => ({
 // dragging in that machinery.
 vi.mock('../gym-welcome-card', () => ({ default: () => <div data-testid="welcome-card" /> }));
 vi.mock('../gym-ai-assistants-card', () => ({ default: () => <div data-testid="ai-assistants-card" /> }));
-
-// EmbedCodeDialog's Copy button uses the snackbar; stub the provider so opening
-// the dialog doesn't need a real one.
-vi.mock('@/app/components/providers/snackbar-provider', () => ({
-  useSnackbar: () => ({ showMessage: vi.fn() }),
-}));
 
 const mockRequest = vi.fn();
 vi.mock('@/app/lib/graphql/client', () => ({
@@ -99,6 +93,7 @@ describe('OverviewTab', () => {
     renderTab(makeGym());
     const link = await screen.findByRole('link', { name: /view public page/i });
     expect(link.getAttribute('href')).toBe('/gym/test-gym');
+    expect(screen.queryByRole('button', { name: /embed/i })).toBeNull();
   });
 
   it('links to the printable QR poster', async () => {
@@ -148,21 +143,10 @@ describe('OverviewTab', () => {
     expect(screen.getByTestId('welcome-card')).toBeTruthy();
   });
 
-  it('opens the embed dialog with the gym leaderboard snippet', async () => {
-    renderTab(makeGym());
-
-    fireEvent.click(await screen.findByRole('button', { name: /embed on your website/i }));
-
-    await waitFor(() => {
-      const field = screen.getByDisplayValue(/\/embed\/gym\/gym-uuid-1\/leaderboard/);
-      expect(field).toBeTruthy();
-    });
-  });
-
   it('hides the public-page link for a slug-less gym', async () => {
     renderTab(makeGym({ slug: null }));
     // Quick links fall back to the UUID; the public-page button is slug-only.
     await screen.findByRole('link', { name: /put it on the tv/i });
-    expect(screen.queryByRole('button', { name: /view public page/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /view public page/i })).toBeNull();
   });
 });

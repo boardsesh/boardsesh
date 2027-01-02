@@ -114,16 +114,16 @@ describe('AnalyticsIdentity', () => {
     expectNothingSent();
   });
 
-  it('sends nothing on /embed/** — third-party iframes have no consent surface', async () => {
-    navigation.usePathname.mockReturnValue('/embed/board/kilter');
+  it('sends nothing on a kiosk display', async () => {
+    navigation.usePathname.mockReturnValue('/kiosk/gym/kilter');
     signedInAs(makeSession('user-1', 'climber@example.com'));
     await renderIdentity();
 
     expectNothingSent();
   });
 
-  it('sends nothing on a locale-prefixed, mixed-case /embed path', async () => {
-    navigation.usePathname.mockReturnValue('/es/EMBED/board/kilter');
+  it('sends nothing on a locale-prefixed, mixed-case /kiosk path', async () => {
+    navigation.usePathname.mockReturnValue('/es/KIOSK/gym/kilter');
     signedInAs(makeSession('user-1', 'climber@example.com'));
     await renderIdentity();
 

@@ -5850,13 +5850,13 @@ type Gym {
   isListed: Boolean!
   "Image URL"
   imageUrl: String
-  "Square gym logo (transparent brand mark) for the kiosk and embeds — distinct from imageUrl, which is the gym photo."
+  "Square gym logo (transparent brand mark) for the kiosk — distinct from imageUrl, which is the gym photo."
   logoUrl: String
-  "Kiosk/embed brand primary colour as #RRGGBB (null when unset)."
+  "Kiosk brand primary colour as #RRGGBB (null when unset)."
   brandPrimaryColor: String
-  "Kiosk/embed brand accent colour as #RRGGBB (null when unset)."
+  "Kiosk brand accent colour as #RRGGBB (null when unset)."
   brandAccentColor: String
-  "Kiosk/embed brand background colour as #RRGGBB (null when unset)."
+  "Kiosk brand background colour as #RRGGBB (null when unset)."
   brandBackgroundColor: String
   "When created"
   createdAt: String!
@@ -6135,13 +6135,13 @@ input UpdateGymInput {
   isListed: Boolean
   "New image URL"
   imageUrl: String
-  "Square gym logo (transparent brand mark) for the kiosk and embeds — distinct from imageUrl, the gym photo. Pass null to clear it."
+  "Square gym logo (transparent brand mark) for the kiosk — distinct from imageUrl, the gym photo. Pass null to clear it."
   logoUrl: String
-  "Kiosk/embed brand primary colour as #RRGGBB. Pass null to clear it."
+  "Kiosk brand primary colour as #RRGGBB. Pass null to clear it."
   brandPrimaryColor: String
-  "Kiosk/embed brand accent colour as #RRGGBB. Pass null to clear it."
+  "Kiosk brand accent colour as #RRGGBB. Pass null to clear it."
   brandAccentColor: String
-  "Kiosk/embed brand background colour as #RRGGBB. Pass null to clear it."
+  "Kiosk brand background colour as #RRGGBB. Pass null to clear it."
   brandBackgroundColor: String
 }
 
@@ -12737,7 +12737,7 @@ type Query {
   board; everyone else — including anonymous callers — sees only publicly
   listed boards (isPublic AND NOT isUnlisted, matching searchBoards' discovery
   convention: unlisted = link-only, never enumerated). Powers the manage-gym
-  board pickers and the anonymous leaderboard embed. A missing gym, or a
+  board pickers and public gym pages. A missing gym, or a
   private gym seen by a non-editor, throws NOT_FOUND (existence is masked).
   Rate-limited.
   """

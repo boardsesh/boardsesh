@@ -1,6 +1,6 @@
 ---
 title: "Bring deine Wand auf den TV"
-description: "Mach aus einem TV oder Tablet bei deinen Boards ein Live-Wand-Display: was gerade leuchtet, wer toppt und ein Code zum Mitmachen. Dazu Einbettungen für die Website deiner Halle."
+description: "Mach aus einem TV oder Tablet bei deinen Boards ein Live-Wand-Display: was gerade leuchtet, wer toppt und ein Code zum Mitmachen."
 ---
 
 Ein Wand-Display ist eine Webseite, die auf jedem Bildschirm mit Browser läuft. Häng einen TV neben das Kilter, und wer auf seinen Zug wartet, sieht den aktuellen Boulder, wer ihn aufgelegt hat und wer gerade toppt. Niemand muss sich am TV anmelden, und er hält sich selbst aktuell.
@@ -62,7 +62,7 @@ Ein Board kann auf einem Display nur einen Platz belegen. Willst du dasselbe Boa
 
 Fehlt ein Board in der Liste, steht es noch nicht in deiner Halle. [Verwalte die Boards deiner Halle](/de/help/gym-boards#add) zeigt, wie du es hinzufügst.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards auf diesem Bildschirm mit zwei Board-Plätzen, jeweils mit Buttons zum Verschieben, Einbetten und Entfernen"} caption={"Die Reihenfolge der Plätze ist die Reihenfolge auf dem Bildschirm."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Boards auf diesem Bildschirm mit zwei Board-Plätzen, jeweils mit Buttons zum Verschieben und Entfernen"} caption={"Die Reihenfolge der Plätze ist die Reihenfolge auf dem Bildschirm."} />
 
 <Callout title={"Vier Boards und eine Rangliste"}>
 Das wird eng. Auf einem 1080p-TV bekommt jedes Board etwa 740 mal 420 Pixel. Prüf in der Vorschau, ob es quer durch die Halle noch lesbar ist.
@@ -81,7 +81,7 @@ Eine Rangliste gibt Kletterer*innen einen Grund, ihre Begehungen zu loggen, und 
 
 Session wertet Begehungen der letzten 3 Stunden aus, folgt also denen, die heute Abend klettern, und aktualisiert sich, sobald sie toppen. Letzte 24 Stunden, Woche und Monat passen zu einer ruhigeren Wand. Solange noch keine zwei Kletterer*innen Begehungen haben, steht in der Leiste Noch niemand auf dem Board.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"Einstellungen der Ranglisten-Leiste mit eingeschaltetem Schalter, Wertet Begehungen aus auf Allen Boards des Kiosks und gewählter Woche"} caption={"Wähl, welche Boards zählen und über welchen Zeitraum."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={440} alt={"Einstellungen der Ranglisten-Leiste mit eingeschaltetem Schalter, Wertet Begehungen aus auf Allen Boards des Kiosks und gewählter Woche"} caption={"Wähl, welche Boards zählen und über welchen Zeitraum."} />
 
 ## Hell oder dunkel [#appearance]
 
@@ -156,24 +156,6 @@ Tipp auf der Karte eines Displays auf <UiLabel>Bearbeiten</UiLabel>, um es zu ä
 Zum Entfernen tipp auf <UiLabel>Löschen</UiLabel>, dann nochmal auf <UiLabel>Löschen</UiLabel>. Ein TV, der es zeigt, landet auf einer Nicht-gefunden-Seite. Das lässt sich nicht rückgängig machen.
 
 Die Karten im Tab Kioske fassen jedes Display zusammen: das Layout, wie viele Boards und Rangliste an oder Keine Rangliste.
-
-## Auf deine Website bringen [#embed]
-
-Deine Website kann dasselbe Live-Board oder dieselbe Rangliste zeigen, damit Kletterer*innen die Wand checken, bevor sie losgehen. Jede Einbettung ist ein kurzer Code, den du in deine Seite einfügst. Sie bleibt live und funktioniert weiter, wenn du die Halle oder ein Board umbenennst.
-
-Für ein Board:
-
-<Steps>
-<Step>Öffne im Editor ein Display, auf dem das Board liegt.</Step>
-<Step>Tipp auf den Code-Button am Platz des Boards. Sein Tooltip heißt Dieses Board einbetten.</Step>
-<Step>Tipp auf <UiLabel>Kopieren</UiLabel> und füg den Code in deine Webseite ein.</Step>
-</Steps>
-
-Für die Rangliste tipp im Bereich Ranglisten-Leiste des Editors auf <UiLabel>Rangliste einbetten</UiLabel> oder im Tab Überblick auf <UiLabel>Auf deiner Website einbetten</UiLabel>. Der Code zeigt die Platzierungen dieser Woche. Zum Ändern bearbeite das Ende der Adresse im Code: `period=day`, `period=week` oder `period=month`.
-
-Nur öffentliche Boards lassen sich einbetten, und nur eine öffentliche Halle kann ihre Rangliste einbetten. Einbettungen tragen das Badge Powered by Boardsesh.
-
-<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"Der Einbettungs-Dialog mit einem einzeiligen iframe-Code und einem Button Kopieren"} caption={"Füg ihn in jede HTML-Seite ein."} />
 
 ## Problemlösung [#troubleshooting]
 

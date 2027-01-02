@@ -84,12 +84,12 @@ describe('desktop referral handoff', () => {
     },
   );
 
-  it('ignores prefetches, embeds and unrelated routes', () => {
+  it('ignores prefetches, kiosks and unrelated routes', () => {
     const cases: Record<string, string>[] = [{ purpose: 'prefetch' }, { 'sec-fetch-dest': 'image' }, { rsc: '1' }];
     for (const headers of cases) {
       expect(visit('/?bse_ref=maya', headers).cookies.has('bse_ref')).toBe(false);
     }
     expect(visit('/boards?bse_ref=maya').cookies.has('bse_ref')).toBe(false);
-    expect(visit('/embed/board/test?bse_ref=maya').cookies.has('bse_ref')).toBe(false);
+    expect(visit('/kiosk/test?bse_ref=maya').cookies.has('bse_ref')).toBe(false);
   });
 });

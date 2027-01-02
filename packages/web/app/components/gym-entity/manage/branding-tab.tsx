@@ -1,6 +1,6 @@
 'use client';
 
-// Branding tab: gym logo + the three kiosk/embed brand colours, with a live
+// Branding tab: gym logo and kiosk brand colours, with a live
 // preview of the dark TV surface. Colours save via an explicit Save button
 // (dirty-guarded); the logo persists on upload/remove. Reset-to-defaults nulls
 // all four fields after a confirm.
@@ -56,9 +56,7 @@ export default function BrandingTab({ gym, onGymChange, onDirtyChange }: GymMana
   const logoDisplayUrl = resolveGymLogoDisplayUrl(gym.logoUrl ?? null, getBackendHttpUrl());
 
   // brandBackgroundColor exists in the DB/SDL/zod but is deliberately NOT
-  // exposed here: nothing renders it yet (the kiosk surface is always dark and
-  // brand-contrast.ts ignores it; the embeds don't read it either). Add a
-  // field only once a surface actually consumes the colour.
+  // exposed here. Add a field once a surface consumes the colour.
   const colorFields = [
     { key: 'primary', value: primaryColor, setValue: setPrimaryColor, label: t('branding.colors.primary') },
     { key: 'accent', value: accentColor, setValue: setAccentColor, label: t('branding.colors.accent') },

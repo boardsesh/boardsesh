@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { buildBoardEmbedSnippet, buildLeaderboardEmbedSnippet } from '@boardsesh/kiosk';
 import {
   UpdateGymInputSchema,
   CreateBoardInputSchema,
@@ -248,7 +247,7 @@ export const gymMcpTools: readonly GymMcpTool[] = [
     category: 'branding',
     document: 'updateGym',
     write: true,
-    description: 'Set kiosk and embed primary/accent colours as #RRGGBB. Null restores a default colour.',
+    description: 'Set kiosk primary/accent colours as #RRGGBB. Null restores a default colour.',
     schema: z.object({ ...gymIdentity, ...writeIdentity, changes: brandChanges }).strict(),
     variables: ({ gymUuid, changes }) => ({ input: { gymUuid, ...changes } }),
   }),
@@ -258,7 +257,7 @@ export const gymMcpTools: readonly GymMcpTool[] = [
     document: 'updateGym',
     write: true,
     destructive: true,
-    description: 'Remove the logo and restore every kiosk/embed brand colour to Boardsesh defaults.',
+    description: 'Remove the logo and restore every kiosk brand colour to Boardsesh defaults.',
     schema: z.object({ ...gymIdentity, ...writeIdentity, ...acknowledgement }).strict(),
     variables: ({ gymUuid }) => ({
       input: { gymUuid, logoUrl: null, brandPrimaryColor: null, brandAccentColor: null, brandBackgroundColor: null },
@@ -671,14 +670,12 @@ export const gymMcpTools: readonly GymMcpTool[] = [
   defineTool({
     name: 'get_gym_sharing_links',
     category: 'kiosks',
-    description:
-      'Get public gym, printable poster, TV URLs and reusable leaderboard/board embed snippets. Private boards are not offered as public embeds.',
+    description: 'Get the gym page, printable poster and TV URLs. Private gym previews require sign-in.',
     schema: z.object(gymIdentity).strict(),
     run: async ({ gymUuid }, context, execute) => {
       const gym = await resolveGymForTool(gymUuid, context.userId!);
-      const result = await execute('getBoards', { gymUuid: gym.uuid }, context);
-      const kioskResult = await execute('getKiosks', { gymUuid: gym.uuid }, context);
-      return buildGymSharingLinks(gym, result.gymBoards, kioskResult.gymKiosks);
+      const { gymKiosks } = await execute('getKiosks', { gymUuid: gym.uuid }, context);
+      return buildGymSharingLinks(gym, gymKiosks);
     },
   }),
   documentTool({
@@ -866,41 +863,23 @@ function records(input: unknown): Record<string, unknown>[] {
     : [];
 }
 
-export function buildGymSharingLinks(
-  gym: { uuid: string; slug: string | null; name: string; isPublic: boolean },
-  boards: unknown,
-  kiosks: unknown,
-): GymToolResult {
+function buildGymSharingLinks(gym: { slug: string | null; isPublic: boolean }, kiosks: unknown): GymToolResult {
   const base = 'https://www.boardsesh.com';
-  const path = gym.slug ? `/gym/${encodeURIComponent(gym.slug)}` : null;
+  const slug = gym.slug ? encodeURIComponent(gym.slug) : null;
   return {
     public: gym.isPublic,
     requiresSignIn: !gym.isPublic,
-    gymUrl: path ? `${base}${path}` : null,
-    posterUrl: path ? `${base}${path}/poster` : null,
-    leaderboardEmbed: gym.isPublic
-      ? buildLeaderboardEmbedSnippet({ siteOrigin: base, gymUuid: gym.uuid, gymName: gym.name })
-      : null,
-    kioskUrls: gym.slug
+    gymUrl: slug ? `${base}/gym/${slug}` : null,
+    posterUrl: slug ? `${base}/gym/${slug}/poster` : null,
+    kioskUrls: slug
       ? records(kiosks)
           .filter((kiosk) => typeof kiosk.slug === 'string')
           .map((kiosk) => ({
             uuid: kiosk.uuid,
             name: kiosk.name,
-            url: `${base}/kiosk/${encodeURIComponent(gym.slug!)}/${encodeURIComponent(String(kiosk.slug))}`,
+            url: `${base}/kiosk/${slug}/${encodeURIComponent(String(kiosk.slug))}`,
           }))
       : [],
-    boardEmbeds: records(boards)
-      .filter((board) => gym.isPublic && board.isPublic === true && typeof board.uuid === 'string')
-      .map((board) => ({
-        uuid: board.uuid,
-        name: board.name,
-        snippet: buildBoardEmbedSnippet({
-          siteOrigin: base,
-          boardUuid: String(board.uuid),
-          boardName: String(board.name),
-        }),
-      })),
   };
 }
 

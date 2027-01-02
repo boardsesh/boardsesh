@@ -207,7 +207,6 @@ const KEPT_ROUTE_DIRS = [
   'gym',
   'gym-claim',
   'kiosk',
-  'embed',
   'admin',
   'auth',
   'playlists',

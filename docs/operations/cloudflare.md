@@ -1999,8 +1999,7 @@ answered banner. Never branch server rendering, CDN headers or cache keys on
 this cookie: opposite choices must receive identical list/climb HTML and
 resolve their SDK behavior locally. The cookie is Secure, SameSite=Lax,
 Path=/, one year, and Domain=.boardsesh.com on production so www and the Expo
-browser app share the choice. Embeds show no banner and send no product
-analytics; kiosks show no banner and use minimal operational telemetry.
+browser app share the choice. Kiosks show no banner and use minimal operational telemetry.
 
 
 ### Site icon and web app manifest

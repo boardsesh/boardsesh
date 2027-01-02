@@ -44,34 +44,6 @@
   "attribution": {
     "poweredBy": "技术支持"
   },
-  "embed": {
-    "metadata": {
-      "boardTitle": "{{boardName}} · 训练板实时画面",
-      "boardDescription": "看看 {{boardName}} 现在点亮的线路。由 Boardsesh 提供支持。",
-      "boardFallbackTitle": "训练板实时画面",
-      "boardFallbackDescription": "攀岩训练板实时组件。由 Boardsesh 提供支持。",
-      "leaderboardTitle": "{{gymName}} · 排行榜",
-      "leaderboardDescription": "看看谁在 {{gymName}} 完攀。由 Boardsesh 提供支持。",
-      "leaderboardFallbackTitle": "岩馆排行榜",
-      "leaderboardFallbackDescription": "岩馆排行榜组件。由 Boardsesh 提供支持。"
-    },
-    "leaderboard": {
-      "errorTitle": "排行榜暂不可用",
-      "errorBody": "无法加载最新完攀。系统会自动重试。"
-    },
-    "boardButton": "嵌入此训练板",
-    "railButton": "嵌入排行榜",
-    "boardDialogTitle": "嵌入 {{name}}",
-    "railDialogTitle": "嵌入 {{name}} 排行榜",
-    "copy": "复制",
-    "copied": "已复制到剪贴板。",
-    "copyFailed": "无法复制，请选中代码后手动复制。",
-    "periodNote": "period 参数支持 day、week 或 month。",
-    "docsHint": "粘贴到任意 HTML 页面，即可持续显示实时内容。",
-    "close": "关闭",
-    "publicOnlyBoard": "仅公开训练板可嵌入。",
-    "publicOnlyGym": "仅公开岩馆可嵌入排行榜。"
-  },
   "gymPage": {
     "metaTitle": "{{gymName}} 攀岩馆",
     "metaDescription": "在 Boardsesh 查看 {{gymName}} 的训练板与岩墙实时画面。",
@@ -429,7 +401,6 @@
     "overview": {
       "quickLinksHeading": "管理你的岩馆",
       "viewPublicPage": "查看公开页面",
-      "embedAction": "嵌入你的网站",
       "printPoster": "打印海报",
       "stats": {
         "boards": "块训练板",
@@ -504,7 +475,7 @@
   "branding": {
     "logo": {
       "heading": "岩馆标志",
-      "description": "显示在公共屏幕顶部和嵌入组件中。透明 PNG 最适合深色电视屏幕。",
+      "description": "显示在公共屏幕顶部。透明 PNG 最适合深色电视屏幕。",
       "upload": "上传标志",
       "replace": "替换标志",
       "remove": "移除",
@@ -534,12 +505,12 @@
     "preview": {
       "heading": "公共屏幕预览",
       "sampleChip": "强调色示例",
-      "poweredByNote": "每块公共屏幕和嵌入组件都显示“由 Boardsesh 提供支持”标识，无法移除。"
+      "poweredByNote": "每块公共屏幕都显示“由 Boardsesh 提供支持”标识，无法移除。"
     },
     "reset": {
       "button": "恢复默认品牌设置",
       "title": "重置品牌设置？",
-      "body": "清除标志和全部三种颜色。公共屏幕和嵌入组件将恢复 Boardsesh 外观。",
+      "body": "清除标志和全部三种颜色。公共屏幕将恢复 Boardsesh 外观。",
       "confirm": "重置",
       "cancel": "取消",
       "done": "品牌设置已重置。"

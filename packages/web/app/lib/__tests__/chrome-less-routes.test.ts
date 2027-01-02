@@ -9,11 +9,6 @@ describe('isChromeLessPath', () => {
     expect(isChromeLessPath('/kiosk/my-gym/front-tv')).toBe(true);
   });
 
-  it('matches embed routes (pre-gated for the embeds PR)', () => {
-    expect(isChromeLessPath('/embed')).toBe(true);
-    expect(isChromeLessPath('/embed/board/abc-123')).toBe(true);
-  });
-
   it('matches the printable gym poster, and only that leaf', () => {
     // The fixed header prints on top of the sheet and the footer pushes it onto
     // page two, so this one is functional rather than cosmetic (#4379).
@@ -41,7 +36,6 @@ describe('isChromeLessPath', () => {
 
   it('does not match lookalike prefixes', () => {
     expect(isChromeLessPath('/kiosks')).toBe(false);
-    expect(isChromeLessPath('/embedded')).toBe(false);
     expect(isChromeLessPath('/kiosk-manager')).toBe(false);
   });
 

@@ -3,7 +3,7 @@ import { createGymImageUploadHandler } from './gym-image-upload';
 
 // Gym logo upload configuration. Deliberately mirrors avatars.ts: 2MB cap, the
 // same raster mime allowlist (NO svg — an inline <svg> logo would execute
-// script when rendered on the kiosk/embed surfaces), S3 or local-dev storage.
+// script when rendered on the kiosk surfaces), S3 or local-dev storage.
 // The upload mechanics themselves live in gym-image-upload.ts, shared with the
 // public-page gym photo (gym-photos.ts).
 const GYM_LOGOS_DIR = './gym-logos';

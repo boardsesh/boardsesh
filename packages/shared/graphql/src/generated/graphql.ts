@@ -6242,11 +6242,11 @@ export type Gym = {
   boardSummaries: Array<GymBoardSummary>;
   /** Distinct board types at this gym (kilter, tension, ...) — for filtering and badges */
   boardTypes: Array<Scalars['String']['output']>;
-  /** Kiosk/embed brand accent colour as #RRGGBB (null when unset). */
+  /** Kiosk brand accent colour as #RRGGBB (null when unset). */
   brandAccentColor?: Maybe<Scalars['String']['output']>;
-  /** Kiosk/embed brand background colour as #RRGGBB (null when unset). */
+  /** Kiosk brand background colour as #RRGGBB (null when unset). */
   brandBackgroundColor?: Maybe<Scalars['String']['output']>;
-  /** Kiosk/embed brand primary colour as #RRGGBB (null when unset). */
+  /** Kiosk brand primary colour as #RRGGBB (null when unset). */
   brandPrimaryColor?: Maybe<Scalars['String']['output']>;
   /** Whether the current viewer may start an ownership claim for this gym (signed-in and not already the owner/gym admin) */
   canClaim: Scalars['Boolean']['output'];
@@ -6307,7 +6307,7 @@ export type Gym = {
   latitude?: Maybe<Scalars['Float']['output']>;
   /** Who runs this listing: not claimed yet, added by a climber, or run by the gym. Viewer-independent. */
   listingState: GymListingState;
-  /** Square gym logo (transparent brand mark) for the kiosk and embeds — distinct from imageUrl, which is the gym photo. */
+  /** Square gym logo (transparent brand mark) for the kiosk — distinct from imageUrl, which is the gym photo. */
   logoUrl?: Maybe<Scalars['String']['output']>;
   /** GPS longitude */
   longitude?: Maybe<Scalars['Float']['output']>;
@@ -13571,7 +13571,7 @@ export type Query = {
    * board; everyone else — including anonymous callers — sees only publicly
    * listed boards (isPublic AND NOT isUnlisted, matching searchBoards' discovery
    * convention: unlisted = link-only, never enumerated). Powers the manage-gym
-   * board pickers and the anonymous leaderboard embed. A missing gym, or a
+   * board pickers and public gym pages. A missing gym, or a
    * private gym seen by a non-editor, throws NOT_FOUND (existence is masked).
    * Rate-limited.
    */
@@ -19712,11 +19712,11 @@ export type UpdateCompRungInput = {
 export type UpdateGymInput = {
   /** New address */
   address?: InputMaybe<Scalars['String']['input']>;
-  /** Kiosk/embed brand accent colour as #RRGGBB. Pass null to clear it. */
+  /** Kiosk brand accent colour as #RRGGBB. Pass null to clear it. */
   brandAccentColor?: InputMaybe<Scalars['String']['input']>;
-  /** Kiosk/embed brand background colour as #RRGGBB. Pass null to clear it. */
+  /** Kiosk brand background colour as #RRGGBB. Pass null to clear it. */
   brandBackgroundColor?: InputMaybe<Scalars['String']['input']>;
-  /** Kiosk/embed brand primary colour as #RRGGBB. Pass null to clear it. */
+  /** Kiosk brand primary colour as #RRGGBB. Pass null to clear it. */
   brandPrimaryColor?: InputMaybe<Scalars['String']['input']>;
   /** New contact email */
   contactEmail?: InputMaybe<Scalars['String']['input']>;
@@ -19736,7 +19736,7 @@ export type UpdateGymInput = {
   isPublic?: InputMaybe<Scalars['Boolean']['input']>;
   /** New GPS latitude */
   latitude?: InputMaybe<Scalars['Float']['input']>;
-  /** Square gym logo (transparent brand mark) for the kiosk and embeds — distinct from imageUrl, the gym photo. Pass null to clear it. */
+  /** Square gym logo (transparent brand mark) for the kiosk — distinct from imageUrl, the gym photo. Pass null to clear it. */
   logoUrl?: InputMaybe<Scalars['String']['input']>;
   /** New GPS longitude */
   longitude?: InputMaybe<Scalars['Float']['input']>;

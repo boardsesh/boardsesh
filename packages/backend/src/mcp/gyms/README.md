@@ -15,7 +15,7 @@ separately gated directory-repair tools in `admin-tools.ts`.
 | Board report review | `list_gym_board_reports`, `apply_reported_board_setup`, `keep_reported_gym_board` | Notes and setup suggestions omit reporter identities, including for globally privileged callers. Existing escalation, resolution and automatic closure rules apply. |
 | Members | `list_gym_members`, `search_gym_staff_candidates`, `grant_gym_edit_access`, `revoke_gym_edit_access`, `remove_gym_member` | Writes require the separately consented `gyms:access:write` scope. Editors cannot spread access; community leaders cannot remove arbitrary gym members or grant admin. |
 | Discussion | `list_gym_comments`, `add_gym_comment`, `update_gym_comment`, `delete_gym_comment`, `vote_on_gym_comment` | Posts use the caller's identity. A staff role does not permit editing/deleting somebody else's comment. Replies/votes bind to the selected gym. |
-| TVs and sharing | `list_gym_kiosks`, `create_gym_kiosk`, `update_gym_kiosk`, `delete_gym_kiosk`, `get_gym_sharing_links` | Kiosk and layout boards must belong to the gym. Sharing returns existing TV/poster URLs and UUID-based embed snippets; private previews are marked as requiring sign-in. |
+| TVs and sharing | `list_gym_kiosks`, `create_gym_kiosk`, `update_gym_kiosk`, `delete_gym_kiosk`, `get_gym_sharing_links` | Kiosk and layout boards must belong to the gym. Sharing returns gym, poster and TV URLs. Private previews require sign-in. |
 | Insights | `get_gym_insights`, `get_gym_grade_comparison`, `list_gym_grade_collections`, `set_gym_grade_collection`, `set_gym_reporting_timezone`, `group_gym_reporting_boards` | Reports preserve source coverage, timezone, period boundaries and per-board grade-comparison inclusion/status. Collection choices use the backend's bounded search and cursor pages, private-collection access and board-compatibility checks. Physical-wall grouping requires gym owner/admin, rather than editor/community authority. |
 | Linked public-page actions | `follow_gym`, `unfollow_gym`, `get_pending_gym_claim`, `request_gym_claim`, `report_gym_problem`, `report_gym_board_problem`, `report_duplicate_gym` | Signed-in visible-gym rules apply. Claims still require mailbox verification or manual review; duplicate reporting never merges a gym. |
 
@@ -43,7 +43,7 @@ canonical arguments and child bindings for the resolver call. Retries prepare
 again under fresh locks. Initial operation permissions belong to the resolver;
 receipt replay uses those same shared guards without repeating the mutation.
 Deleted/unlinked replay exceptions apply only to matching operation/input
-receipts. Web and MCP iframe snippets share `@boardsesh/kiosk` builders.
+receipts.
 
 `create_gym_board` requires `gyms:write`, a managed `gymUuid`, a UUID
 `idempotencyKey`, and the normal board creation fields at the top level. Gym

@@ -44,34 +44,6 @@
   "attribution": {
     "poweredBy": "Powered by"
   },
-  "embed": {
-    "metadata": {
-      "boardTitle": "{{boardName}} — vista in diretta del pannello",
-      "boardDescription": "Guarda cosa è illuminato su {{boardName}} in questo momento. Powered by Boardsesh.",
-      "boardFallbackTitle": "Vista in diretta del pannello",
-      "boardFallbackDescription": "Widget del pannello da arrampicata in diretta. Powered by Boardsesh.",
-      "leaderboardTitle": "{{gymName}} — classifica",
-      "leaderboardDescription": "Chi sta chiudendo blocchi a {{gymName}}. Powered by Boardsesh.",
-      "leaderboardFallbackTitle": "Classifica della palestra",
-      "leaderboardFallbackDescription": "Widget della classifica della palestra. Powered by Boardsesh."
-    },
-    "leaderboard": {
-      "errorTitle": "Classifica non disponibile",
-      "errorBody": "Impossibile caricare le ultime ripetizioni. Nuovo tentativo automatico a breve."
-    },
-    "boardButton": "Incorpora questo pannello",
-    "railButton": "Incorpora la classifica",
-    "boardDialogTitle": "Incorpora {{name}}",
-    "railDialogTitle": "Incorpora la classifica di {{name}}",
-    "copy": "Copia",
-    "copied": "Copiato negli appunti.",
-    "copyFailed": "Impossibile copiare: seleziona il codice e copialo a mano.",
-    "periodNote": "Il parametro period accetta day, week o month.",
-    "docsHint": "Incollalo in qualsiasi pagina HTML: resta sempre aggiornato.",
-    "close": "Chiudi",
-    "publicOnlyBoard": "Si possono incorporare solo i pannelli pubblici.",
-    "publicOnlyGym": "Solo le palestre pubbliche possono incorporare la classifica."
-  },
   "gymPage": {
     "metaTitle": "Palestra di arrampicata {{gymName}}",
     "metaDescription": "Guarda i pannelli di {{gymName}} e cosa c'è in parete in diretta su Boardsesh.",
@@ -429,7 +401,6 @@
     "overview": {
       "quickLinksHeading": "Gestisci la tua palestra",
       "viewPublicPage": "Vedi la pagina pubblica",
-      "embedAction": "Incorpora nel tuo sito",
       "printPoster": "Stampa il tuo poster",
       "stats": {
         "boards": "pannelli",
@@ -504,7 +475,7 @@
   "branding": {
     "logo": {
       "heading": "Logo della palestra",
-      "description": "Compare nell'intestazione del kiosk e negli embed. I PNG trasparenti rendono meglio sullo schermo TV scuro.",
+      "description": "Compare nell'intestazione del kiosk. I PNG trasparenti rendono meglio sullo schermo TV scuro.",
       "upload": "Carica logo",
       "replace": "Sostituisci logo",
       "remove": "Rimuovi",
@@ -534,12 +505,12 @@
     "preview": {
       "heading": "Anteprima del kiosk",
       "sampleChip": "Esempio di accento",
-      "poweredByNote": "Il badge “Powered by Boardsesh” compare su ogni kiosk ed embed e non si può rimuovere."
+      "poweredByNote": "Il badge “Powered by Boardsesh” compare su ogni kiosk e non si può rimuovere."
     },
     "reset": {
       "button": "Ripristina il brand ai valori predefiniti",
       "title": "Ripristinare il brand?",
-      "body": "Cancella il tuo logo e tutti e tre i colori. Kiosk ed embed tornano all'aspetto Boardsesh.",
+      "body": "Cancella il tuo logo e tutti e tre i colori. I kiosk tornano all'aspetto Boardsesh.",
       "confirm": "Ripristina",
       "cancel": "Annulla",
       "done": "Brand ripristinato."

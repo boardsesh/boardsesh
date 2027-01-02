@@ -1,6 +1,6 @@
 ---
 title: "Pon tu muro en una tele"
-description: "Convierte una tele o una tablet junto a tus plafones en una pantalla del muro en directo: lo que está encendido ahora, quién está encadenando y un código que los escaladores escanean para unirse. Más inserciones para la web de tu rocódromo."
+description: "Convierte una tele o una tablet junto a tus plafones en una pantalla del muro en directo: lo que está encendido ahora, quién está encadenando y un código que los escaladores escanean para unirse."
 ---
 
 Una pantalla del muro es una página web que funciona en cualquier pantalla con navegador. Cuelga una tele junto al Kilter y los escaladores que esperan su turno ven el bloque que está puesto, quién lo puso y quién está encadenando. Nadie inicia sesión en la tele, y se mantiene al día sola.
@@ -62,7 +62,7 @@ Un plafón solo puede ocupar una posición en una pantalla. ¿Quieres el mismo p
 
 Si falta un plafón en la lista, aún no está en tu rocódromo. [Gestiona los plafones de tu rocódromo](/es/help/gym-boards#add) explica cómo añadirlo.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Plafones en esta pantalla con dos posiciones, cada una con botones para mover, insertar y quitar"} caption={"El orden de las posiciones es el orden en pantalla."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-boards.webp"} variant={"desktop"} width={690} height={410} alt={"Plafones en esta pantalla con dos posiciones, cada una con botones para mover y quitar"} caption={"El orden de las posiciones es el orden en pantalla."} />
 
 <Callout title={"Cuatro plafones y una clasificación"}>
 Es un ajuste justo. En una tele de 1080p, cada plafón tiene unos 740 por 420 píxeles. Comprueba que la vista previa se sigue leyendo desde el otro lado de la sala.
@@ -81,7 +81,7 @@ Una clasificación da a los escaladores un motivo para registrar sus encadenes y
 
 Sesión cuenta los encadenes de las últimas 3 horas, así que sigue a quien escala esta noche y se actualiza según encadenan. Últimas 24 horas, Semana y Mes van mejor para un muro más tranquilo. Hasta que dos escaladores tengan encadenes, el panel dice Aún no hay nadie en el plafón.
 
-<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={520} alt={"Ajustes del panel de clasificación con el interruptor activado, Clasifica los encadenes de en Todos los plafones del kiosco y Semana seleccionada"} caption={"Elige qué plafones cuentan y durante cuánto tiempo."} />
+<Screenshot path={"/images/help/gym/kiosk-editor-leaderboard.webp"} variant={"desktop"} width={690} height={440} alt={"Ajustes del panel de clasificación con el interruptor activado, Clasifica los encadenes de en Todos los plafones del kiosco y Semana seleccionada"} caption={"Elige qué plafones cuentan y durante cuánto tiempo."} />
 
 ## Claro u oscuro [#appearance]
 
@@ -156,24 +156,6 @@ Toca <UiLabel>Editar</UiLabel> en la tarjeta de una pantalla para cambiarla y lu
 Para quitar una, toca <UiLabel>Eliminar</UiLabel> y luego <UiLabel>Eliminar</UiLabel> otra vez. Una tele que la muestre llega a una página de no encontrado. No se puede deshacer.
 
 Las tarjetas de la pestaña Kioscos resumen cada pantalla: el diseño, cuántos plafones y Con clasificación o Sin clasificación.
-
-## Ponla en tu sitio web [#embed]
-
-Tu web puede mostrar el mismo plafón en directo o la misma clasificación, para que los escaladores miren el muro antes de ir. Cada inserción es un trozo corto de código que pegas en tu sitio. Se mantiene en directo y sigue funcionando si renombras el rocódromo o un plafón.
-
-Para un plafón:
-
-<Steps>
-<Step>Abre en el editor una pantalla que tenga ese plafón.</Step>
-<Step>Toca el botón de código en la posición del plafón. Su aviso dice Insertar este plafón.</Step>
-<Step>Toca <UiLabel>Copiar</UiLabel> y pega el código en tu página web.</Step>
-</Steps>
-
-Para la clasificación, toca <UiLabel>Insertar la clasificación</UiLabel> en la sección Panel de clasificación del editor, o <UiLabel>Insertar en tu sitio web</UiLabel> en la pestaña Resumen. El código muestra la clasificación de esta semana. Para cambiarlo, edita el final de la dirección del código: `period=day`, `period=week` o `period=month`.
-
-Solo se pueden insertar plafones públicos, y solo un rocódromo público puede insertar su clasificación. Las inserciones llevan la insignia Con la tecnología de Boardsesh.
-
-<Screenshot path={"/images/help/gym/embed-code.webp"} variant={"desktop"} width={1200} height={572} alt={"El diálogo de inserción con un código iframe de una línea y un botón Copiar"} caption={"Pégalo en cualquier página HTML."} />
 
 ## Solución de problemas [#troubleshooting]
 

@@ -865,7 +865,7 @@ export const queriesTypeDefs = /* GraphQL */ `
     board; everyone else — including anonymous callers — sees only publicly
     listed boards (isPublic AND NOT isUnlisted, matching searchBoards' discovery
     convention: unlisted = link-only, never enumerated). Powers the manage-gym
-    board pickers and the anonymous leaderboard embed. A missing gym, or a
+    board pickers and public gym pages. A missing gym, or a
     private gym seen by a non-editor, throws NOT_FOUND (existence is masked).
     Rate-limited.
     """

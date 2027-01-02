@@ -966,7 +966,6 @@ web deploy targets:
 | `NEXT_PUBLIC_REDDIT_PIXEL_ID` | var | Reddit Pixel id (`a2_…`) baked into the web image. Unset: no Reddit script loads. |
 | `SENTRY_AUTH_TOKEN`         | secret | Source-map upload during the web image build.                                    |
 | `SMOKE_KIOSK_GYM_SLUG`      | var    | Fixture the post-deploy smoke reads.                                             |
-| `SMOKE_EMBED_BOARD_UUID`    | var    | Fixture the post-deploy smoke reads.                                             |
 
 ### Runtime variables on the Railway web service
 

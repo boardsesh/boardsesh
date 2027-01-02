@@ -29,7 +29,7 @@ describe('reloadAfterAccountChange', () => {
     expect(page.reload).not.toHaveBeenCalled();
   });
 
-  it.each(['/kiosk/crag-gym/front-desk', '/fr/kiosk/crag-gym/front-desk', '/embed/gym/gym-uuid/leaderboard'])(
+  it.each(['/kiosk/crag-gym/front-desk', '/fr/kiosk/crag-gym/front-desk'])(
     'reloads the unattended display %s where it is, never at the homepage',
     (pathname) => {
       const page = pageAt(pathname);

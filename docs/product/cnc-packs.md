@@ -579,7 +579,7 @@ it from the browser.
 
 Its own handler rather than a third `createGymImageUploadHandler` config. The
 gym uploads are raster-only precisely so an inline `<svg>` can never execute on
-the anonymous kiosk, embed and gym surfaces that serve them back. Build-pack
+the anonymous kiosk and gym surfaces that serve them back. Build-pack
 artwork is the opposite: SVG is the format that routes well, and nothing ever
 renders these bytes in a browser — they go to the private bucket and come back
 out exactly once, to the generator, over an authenticated worker route with

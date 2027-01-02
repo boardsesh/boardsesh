@@ -111,7 +111,7 @@ describe('lazy privacy details', () => {
   });
 
   it('does not download or report a hidden prompt on chrome-less routes', () => {
-    mocks.state.pathname = '/embed/board/kilter';
+    mocks.state.pathname = '/kiosk/gym/kilter';
     mocks.state.initialDialogOpen = true;
     render(<ConsentBanner />);
     expect(screen.queryByTestId('consent-banner')).toBeNull();

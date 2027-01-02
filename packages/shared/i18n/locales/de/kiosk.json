@@ -44,34 +44,6 @@
   "attribution": {
     "poweredBy": "Läuft mit"
   },
-  "embed": {
-    "metadata": {
-      "boardTitle": "{{boardName}} — Live-Blick aufs Board",
-      "boardDescription": "Sieh, was gerade auf {{boardName}} beleuchtet ist. Läuft mit Boardsesh.",
-      "boardFallbackTitle": "Live-Blick aufs Board",
-      "boardFallbackDescription": "Live-Widget für Kletterboards. Läuft mit Boardsesh.",
-      "leaderboardTitle": "{{gymName}} — Rangliste",
-      "leaderboardDescription": "Wer bei {{gymName}} toppt. Läuft mit Boardsesh.",
-      "leaderboardFallbackTitle": "Hallen-Rangliste",
-      "leaderboardFallbackDescription": "Widget für die Hallen-Rangliste. Läuft mit Boardsesh."
-    },
-    "leaderboard": {
-      "errorTitle": "Rangliste nicht verfügbar",
-      "errorBody": "Die neuesten Begehungen kamen nicht durch. Es probiert von allein weiter."
-    },
-    "boardButton": "Dieses Board einbetten",
-    "railButton": "Rangliste einbetten",
-    "boardDialogTitle": "{{name}} einbetten",
-    "railDialogTitle": "Die Rangliste von {{name}} einbetten",
-    "copy": "Kopieren",
-    "copied": "In die Zwischenablage kopiert.",
-    "copyFailed": "Kopieren hat nicht geklappt — markier den Code und kopier ihn von Hand.",
-    "periodNote": "Der Parameter period nimmt day, week oder month.",
-    "docsHint": "Füg das in eine beliebige HTML-Seite ein — es bleibt live.",
-    "close": "Schließen",
-    "publicOnlyBoard": "Nur öffentliche Boards lassen sich einbetten.",
-    "publicOnlyGym": "Nur öffentliche Hallen können die Rangliste einbetten."
-  },
   "gymPage": {
     "metaTitle": "Kletterhalle {{gymName}}",
     "metaDescription": "Sieh dir die Boards und die Live-Wand von {{gymName}} auf Boardsesh an.",
@@ -429,7 +401,6 @@
     "overview": {
       "quickLinksHeading": "Deine Halle steuern",
       "viewPublicPage": "Öffentliche Seite ansehen",
-      "embedAction": "Auf deiner Website einbetten",
       "printPoster": "Poster drucken",
       "stats": {
         "boards": "Boards",
@@ -504,7 +475,7 @@
   "branding": {
     "logo": {
       "heading": "Hallen-Logo",
-      "description": "Erscheint im Kiosk-Header und in Einbettungen. Transparente PNGs machen sich auf dem dunklen TV am besten.",
+      "description": "Erscheint im Kiosk-Header. Transparente PNGs machen sich auf dem dunklen TV am besten.",
       "upload": "Logo hochladen",
       "replace": "Logo ersetzen",
       "remove": "Entfernen",
@@ -534,12 +505,12 @@
     "preview": {
       "heading": "Kiosk-Vorschau",
       "sampleChip": "Akzent-Beispiel",
-      "poweredByNote": "Das Badge „Läuft mit Boardsesh“ steht auf jedem Kiosk und in jeder Einbettung und lässt sich nicht entfernen."
+      "poweredByNote": "Das Badge „Läuft mit Boardsesh“ steht auf jedem Kiosk und lässt sich nicht entfernen."
     },
     "reset": {
       "button": "Branding auf Standard zurücksetzen",
       "title": "Branding zurücksetzen?",
-      "body": "Löscht dein Logo und alle drei Farben. Kioske und Einbettungen sehen wieder aus wie Boardsesh.",
+      "body": "Löscht dein Logo und alle drei Farben. Kioske sehen wieder aus wie Boardsesh.",
       "confirm": "Zurücksetzen",
       "cancel": "Abbrechen",
       "done": "Branding zurückgesetzt."

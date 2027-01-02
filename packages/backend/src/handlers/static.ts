@@ -270,7 +270,7 @@ async function serveStaticGymImage(
     return;
   }
 
-  // These render on unauthenticated kiosk/embed/gym-page surfaces. The upload
+  // These render on unauthenticated kiosk/gym-page surfaces. The upload
   // allowlist already guarantees the stored Content-Type is a raster image type
   // (never image/svg+xml), so a spoofed SVG payload is served as e.g. image/png
   // — inert in an <img>. nosniff closes the residual risk of a client/proxy

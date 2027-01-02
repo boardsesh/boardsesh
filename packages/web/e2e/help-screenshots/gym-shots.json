@@ -12,7 +12,7 @@
   "branding-tab": {
     "width": 1600,
     "height": 1516,
-    "bytes": 64852
+    "bytes": 62844
   },
   "claim-form": {
     "width": 1600,
@@ -23,11 +23,6 @@
     "width": 1600,
     "height": 937,
     "bytes": 29626
-  },
-  "embed-code": {
-    "width": 1200,
-    "height": 572,
-    "bytes": 29300
   },
   "gym-page-claim": {
     "width": 1600,
@@ -47,12 +42,12 @@
   "kiosk-editor-boards": {
     "width": 690,
     "height": 410,
-    "bytes": 13384
+    "bytes": 13922
   },
   "kiosk-editor-leaderboard": {
     "width": 690,
-    "height": 520,
-    "bytes": 18242
+    "height": 440,
+    "bytes": 15244
   },
   "kiosk-preview": {
     "width": 966,
