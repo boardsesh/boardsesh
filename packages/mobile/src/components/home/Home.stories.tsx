@@ -64,15 +64,22 @@ const BELL_ITEM = symbolBarItem({
   identifier: 'root.notifications',
 });
 type State = 'ready' | 'loading' | 'empty' | 'offline' | 'error' | 'signedOut';
-/** Home with the crew feed; `notices` and `sections` draw above it, as on the live screen. */
+/** Home with the crew feed; `arrival`, `notices` and `sections` draw above it, as on the live screen. */
 export function HomeStory({
   state = 'ready',
   boardPill = BOARD_PILL,
+  arrival,
   notices,
   sections,
   onReady = noop,
   onError = noop,
-}: { state?: State; boardPill?: ReactNode; notices?: ReactNode; sections?: ReactNode } & Partial<StoryRenderControls>) {
+}: {
+  state?: State;
+  boardPill?: ReactNode;
+  arrival?: ReactNode;
+  notices?: ReactNode;
+  sections?: ReactNode;
+} & Partial<StoryRenderControls>) {
   const { t } = useTranslation('feed');
   const { variant } = useTheme();
   const nativeRootHeader = useNativeRootHeader();
@@ -148,7 +155,13 @@ export function HomeStory({
       requiresManualPage={false}
       chrome={chrome}
       header={
-        <HomeHeaderView notices={notices} sections={sections} onCustomize={noop} heading={t('mobile.home.feedTitle')} />
+        <HomeHeaderView
+          arrival={arrival}
+          notices={notices}
+          sections={sections}
+          onCustomize={noop}
+          heading={t('mobile.home.feedTitle')}
+        />
       }
       feedOffline={{
         isOffline: state === 'offline',

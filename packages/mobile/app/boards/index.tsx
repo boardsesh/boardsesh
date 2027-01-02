@@ -9,9 +9,8 @@ import { addBoardRoute } from '../../src/components/board-discovery/add-board-ro
 import { useOpenGymMap } from '../../src/components/board-discovery/use-open-gym-map';
 import { AddBoardMenu } from '../../src/components/board-discovery/AddBoardMenu';
 import { AddBoardButton } from '../../src/components/board-discovery/AddBoardButton';
-import { withoutBoardsShown } from '../../src/components/board-discovery/board-card-actions';
+import { itemAllows, withoutBoardsShown } from '../../src/components/board-discovery/board-card-actions';
 import {
-  boardCardMenuAllows,
   type BoardCardManageAction,
   type BoardCardMenuAction,
   type BoardCardMenuCapabilities,
@@ -38,6 +37,9 @@ import { BoardSelectorView } from '../../src/components/board-discovery/BoardSel
 import { DiscoveryBoardArt } from '../../src/components/board-discovery/DiscoveryBoardArt';
 import { FirstBoardChoice } from '../../src/components/board-discovery/FirstBoardChoice';
 import { gymPageHref } from '../../src/components/gym-page/gym-page-route';
+import { PickerGymRowSection } from '../../src/components/board-discovery/PickerGymRowSection';
+import { PickerLoadError, PickerMyBoardsPending } from '../../src/components/board-discovery/PickerMyBoardsPending';
+import { PickerOfflineNotice } from '../../src/components/board-discovery/PickerOfflineNotice';
 import { InRangeSection } from '../../src/components/board-discovery/InRangeSection';
 import { nearbyListTitle } from '../../src/components/board-discovery/nearby-board-type-copy';
 import { LocationAskCard } from '../../src/components/location/LocationAskCard';
@@ -52,6 +54,7 @@ import {
 } from '../../src/components/board-discovery/picker-top-view';
 import { useBoardOfflineState } from '../../src/components/board-discovery/use-board-offline-state';
 import { useInRangeActions } from '../../src/components/board-discovery/use-in-range-actions';
+import { usePickerGymRow } from '../../src/components/board-discovery/use-picker-gym-row';
 import { usePickerInRange } from '../../src/components/board-discovery/use-picker-in-range';
 import { Button } from '../../src/components/Button';
 import { EmptyState } from '../../src/components/EmptyState';
@@ -93,7 +96,8 @@ import {
 } from '../../src/lib/boards/first-board-mode';
 import { deriveLocalOnly, pickerNoticeKey } from '../../src/lib/boards/local-only';
 import { clearPendingBoardRecognition } from '../../src/lib/boards/pending-board-recognition';
-import { useActivateBoard, type BoardPickSection, type BoardPickSource } from '../../src/lib/boards/use-activate-board';
+import type { BoardPickSection, BoardPickSource } from '../../src/lib/boards/use-activate-board';
+import { usePickerActivation } from '../../src/lib/boards/use-picker-activation';
 import { pickerNearbyResultCount, useBoardPickerAnalytics } from '../../src/lib/boards/use-board-picker-analytics';
 import { useConnectivity } from '../../src/lib/connectivity/use-connectivity';
 import { isSystemBoardDeleteInsteadError } from '../../src/lib/graphql/extract-error-message';
@@ -158,28 +162,6 @@ const NEARBY_MENU_CAPABILITIES_WITH_REPORT: BoardCardMenuCapabilities = {
   ...NEARBY_MENU_CAPABILITIES,
   canReport: true,
 };
-
-/**
- * Whether a card's managing row may run: the same rule the menu drew it with
- * (`boardCardMenuAllows`), read from the item again when the row runs. Edit,
- * remove from gym and delete follow the server's flags, so gym staff can run
- * them on a board they follow; unfollow is for a board the viewer does not own.
- */
-function itemAllows(item: DiscoveryBoardItem, action: BoardCardManageAction): boolean {
-  return boardCardMenuAllows(
-    {
-      isPinned: item.isPinned === true,
-      offlineState: item.offlineState,
-      isViewerOwner: item.isViewerOwner,
-      isImport: item.sprayImport != null,
-      canEdit: item.canEdit,
-      canDelete: item.canDelete,
-      canRemoveFromGym: item.canRemoveFromGym,
-      gymName: item.gymName,
-    },
-    action,
-  );
-}
 
 /** The board type the Near you list is narrowed to, and the layout it was set in. */
 type NearbyTypeFilter = { boardType: BoardName; inFirstBoardChoice: boolean };
@@ -481,11 +463,17 @@ export default function BoardSelection() {
   // or what the scan needs). Only the online layout draws it: the offline list
   // and the error state have no top to fill. See use-picker-in-range.ts.
   const isFocused = useIsFocused();
+  const showsTop = isAuthenticated && !isLocalOnly && !isError;
+  const touched = useRef(false);
+  const canAsk = isAuthenticated && !effectiveOffline;
+  const gymRow = usePickerGymRow({ showsTop, canAsk, activeBoard, isMyBoardsLoading, ownBoards: myBoards, touched });
+  const isAsking = !!gymRow?.question;
   const inRange = usePickerInRange({
     focused: isFocused,
-    showsTop: isAuthenticated && !isLocalOnly && !isError,
+    showsTop,
     knownBoards: myBoards,
     activeBoard,
+    shownAbove: gymRow?.boardUuids,
   });
   const { scan: pickerScan, topView, topBoardUuids, topPicks } = inRange;
   const stopScan = pickerScan.stop;
@@ -599,37 +587,30 @@ export default function BoardSelection() {
     }),
     [t],
   );
+  // How the top's rows and the row of a gym's boards read a board: the same state, and so the same menu.
+  const topItemOptions = useMemo(
+    () => ({
+      climbersBoardKeys: myBoardKeys,
+      offlineStateFor: boardOfflineState,
+      currentUserId,
+      pinnedOverrides,
+      importStatusStale,
+    }),
+    [myBoardKeys, boardOfflineState, currentUserId, pinnedOverrides, importStatusStale],
+  );
   const topDisplay = useMemo<PickerTopView<DiscoveryBoardItem>>(
     () =>
       mapPickerTopBoards(topView, (boards, kind) => {
         const boardsByKey = new Map(boards.map((row) => [row.key, row.board]));
         return pickerTopBoardsToItems(
           boards.map((row) => ({ ...row, board: myBoardsByUuid.get(row.board.uuid) ?? row.board })),
-          {
-            labelOptions: kind === 'at_gym' ? gymLabelOptions : labelOptions,
-            climbersBoardKeys: myBoardKeys,
-            offlineStateFor: boardOfflineState,
-            currentUserId,
-            pinnedOverrides,
-            importStatusStale,
-          },
+          { ...topItemOptions, labelOptions: kind === 'at_gym' ? gymLabelOptions : labelOptions },
         ).map((item) => {
           const board = kind === 'hero' ? boardsByKey.get(item.key) : undefined;
           return board ? withInRangeRequestCard(item, board, inRangeRequestCopy) : item;
         });
       }),
-    [
-      inRangeRequestCopy,
-      topView,
-      myBoardsByUuid,
-      myBoardKeys,
-      labelOptions,
-      gymLabelOptions,
-      boardOfflineState,
-      currentUserId,
-      pinnedOverrides,
-      importStatusStale,
-    ],
+    [inRangeRequestCopy, topView, myBoardsByUuid, topItemOptions, labelOptions, gymLabelOptions],
   );
 
   const myBoardItems = useMemo(
@@ -743,10 +724,12 @@ export default function BoardSelection() {
   });
   const chooseFirstBoardPath = useFirstBoardPickerTracking(firstBoardChoiceEntry, nearbyResultCount);
 
-  const activateBoard = useActivateBoard({
+  const activateBoard = usePickerActivation({
+    activeBoard,
+    knownBoards: myBoards,
     source: fromOnboarding ? 'onboarding' : undefined,
     returnTo: boardReturnTo,
-    isLocalOnly,
+    isLocalOnly: isLocalOnly && !isAsking,
     onBound: trackBoardSelection,
   });
 
@@ -1762,7 +1745,7 @@ export default function BoardSelection() {
 
   // The offline branch must not be swallowed by the loading spinner: the very first
   // offline render is still "fetching" before the retryer pauses.
-  if (isMyBoardsLoading && !isLocalOnly) {
+  if (isMyBoardsLoading && !isLocalOnly && !isAsking) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -1785,18 +1768,13 @@ export default function BoardSelection() {
     );
   }
 
+  const retryMyBoards = isError ? (
+    <Button title={t('mobile.errorRetry')} variant="outlined" loading={isRefetching} onPress={() => void refetch()} />
+  ) : undefined;
+
   // No usable network list: offer what this device downloaded instead of In
   // range, Near you and the ways to add a board, which all need a connection.
-  if (isLocalOnly) {
-    const resolveBoardPickerNotice = () => {
-      if (noticeKey === 'pickerNoticeOfflineMode') {
-        return t('mobile.offline.pickerNoticeOfflineMode');
-      }
-      if (noticeKey === 'pickerNoticeUnreachable') {
-        return t('mobile.offline.pickerNoticeUnreachable');
-      }
-      return t('mobile.offline.pickerNotice');
-    };
+  if (isLocalOnly && !isAsking) {
     return (
       <ScrollView
         onScroll={offlineViewport.onScroll}
@@ -1805,12 +1783,7 @@ export default function BoardSelection() {
         contentContainerStyle={[styles.container, { paddingBottom: scrollBottomPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* "No signal" is only true when the phone is the thing that is down.
-            Offline mode and a Boardsesh outage each get their own line — literal
-            `t()` keys, because the i18n linter rejects a computed one. */}
-        <Text variant="subheadline" tone="secondary" style={styles.offlineNotice}>
-          {resolveBoardPickerNotice()}
-        </Text>
+        <PickerOfflineNotice noticeKey={noticeKey} style={styles.offlineNotice} />
         {offlineItems.length > 0 ? (
           <ShelfSection title={t('mobile.discovery.yourBoardsTitle')} action={manageAction}>
             <BoardRowList
@@ -1828,14 +1801,7 @@ export default function BoardSelection() {
             actions={
               // Only the lying-connection case gets a retry — offline it would just
               // pause, and the user already knows they have no signal.
-              isError ? (
-                <Button
-                  title={t('mobile.errorRetry')}
-                  variant="outlined"
-                  loading={isRefetching}
-                  onPress={() => void refetch()}
-                />
-              ) : undefined
+              retryMyBoards
             }
           />
         )}
@@ -1860,37 +1826,40 @@ export default function BoardSelection() {
     );
   }
 
-  if (isError) {
-    return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.centered}>
-        <Icon name="error" size={40} color={systemColors.error} />
-        <Text variant="headline" style={styles.stateTitle}>
-          {t('mobile.errorTitle')}
-        </Text>
-        <Button
-          title={t('mobile.errorRetry')}
-          variant="outlined"
-          loading={isRefetching}
-          onPress={() => void refetch()}
-          style={styles.stateButton}
-        />
-      </ScrollView>
-    );
+  if (isError && !isAsking) {
+    return <PickerLoadError retry={retryMyBoards} />;
   }
+  // "Which board?" has the boards it is about, so only Your boards waits.
+  const lacksMyBoards = !hasBoards && (isMyBoardsLoading || isError);
+  const myBoardsPending = isAsking && lacksMyBoards ? <PickerMyBoardsPending retry={retryMyBoards} /> : undefined;
 
   return (
     <BoardSelectorView
       scrollBottomPadding={scrollBottomPadding}
+      touched={touched}
+      gymRowSection={
+        gymRow ? (
+          <PickerGymRowSection
+            row={gymRow}
+            itemOptions={topItemOptions}
+            menuCapabilities={showCardMenus ? myBoardMenuCapabilities : undefined}
+            onPick={pickBoard}
+            onDetails={openBoardDetails}
+            onMenuAction={runBoardMenuAction}
+            onSeeGym={onSeeTopGym}
+          />
+        ) : undefined
+      }
       activeSprayName={activeBoard?.boardType === 'spray' ? activeBoard.name : undefined}
       onActiveBoardDetails={onActiveBoardDetails}
       showFirstBoardChoice={showFirstBoardChoice}
       fromOnboarding={fromOnboarding}
       inRangeSection={inRangeSection}
-      myBoardsSection={myBoardsSection}
+      myBoardsSection={myBoardsPending ?? myBoardsSection}
       friendsBoardsSection={friendsBoardsSection}
       nearbySection={nearbyPanel}
       locationBanner={locationBanner}
-      hasBoards={hasBoards}
+      hasBoards={hasBoards || myBoardsPending !== undefined}
       onEmptySetUpBoard={onEmptySetUpBoard}
       onEmptyAddSprayWall={onEmptyAddSprayWall}
       firstBoardChoice={

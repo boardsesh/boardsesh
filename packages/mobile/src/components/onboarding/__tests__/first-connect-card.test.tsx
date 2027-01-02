@@ -42,6 +42,7 @@ const storeCtrl = vi.hoisted(() => ({
 const flagsCtrl = vi.hoisted(() => ({ enabled: true, swipeToDrive: true }));
 const settingsCtrl = vi.hoisted(() => ({ alwaysDrive: false, drivesInSession: true }));
 const sessionCtrl = vi.hoisted(() => ({ crew: false }));
+const focusCtrl = vi.hoisted(() => ({ focused: true }));
 const bluetoothMocks = vi.hoisted(() => ({
   // The hook's own connect (`useLightbulbControl().connect`): it logs Board
   // Connect Tapped, arms the undo toast and relights the remembered board; its
@@ -133,6 +134,7 @@ vi.mock('../../ble/use-lightbulb-control', () => ({
     };
   },
 }));
+vi.mock('expo-router', () => ({ useIsFocused: () => focusCtrl.focused }));
 vi.mock('../../../lib/analytics', () => ({ track: trackMock }));
 vi.mock('../../../lib/clock', () => ({ nowMs: () => 42 }));
 vi.mock('../../../lib/error-reporting', () => ({ reportError: vi.fn() }));
@@ -294,6 +296,22 @@ describe('FirstConnectCard', () => {
     renderCard();
 
     expect(storeMocks.recordLaunch).toHaveBeenCalledWith('this-launch');
+  });
+
+  // The iOS tab bar draws Climbs behind Home at launch.
+  it('counts nothing while Climbs has not been opened, then counts once it is', () => {
+    focusCtrl.focused = false;
+    try {
+      const { rerender } = renderCard();
+      expect(storeMocks.recordLaunch).not.toHaveBeenCalled();
+
+      focusCtrl.focused = true;
+      // New props, so the memoised card renders again.
+      rerender(createElement(FirstConnectCard, { boardName: 'Opened', boardHasLights: true }));
+      expect(storeMocks.recordLaunch).toHaveBeenCalledExactlyOnceWith('this-launch');
+    } finally {
+      focusCtrl.focused = true;
+    }
   });
 
   it.each([

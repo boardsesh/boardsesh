@@ -1,9 +1,34 @@
 // The order the picker and onboarding list a climber's boards in, and which
 // boards a list leaves out. Pure, so the rules are unit-testable without
-// rendering. Which actions a card offers lives in `board-card-menu.ts`.
+// rendering. Which actions a card offers lives in `board-card-menu.ts`; whether
+// a picked one may still run is `itemAllows` here.
 
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { boardCardMenuAllows, type BoardCardManageAction } from './board-card-menu';
+import type { DiscoveryBoardItem } from './BoardDiscoveryCardView';
 import { boardIsOwnedBy } from './manage-items';
+
+/**
+ * Whether a card's managing row may run: the same rule the menu drew it with
+ * (`boardCardMenuAllows`), read from the item again when the row runs. Edit,
+ * remove from gym and delete follow the server's flags, so gym staff can run
+ * them on a board they follow; unfollow is for a board the viewer does not own.
+ */
+export function itemAllows(item: DiscoveryBoardItem, action: BoardCardManageAction): boolean {
+  return boardCardMenuAllows(
+    {
+      isPinned: item.isPinned === true,
+      offlineState: item.offlineState,
+      isViewerOwner: item.isViewerOwner,
+      isImport: item.sprayImport != null,
+      canEdit: item.canEdit,
+      canDelete: item.canDelete,
+      canRemoveFromGym: item.canRemoveFromGym,
+      gymName: item.gymName,
+    },
+    action,
+  );
+}
 
 /**
  * Viewer-owned boards first, followed boards after, each group keeping its

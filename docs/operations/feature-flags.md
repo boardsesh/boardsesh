@@ -414,8 +414,9 @@ diagnostic) applies on native. The whole surface lives in three files:
   `gym-arrival-kill` is a kill switch (read through `useGymArrivalEnabled`,
   unresolved = enabled, but nothing starts before the flags resolve) for gym
   arrival ([gym-arrival](../product/gym-arrival.md)): the Bluetooth scan when the
-  app opens or returns, and everything it leads to. On, a running scan stops at
-  once and what it found is taken down. It never asks for Bluetooth either way.
+  app opens or returns, the card on Home, the switch on the way into Climbs, and its
+  row under Settings › Board. On, a running scan stops at once, and what it found
+  and an Undo on screen are taken down. It never asks for Bluetooth either way.
   Three more kill switches cover the launch surfaces #5654 woke up. From 2.2.0
   until that fix, all of them sat behind a `ready` prop frozen at `false` under
   `DatabaseProvider` (expo-sqlite's memo'd provider never re-renders its

@@ -996,6 +996,17 @@
       "updateError": "Couldn't change “Help train hold finding”. Try again.",
       "loadError": "Couldn't load “Help train hold finding”. Close this screen and open it again."
     },
+    "gymArrival": {
+      "youAreAt": "You're at",
+      "youAreAtPlace": "You're at {{place}}",
+      "whichBoard": "Which board?",
+      "switch": "Switch",
+      "switchTo": "Switch to {{board}}",
+      "dismiss": "Stay on my board",
+      "switched": "Switched to {{board}}",
+      "switchedAt": "Switched to {{board}} at {{gym}}",
+      "undoTo": "Undo and go back to {{board}}"
+    },
     "friendBoards": {
       "shelfTitle": "Friends' boards",
       "seeAll": "See all",

@@ -23,6 +23,10 @@ const OWN_BUTTONS_ALLOWLIST = new Map<string, string>([
     'The Home card uses the row. The sign-in screen centres its button under the form, and the climb view is a one-line strip whose button already ends the line.',
   ],
   [
+    'src/components/gym-arrival/GymArrivalCardView.tsx',
+    'Switch shares the heading’s line, just before the ✕, so the card is as tall as its words. Under them, at a large text size or on a narrow phone, it uses the row.',
+  ],
+  [
     'src/components/gym-directory/GymLocationPrompt.tsx',
     'A centred placard on the gym map, like EmptyState. The LocationAskCard inside it uses the row.',
   ],

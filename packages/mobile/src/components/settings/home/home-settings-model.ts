@@ -33,7 +33,7 @@ export type HomeSettingsModelInput = {
 
 /**
  * Settings › Home, on the native form like Board and Climbs & grades: whether
- * the app opens on Climbs or Home; the sections with their switches and ↑/↓
+ * the app opens on Home or Climbs; the sections with their switches and ↑/↓
  * arrows (the one React Native row, #6480's exception, at Marco's ask; on
  * Android native switches with native arrow buttons instead); the feed, which stays
  * last; then Show all, Focused and Restore defaults.
@@ -44,11 +44,11 @@ export function buildHomeSettingsModel(input: HomeSettingsModelInput): MoreFormM
     sectionLayoutToggleRow(row, input.onSectionChange);
   // Disabled at the ends: the first can't go up, the last can't pass the feed.
   const movableRows = movableFormRows(t, input.movableSections, input.onSectionChange, { key: 'movableSections' });
-  // The tab names, so the choice reads exactly like the tab bar. Climbs first:
+  // The tab names, so the choice reads exactly like the tab bar. Home first:
   // it is the default.
   const startupOptions: (MoreOption & { key: StartupScreen })[] = [
-    { key: 'climbs', label: t('mobile.nav.climbs') },
     { key: 'home', label: t('mobile.nav.home') },
+    { key: 'climbs', label: t('mobile.nav.climbs') },
   ];
   return {
     sections: [

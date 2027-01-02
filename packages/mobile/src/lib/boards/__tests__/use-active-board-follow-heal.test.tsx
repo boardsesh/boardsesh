@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   storageReadFails: false,
   flagsResolved: true,
   healKilled: false,
+  boundBoardUuid: null as string | null,
 }));
 
 const spies = vi.hoisted(() => ({
@@ -46,6 +47,10 @@ vi.mock('../../preference-store', () => ({
     state.storage.set(key, value);
     return Promise.resolve();
   },
+}));
+vi.mock('../../gym-arrival/arrival-store', () => ({
+  isBoundByArrival: (userId: string | null, boardUuid: string | null) =>
+    userId === 'viewer-1' && boardUuid === state.boundBoardUuid,
 }));
 vi.mock('../../analytics', () => ({ track: spies.track }));
 
@@ -85,6 +90,7 @@ beforeEach(() => {
   state.storageReadFails = false;
   state.flagsResolved = true;
   state.healKilled = false;
+  state.boundBoardUuid = null;
   spies.fetchBoardByUuid.mockImplementation(() => Promise.resolve(makeBoard()));
   spies.followBoard.mockImplementation(() => Promise.resolve(true));
 });
@@ -100,6 +106,20 @@ describe('useActiveBoardFollowHeal', () => {
     expect(spies.followBoard).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'board-a' }));
     await waitFor(() => expect(state.storage.get(ACTIVE_BOARD_FOLLOW_HEAL_STORAGE_KEY)).toEqual(['viewer-1:board-a']));
     expect(spies.track).toHaveBeenCalledWith('Active Board Follow Healed', { boardType: 'kilter', hasGym: true });
+  });
+
+  it('never follows a board gym arrival switched them to, until they pick it themselves', async () => {
+    state.boundBoardUuid = 'board-a';
+    renderHook(() => useActiveBoardFollowHeal());
+    await settle();
+    expect(spies.fetchBoardByUuid).not.toHaveBeenCalled();
+    expect(state.storage.get(ACTIVE_BOARD_FOLLOW_HEAL_STORAGE_KEY)).toBeUndefined();
+    cleanup();
+
+    resetActiveBoardFollowHealForTests();
+    state.boundBoardUuid = null;
+    renderHook(() => useActiveBoardFollowHeal());
+    await waitFor(() => expect(spies.followBoard).toHaveBeenCalledOnce());
   });
 
   it('runs once per user and board, across launches', async () => {

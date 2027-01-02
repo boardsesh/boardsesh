@@ -67,6 +67,11 @@ export function getActiveBoardWriteGeneration(): number {
   return activeBoardWriteGeneration;
 }
 
+/** A board write is on its way to storage: a pick, a session join. What it writes is the newer choice. */
+export function hasPendingActiveBoardWrites(): boolean {
+  return activeBoardWritesPending > 0;
+}
+
 function beginActiveBoardWrite(): number {
   activeBoardWriteGeneration += 1;
   return activeBoardWriteGeneration;
@@ -197,6 +202,22 @@ export function useActiveBoard() {
     [queryClient, selectedQueryData, selectionGeneration],
   );
   return { ...query, data: isRolloutBlocked ? null : board, isRolloutBlocked, isBoardSelectionCurrent };
+}
+
+/**
+ * Returns what reads the active board this moment, for a caller that can't wait
+ * for a render: `useActiveBoard`'s answer, a write that was just made included.
+ */
+export function useReadActiveBoard(): () => UserBoard | null {
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const visibilityRef = useRef(isBoardConfigVisible);
+  visibilityRef.current = isBoardConfigVisible;
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    const cached = queryClient.getQueryData<UserBoard | null>(ACTIVE_BOARD_QUERY_KEY);
+    const board = cached ? currentActiveBoardProjection(cached) : null;
+    return board !== null && visibilityRef.current(board) ? board : null;
+  }, [queryClient]);
 }
 
 /**

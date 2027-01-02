@@ -97,6 +97,12 @@ export type AppSettings = VideoSettings & {
   offlineMode: boolean;
   autoConnectBle: boolean;
   /**
+   * "Switch boards when I'm at another gym": opening Climbs there changes the
+   * active board to the one the app found (docs/product/gym-arrival.md), or asks
+   * which. Off, the card still says so and its button still switches. On by default.
+   */
+  switchBoardsAtGyms: boolean;
+  /**
    * MoonBoard "V2" BLE feature: also light each active hold's firmware-defined
    * neighbour LED (typically the hold above), dimmer, alongside its role
    * colour. See `MOONBOARD_V2_ADDITIONAL_LED_PREFIX` in

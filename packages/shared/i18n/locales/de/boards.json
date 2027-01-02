@@ -996,6 +996,17 @@
       "updateError": "„Hilf beim Training der Grifferkennung“ konnte nicht geändert werden. Versuch es nochmal.",
       "loadError": "„Hilf beim Training der Grifferkennung“ konnte nicht geladen werden. Schließ diesen Bildschirm und öffne ihn nochmal."
     },
+    "gymArrival": {
+      "youAreAt": "Du bist hier",
+      "youAreAtPlace": "Du bist hier: {{place}}",
+      "whichBoard": "Welches Board?",
+      "switch": "Wechseln",
+      "switchTo": "Zu {{board}} wechseln",
+      "dismiss": "Bei meinem Board bleiben",
+      "switched": "Gewechselt zu {{board}}",
+      "switchedAt": "Gewechselt zu {{board}}, {{gym}}",
+      "undoTo": "Rückgängig machen und zurück zu {{board}}"
+    },
     "friendBoards": {
       "shelfTitle": "Boards von Freund*innen",
       "seeAll": "Alle ansehen",

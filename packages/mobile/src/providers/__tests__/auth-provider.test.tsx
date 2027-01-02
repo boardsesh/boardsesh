@@ -3554,25 +3554,25 @@ describe('native auth gate parity (this PR auto-OTAs to the store fleet)', () =>
 
     renderGate();
 
-    await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/climbs'));
+    await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/home'));
     expect(redirectMock).not.toHaveBeenCalledWith(next);
     expect(redirectMock).not.toHaveBeenCalledWith(expect.stringContaining('next='));
   });
 
   // #6289: a sign-in with nowhere of its own to go opens the start-up tab the
   // climber chose, like a launch does.
-  it('lands a sign-in on Home when the climber chose Home to start', async () => {
-    setSetting('startupScreen', 'home');
+  it('lands a sign-in on Climbs when the climber chose Climbs to start', async () => {
+    setSetting('startupScreen', 'climbs');
     try {
       getAuthTokenMock.mockResolvedValue('jwt-token');
       routerState.segments = ['auth', 'login'];
 
       renderGate();
 
-      await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/home'));
-      expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/climbs');
+      await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/climbs'));
+      expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/home');
     } finally {
-      setSetting('startupScreen', 'climbs');
+      setSetting('startupScreen', 'home');
     }
   });
 });

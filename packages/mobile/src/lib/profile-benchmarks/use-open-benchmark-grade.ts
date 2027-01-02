@@ -8,7 +8,9 @@ import { useSetBoardAngle } from '../boards/use-set-board-angle';
 import { setClimbSearchIntent } from '../climb-search-intent';
 import { reportError } from '../error-reporting';
 import { fetchAllMyBoards } from '../graphql/hooks/fetch-all-my-boards';
-import { useActiveBoard, useSetActiveBoard } from '../graphql/use-active-board';
+import { useActiveBoard } from '../graphql/use-active-board';
+import { usePickActiveBoard } from '../boards/use-pick-active-board';
+import { noteExplicitBoardPick } from '../gym-arrival/arrival-store';
 import { benchmarkSetupLabel, type BenchmarkGradeItem, type BenchmarkModel } from './benchmark-model';
 import { benchmarkGradeSearchIntent, boardForBenchmarkSetup } from './benchmark-grade-search';
 
@@ -23,7 +25,7 @@ export function useOpenBenchmarkGrade(model: BenchmarkModel | null): (row: Bench
   const router = useRouter();
   const { showToast } = useToast();
   const { data: activeBoard } = useActiveBoard();
-  const setActiveBoard = useSetActiveBoard();
+  const setActiveBoard = usePickActiveBoard();
   const setBoardAngle = useSetBoardAngle();
   const busyRef = useRef(false);
   const latest = useRef({ model, activeBoard: activeBoard ?? null });
@@ -55,6 +57,8 @@ export function useOpenBenchmarkGrade(model: BenchmarkModel | null): (row: Bench
             return;
           }
           if (active && board.uuid === active.uuid) {
+            // They chose to stay on this board, so Climbs must not open on another one.
+            noteExplicitBoardPick(active);
             if (active.angle !== board.angle) {
               await setBoardAngle(active, board.angle);
             }

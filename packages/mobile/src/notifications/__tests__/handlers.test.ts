@@ -239,9 +239,9 @@ describe('native import notification handlers', () => {
 
   // #6289: the start-up tab is for a plain launch. A tapped notification opens
   // where it points, over whichever tab the launch picked.
-  it('opens a tapped notification where it points with Home chosen to start', async () => {
+  it('opens a tapped notification where it points with Climbs chosen to start', async () => {
     const { setSetting } = await import('../../settings/hooks');
-    setSetting('startupScreen', 'home');
+    setSetting('startupScreen', 'climbs');
     try {
       mocks.lastResponse.mockReturnValue(response({ type: 'session_invite', sessionId: 'session' }));
       const { setupNotificationHandlers } = await import('../handlers');
@@ -250,7 +250,7 @@ describe('native import notification handlers', () => {
       expect(router.push).toHaveBeenCalledOnce();
       expect(router.push).toHaveBeenCalledWith({ pathname: '/(tabs)/queue', params: { sessionId: 'session' } });
     } finally {
-      setSetting('startupScreen', 'climbs');
+      setSetting('startupScreen', 'home');
     }
   });
 

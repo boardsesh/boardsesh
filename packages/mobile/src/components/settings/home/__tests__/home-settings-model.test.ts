@@ -7,7 +7,7 @@ const echo = (key: string, options?: Record<string, unknown>) => (options ? `${k
 function makeInput(overrides: Partial<HomeSettingsModelInput> = {}): HomeSettingsModelInput {
   return {
     t: echo,
-    startupScreen: 'climbs',
+    startupScreen: 'home',
     onStartupScreenChange: vi.fn(),
     movableSections: { kind: 'hosted', content: 'movable rows', height: 340 },
     fixedRows: [{ id: 'feed', label: 'Feed', description: 'Always last', visible: true, movable: false }],
@@ -43,25 +43,25 @@ describe('buildHomeSettingsModel', () => {
   });
 
   describe('the start-up tab', () => {
-    it('offers Climbs then Home under the tab names, with Climbs chosen by default', () => {
+    it('offers Home then Climbs under the tab names, with Home chosen by default', () => {
       const row = findRow(makeInput(), 'startupScreen');
       if (row.kind !== 'segmented') {
         throw new Error('startupScreen is not a segmented row');
       }
       expect(row.options).toEqual([
-        { key: 'climbs', label: 'mobile.nav.climbs' },
         { key: 'home', label: 'mobile.nav.home' },
+        { key: 'climbs', label: 'mobile.nav.climbs' },
       ]);
-      expect(row.selectedKey).toBe('climbs');
+      expect(row.selectedKey).toBe('home');
       expect(row.label).toBe('mobile.settings.startup.title');
     });
 
-    it('shows a stored Home choice', () => {
-      const row = findRow(makeInput({ startupScreen: 'home' }), 'startupScreen');
+    it('shows a stored Climbs choice', () => {
+      const row = findRow(makeInput({ startupScreen: 'climbs' }), 'startupScreen');
       if (row.kind !== 'segmented') {
         throw new Error('startupScreen is not a segmented row');
       }
-      expect(row.selectedKey).toBe('home');
+      expect(row.selectedKey).toBe('climbs');
     });
 
     it('says when it applies and what still opens elsewhere', () => {
@@ -76,10 +76,10 @@ describe('buildHomeSettingsModel', () => {
       if (row.kind !== 'segmented') {
         throw new Error('startupScreen is not a segmented row');
       }
-      row.onSelect('home');
+      row.onSelect('climbs');
       row.onSelect('profile');
       expect(onStartupScreenChange).toHaveBeenCalledTimes(1);
-      expect(onStartupScreenChange).toHaveBeenCalledWith('home');
+      expect(onStartupScreenChange).toHaveBeenCalledWith('climbs');
     });
   });
 

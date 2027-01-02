@@ -459,3 +459,17 @@ describe('useActiveBoard', () => {
     expect(await getStoredActiveBoard()).toMatchObject({ name: '', ownerId: null });
   });
 });
+
+describe('useReadActiveBoard', () => {
+  it('has a board as soon as it is written, before a render', async () => {
+    vi.resetModules();
+    const { useReadActiveBoard, useSetActiveBoard } = await import('../use-active-board');
+    const { result } = renderHook(() => ({ read: useReadActiveBoard(), write: useSetActiveBoard() }), {
+      wrapper: wrapper(),
+    });
+    const { read, write } = result.current;
+    expect(read()).toBeNull();
+    await write(otherBoard);
+    expect(read()).toMatchObject({ uuid: 'other-1', angle: 40 });
+  });
+});

@@ -40,7 +40,7 @@ import {
   resolveEffectiveWallSurface,
 } from '../../src/theme/size-class';
 
-// Select the start-up tab (Climbs unless the climber chose Home) on ordinary
+// Select the start-up tab (Home unless the climber chose Climbs) on ordinary
 // entry without reordering the native tabs. Read once, at module load, so a
 // change in Settings applies from the next start. Explicit routes keep their
 // destination; screenshot captures still start at Home.

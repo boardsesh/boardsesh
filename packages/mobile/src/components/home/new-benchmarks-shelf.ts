@@ -1,8 +1,8 @@
 import { isUnseen } from '@boardsesh/new-benchmarks';
 import type { NewBenchmarkClimb, NewBenchmarkShelf, NewBenchmarkShelfBoard } from '@boardsesh/graphql/operations';
 
-/** Three rows, then See all, like the projects shelf. */
-export const NEW_BENCHMARKS_SHELF_ROWS = 3;
+/** Ten climbs, then See all. */
+export const NEW_BENCHMARKS_SHELF_ROWS = 10;
 /** What the See all list asks for: the server's per-shelf cap. */
 export const NEW_BENCHMARKS_LIST_PER_BOARD = 50;
 
@@ -42,8 +42,8 @@ const termOf = (shelf: NewBenchmarkShelf) => (shelf.benchmarkTerm === 'verified'
  * What the Home shelf draws, or null when it draws nothing: no shelf, every
  * shelf already seen, or no climb on any of them.
  *
- * Several shelves (crew mode on boards that fit differently) share the three
- * rows in turn, the most recently used board first, so each board shows.
+ * Several shelves (crew mode on boards that fit differently) share the ten
+ * places in turn, the most recently used board first, so each board shows.
  * See all opens the same shelves in full (`buildNewBenchmarksListItems`).
  */
 export function buildNewBenchmarksShelf(

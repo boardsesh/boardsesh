@@ -24,6 +24,8 @@ export type ClimbsOnboarding = {
   gymPicks: ClimbsGymPicks;
   showRevealTip: boolean;
   showQuickActionsTip: boolean;
+  /** Whether the list rests at its top: the gym arrival card comes in above the rows only then. */
+  isListAtTop: () => boolean;
   /** The board reaches its lights over Bluetooth, so the first-connect card may offer them. */
   connectCardBoardHasLights: boolean;
   dismissRevealTip: () => void;
@@ -145,6 +147,7 @@ export function useClimbsOnboarding(
       gymPicks,
       showRevealTip,
       showQuickActionsTip,
+      isListAtTop: position.isAtTop,
       connectCardBoardHasLights,
       dismissRevealTip,
       dismissQuickActionsTip,
@@ -154,6 +157,7 @@ export function useClimbsOnboarding(
       gymPicks,
       showRevealTip,
       showQuickActionsTip,
+      position.isAtTop,
       connectCardBoardHasLights,
       dismissRevealTip,
       dismissQuickActionsTip,

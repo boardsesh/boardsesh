@@ -5,14 +5,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
 import type { FlashListProps } from '@shopify/flash-list';
 
-const listMounts = vi.hoisted(() => ({ count: 0 }));
+const listMounts = vi.hoisted(() => ({ count: 0, drag: (): void => {} }));
 vi.mock('react-native', () => ({
   StyleSheet: { create: <Styles,>(styles: Styles) => styles, absoluteFill: {} },
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  View: ({ children, testID, onTouchStart }: { children?: ReactNode; testID?: string; onTouchStart?: () => void }) =>
+    createElement('div', { 'data-testid': testID, onTouchStart }, children),
 }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: (props: FlashListProps<Climb>) => {
+    listMounts.drag = () => props.onScrollBeginDrag?.({} as never);
     useEffect(() => {
       listMounts.count++;
     }, []);
@@ -35,6 +37,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 
 import { ClimbsView } from '../ClimbsView';
+import { beginClimbsVisit, isClimbsTouched } from '../../../lib/gym-arrival/arrival-climbs-visit';
 import { ContentRenderObserverProvider } from '../../ContentRenderObserver';
 import { climbListThumbnailSize } from '../../climb-list-thumbnail-metrics';
 
@@ -108,5 +111,23 @@ describe('ClimbsView', () => {
     expect(rendered.queryByTestId('climb-list-placeholder-tint')).not.toBeNull();
     rendered.rerender(<ClimbsView {...props} placeholder={false} />);
     expect(rendered.queryByTestId('climb-list-placeholder-tint')).toBeNull();
+  });
+
+  // After either, gym arrival no longer changes the board under the climber.
+  it('tells gym arrival of a touch, and of a drag with no touch, and passes the drag on', () => {
+    const onScrollBeginDrag = vi.fn();
+    const rendered = render(
+      <ClimbsView
+        thumbnailSize={thumbnailSize}
+        listProps={{ data: [climb], renderItem: () => null, onScrollBeginDrag }}
+      />,
+    );
+    beginClimbsVisit();
+    fireEvent.touchStart(rendered.getByTestId('climbs-screen'));
+    expect(isClimbsTouched()).toBe(true);
+    beginClimbsVisit();
+    listMounts.drag();
+    expect(isClimbsTouched()).toBe(true);
+    expect(onScrollBeginDrag).toHaveBeenCalledOnce();
   });
 });

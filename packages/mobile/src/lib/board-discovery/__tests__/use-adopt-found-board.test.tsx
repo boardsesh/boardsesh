@@ -268,6 +268,20 @@ describe('useAdoptFoundBoard', () => {
   });
 });
 
+describe('a quiet follow', () => {
+  it('follows with no toast, and still reports a failure', async () => {
+    const { result } = renderHook(() => useAdoptFoundBoard({ quiet: true }));
+    const board = makeBoard();
+    await result.current(board);
+    expect(spies.mutate).toHaveBeenCalledWith(board);
+    const failure = new Error('no signal');
+    spies.followOptions?.onFollowed?.(board);
+    spies.followOptions?.onFollowError?.(board, failure);
+    expect(spies.showToast).not.toHaveBeenCalled();
+    expect(spies.reportError).toHaveBeenCalledWith(failure);
+  });
+});
+
 describe('useWillFollowFoundBoard', () => {
   it('agrees with adoption about whether a pick follows the board', () => {
     const { result } = renderHook(() => useWillFollowFoundBoard());

@@ -19,6 +19,9 @@ vi.mock('../../onboarding/OnboardingTipBanner', () => ({
   OnboardingTipBanner: ({ text }: { text: string }) => createElement('div', { 'data-testid': 'tip' }, text),
 }));
 vi.mock('../../spray-wall/SprayWallArchivedBanner', () => ({ SprayWallArchivedBanner: () => null }));
+vi.mock('../../gym-arrival/ClimbsArrivalCard', () => ({
+  ClimbsArrivalCard: () => createElement('div', { 'data-testid': 'gym-arrival-card' }),
+}));
 vi.mock('../ClimbsGymPicksShelf', () => ({
   ClimbsGymPicksShelf: ({ picks }: { picks: readonly unknown[] }) =>
     createElement('div', { 'data-testid': 'gym-picks-shelf' }, `${picks.length} picks`),
@@ -63,6 +66,7 @@ function onboarding(
       onOpenPick: vi.fn(),
       onDismiss: vi.fn(),
     },
+    isListAtTop: () => true,
     showRevealTip: false,
     showQuickActionsTip: false,
     connectCardBoardHasLights: true,
@@ -94,13 +98,13 @@ describe('ClimbsListHeaderCards', () => {
     expect(screen.queryByTestId('first-connect-card')).toBeNull();
   });
 
-  it('draws both shelves when both are due, Climb later first', () => {
+  it('draws the gym arrival card first, then both shelves when both are due, Climb later first', () => {
     const { container } = renderCards({
       board: board('gym-1'),
       onboarding: onboarding({ climbLaterShelf: true, shelf: true }),
     });
     const shown = [...container.querySelectorAll('[data-testid]')].map((node) => node.getAttribute('data-testid'));
-    expect(shown).toEqual(['climb-later-shelf', 'gym-picks-shelf']);
+    expect(shown).toEqual(['gym-arrival-card', 'climb-later-shelf', 'gym-picks-shelf']);
   });
 
   it('does not mount the first-connect card while the Climb later shelf may still turn up', () => {

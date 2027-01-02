@@ -130,6 +130,8 @@ vi.mock('../../../components/PressableSurface', () => ({
   PressableSurface: (pressable: { children?: ReactNode; onPress: () => void; testID?: string }) =>
     createElement('button', { onClick: pressable.onPress, 'data-testid': pressable.testID }, pressable.children),
 }));
+vi.mock('../../../components/gym-arrival/HomeArrivalCard', () => ({ HomeArrivalCard: () => null }));
+vi.mock('../../../components/gym-arrival/ArrivalPickerHost', () => ({ ArrivalPickerHost: () => null }));
 vi.mock('../../../components/home/HomeNotices', () => ({ HomeNotices: () => null }));
 vi.mock('../../../components/home/FreshBetaGate', () => ({
   FreshBetaGate: (props: unknown) => void recorded.gateProps.push(props),
@@ -146,9 +148,6 @@ vi.mock('../../../components/feed/HomeTopChrome', () => ({
 }));
 vi.mock('../../../components/home/board-pill/HomeBoardPill', () => ({
   HomeBoardPill: () => createElement('div', { 'data-testid': 'board-pill' }),
-}));
-vi.mock('../../../components/home/board-switcher/HomeBoardSwitcher', () => ({
-  HomeBoardSwitcher: () => createElement('div', { 'data-testid': 'board-switcher' }),
 }));
 vi.mock('../../../components/OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../../components/home/HomeCustomizeSheet', () => ({

@@ -9,6 +9,10 @@
 // controls rewrite the active board for an ANGLE change, which is not a board
 // open. Watching the active board's UUID catches every real switch and nothing
 // else: an angle rewrite keeps the same uuid.
+//
+// One switch is no open: the app changing the board by itself at another gym
+// (docs/product/gym-arrival.md). Nobody asked for that board, and Undo could not
+// take the record back.
 
 import { useEffect } from 'react';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
@@ -16,6 +20,7 @@ import { useRecordBoardOpened } from '../../lib/graphql/hooks';
 import { useAuth } from '../../providers/auth-provider';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { boardUuidOrNull } from '../../lib/boards/board-identity';
+import { isBoundByArrival } from '../../lib/gym-arrival/arrival-store';
 
 /**
  * The last (user, board) pair recorded, at module scope rather than in a ref.
@@ -56,6 +61,11 @@ export function BoardOpenRecorder(): null {
       return;
     }
     if (!isAuthenticated || userId == null) {
+      return;
+    }
+    // The key stays as it was, so Undo back to the last board is no open either. If
+    // they pick this board after all, the next launch on it records it.
+    if (isBoundByArrival(userId, boardUuid)) {
       return;
     }
     // Screenshot builds drive the active board themselves to stage captures.

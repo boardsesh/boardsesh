@@ -167,7 +167,6 @@ describe('a MoonBoard box near home, beside a gym that lists one MoonBoard', () 
       visit: null,
       undone: [],
       pickedThisOpening: false,
-      climbsListTouched: false,
     });
   const homeAt = (pin: { latitude: number | null; longitude: number | null }, boardType = 'moonboard') =>
     testBoard('home', { ...NO_GYM, ...pin }, { boardType });
@@ -214,7 +213,6 @@ describe('a MoonBoard box near a place with one MoonBoard', () => {
       visit: null,
       undone: [],
       pickedThisOpening: false,
-      climbsListTouched: false,
     });
   }
   const visible = () => true;

@@ -57,7 +57,6 @@ function decide({ heard = [], gps: position, wifi, ...overrides }: Overrides): A
     visit: null,
     undone: [],
     pickedThisOpening: false,
-    climbsListTouched: false,
     ...overrides,
   });
 }
@@ -219,7 +218,6 @@ describe('the trimmed active board of a cold start', () => {
         visit: null,
         undone: [],
         pickedThisOpening: false,
-        climbsListTouched: false,
       }),
     ).toMatchObject({ outcome: 'none', reason: 'board_loading' });
   });
@@ -342,16 +340,6 @@ describe('default 1: what the climber said holds for the visit', () => {
       outcome: 'none',
       reason: 'picked',
       place: { gymUuid: 'gym-b' },
-    });
-  });
-});
-
-describe('default 4: a Climbs list already in use', () => {
-  it('gets the card instead of a switch or a question', () => {
-    expect(decide({ heard: [heardBoard(boardAtB)], climbsListTouched: true })).toMatchObject({ outcome: 'card' });
-    expect(decide({ heard: [heardBoard(boardAtB), heardBoard(secondAtB)], climbsListTouched: true })).toMatchObject({
-      outcome: 'card',
-      boards: [boardAtB, secondAtB],
     });
   });
 });

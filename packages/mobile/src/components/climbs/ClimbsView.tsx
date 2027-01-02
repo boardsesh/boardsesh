@@ -9,9 +9,11 @@ import {
 } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type { Climb } from '@boardsesh/shared-schema';
+import { noteClimbsTouched } from '../../lib/gym-arrival/arrival-climbs-visit';
 import { NudgeViewport, useNudgeViewport } from '../../lib/offline-nudges/nudge-viewport';
 import { useTheme } from '../../providers/theme-provider';
 import { ContentRenderMarker } from '../ContentRenderObserver';
+import { homeTouchHandlers } from '../home/home-touch';
 import { ClimbListThumbnailSizeContext, type ClimbListThumbnailSize } from '../climb-list-thumbnail-metrics';
 
 export type ClimbsViewProps = {
@@ -27,6 +29,15 @@ export type ClimbsViewProps = {
   /** Controller-owned scroll reset and optional render prewarming. */
   listReset?: ReactNode;
   listEffects?: ReactNode;
+};
+
+/** They only listen. Once the list is in use, gym arrival no longer changes the board under it. */
+const touchHandlers = {
+  ...homeTouchHandlers,
+  onTouchStart: () => {
+    homeTouchHandlers.onTouchStart();
+    noteClimbsTouched();
+  },
 };
 
 /**
@@ -48,7 +59,15 @@ export function ClimbsView({
   const { systemColors } = useTheme();
   const clipRef = useRef<React.ComponentRef<typeof View>>(null);
   const viewport = useNudgeViewport(clipRef);
-  const { onScroll } = listProps;
+  const { onScroll, onScrollBeginDrag } = listProps;
+  // A trackpad or a mouse wheel scrolls without a touch.
+  const handleScrollBeginDrag = useCallback<NonNullable<FlashListProps<Climb>['onScrollBeginDrag']>>(
+    (event) => {
+      noteClimbsTouched();
+      onScrollBeginDrag?.(event);
+    },
+    [onScrollBeginDrag],
+  );
   // Only an empty list can host the catalog offer. Leave row scrolling untouched.
   const isEmpty = !listProps.data?.length;
   const onEmptyLayout = useCallback(
@@ -66,7 +85,11 @@ export function ClimbsView({
     [onScroll, viewport],
   );
   return (
-    <View testID="climbs-screen" style={[styles.container, { backgroundColor: systemColors.background }]}>
+    <View
+      testID="climbs-screen"
+      style={[styles.container, { backgroundColor: systemColors.background }]}
+      {...touchHandlers}
+    >
       <ContentRenderMarker route="/climbs" count={listProps.data?.length ?? 0} />
       <View
         ref={clipRef}
@@ -84,6 +107,7 @@ export function ClimbsView({
               testID="climb-list"
               {...listProps}
               onScroll={isEmpty ? onEmptyScroll : onScroll}
+              onScrollBeginDrag={handleScrollBeginDrag}
             />
           </NudgeViewport.Provider>
           {listEffects}

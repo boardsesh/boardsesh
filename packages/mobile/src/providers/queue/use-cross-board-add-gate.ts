@@ -6,7 +6,7 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { boardLooselyMatches } from '../../lib/boards/board-matches';
-import { useSetActiveBoard } from '../../lib/graphql/use-active-board';
+import { usePickActiveBoard } from '../../lib/boards/use-pick-active-board';
 import { myBoardsQueryKey } from '../../lib/graphql/query-keys';
 import type { GetMyBoardsQueryResponse } from '../../lib/graphql/operations';
 import { track } from '../../lib/analytics';
@@ -62,7 +62,7 @@ export function useCrossBoardAddGate(): (request: CrossBoardAddRequest) => Promi
   const { t } = useTranslation('climbs');
   const choose = useChoose();
   const { showToast } = useToast();
-  const setActiveBoard = useSetActiveBoard();
+  const setActiveBoard = usePickActiveBoard();
   const queryClient = useQueryClient();
   const inFlightRef = useRef<Map<string, Promise<CrossBoardAddResult>>>(new Map());
 

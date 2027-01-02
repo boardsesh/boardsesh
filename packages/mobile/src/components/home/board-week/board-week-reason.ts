@@ -5,7 +5,8 @@ type Reason = WeekOnBoardClimbResult['reason'];
 type Step = WeekOnBoardListResult['step'];
 type Translate = TFunction<'feed'>;
 
-const NAMES_SHOWN = 3;
+/** All a card's one line has room for, and all VoiceOver reads out before the rest become a number. */
+const NAMES = { drawn: 1, spoken: 3 } as const;
 
 /**
  * How often the climb was climbed. `countKind` says what was counted: our climbers, or ascents from
@@ -34,16 +35,20 @@ function countWords({ isNew, countKind, count, isSetterFollowed }: Reason, step:
 
 /**
  * Who the climber follows that logged it, a send or a try: the server does not say which, and `sends` counts
- * everybody's, so the words hold for both. Three by name, the rest in a number.
+ * everybody's, so the words hold for both. The first by name, the rest in a number.
  */
-function followedWords({ followedClimberCount, followedClimbers }: Reason, t: Translate): string | null {
+function followedWords(
+  { followedClimberCount, followedClimbers }: Reason,
+  namesShown: number,
+  t: Translate,
+): string | null {
   if (followedClimberCount <= 0) {
     return null;
   }
   const names = followedClimbers
     .map(({ displayName }) => displayName?.trim())
     .filter((name): name is string => !!name)
-    .slice(0, NAMES_SHOWN);
+    .slice(0, namesShown);
   if (names.length === 0) {
     return t('mobile.home.sections.boardWeek.followedUnnamed', { count: followedClimberCount });
   }
@@ -53,10 +58,11 @@ function followedWords({ followedClimberCount, followedClimbers }: Reason, t: Tr
 }
 
 /**
- * Why a climb is on the list. `spoken` is all of it: the count, and who logged it. `short` is the one line a card
- * has room for: the climbers they follow by name when there are any, or else the count.
+ * Why a climb is on the list. `spoken` is all of it: the count over which days, the usual count, and who logged it.
+ * `drawn` is the one line a card has room for: "Sam +1 logged it" when they follow somebody who did, else
+ * "7 climbers".
  */
-export function boardWeekReason(reason: Reason, step: Step, t: Translate): { short: string; spoken: string[] } {
+export function boardWeekReason(reason: Reason, step: Step, t: Translate): { drawn: string; spoken: string[] } {
   const usual = reason.usualCount == null ? 0 : Math.round(reason.usualCount);
   const counts = [
     countWords(reason, step, t),
@@ -68,8 +74,17 @@ export function boardWeekReason(reason: Reason, step: Step, t: Translate): { sho
   ]
     .filter(Boolean)
     .join(' · ');
-  const followed = followedWords(reason, t);
-  return { short: followed ?? counts, spoken: followed ? [counts, followed] : [counts] };
+  const followed = followedWords(reason, NAMES.spoken, t);
+  const climbed = reason.countKind === 'ASCENTS' ? 'ascents' : 'climbers';
+  // The section is called This week, so only a count over longer says over how long.
+  const total =
+    !reason.isNew && step === 'WEEK_AT_LEVEL'
+      ? t(`mobile.home.sections.boardWeek.${climbed}`, { count: reason.count })
+      : countWords(reason, step, t);
+  return {
+    drawn: followedWords(reason, NAMES.drawn, t) ?? total,
+    spoken: followed ? [counts, followed] : [counts],
+  };
 }
 
 export function boardWeekTagLabel(tag: Reason['tag'], t: Translate): string | null {

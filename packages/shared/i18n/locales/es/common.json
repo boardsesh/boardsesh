@@ -604,6 +604,10 @@
           "gridLabels": "Letras y números de la cuadrícula",
           "footer": "Muestra de la A a la K y los números de fila alrededor del plafón, para que puedas nombrar presas como F5."
         },
+        "gymArrival": {
+          "title": "Cambiar de plafón cuando esté en otro rocódromo",
+          "footer": "Al abrir Bloques pasas al plafón de ese rocódromo. Si lo desactivas, Inicio solo te dice dónde estás."
+        },
         "gpuAcceleration": {
           "title": "Aceleración por GPU",
           "description": "Dibuja las presas iluminadas con el chip gráfico del móvil. Desactívala si el plafón parpadea o va a tirones."

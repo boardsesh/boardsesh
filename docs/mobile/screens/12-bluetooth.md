@@ -240,7 +240,8 @@ itself is unchanged.
 
 **The scan on app open.** When the app opens or returns, a signed-in climber's
 phone listens for up to 15 s and works out which gym they are at
-([gym-arrival](../../product/gym-arrival.md)). Nothing on screen shows it. It is
+([gym-arrival](../../product/gym-arrival.md)). Nothing on screen shows the scan; what it
+finds can show a card on Home and change the board on the way into Climbs. It is
 `useBoardScan` with the trigger `app_open`, which never asks for Bluetooth
 (`read-silent-scan-permission.ts`) and never says Bluetooth is off. On Android it
 listens in balanced mode, a quarter of the time, where a scan somebody waits on

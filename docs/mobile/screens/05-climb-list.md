@@ -13,6 +13,10 @@ under `packages/mobile/src/hooks/climbs/`:
 - Activation captures the selected search for subsequent player pages; onboarding, analytics,
   and prewarming each own their external synchronization separately.
 
+The [gym arrival](../../product/gym-arrival.md) card can stand above the list, first in
+`ClimbsListHeaderCards`. An untouched list may get another board instead, so what counts as
+using it must call `noteClimbsTouched()`. Touches, drags, the search text and the filters do.
+
 `useDebouncedSearchName` and `useGradeDisclosure` are also used by `useClimbFilterSession`,
 which serves playlist and setter screens. Callers retain their policies: Climbs persists grade-row
 visibility and flushes pending names on dismissal; playlist screens keep local visibility and

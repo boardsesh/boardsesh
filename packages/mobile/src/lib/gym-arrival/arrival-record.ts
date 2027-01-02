@@ -1,6 +1,7 @@
-// What the phone keeps of one climber's arrivals: the visit, and the switches
-// they undid. Stamped with whose it is, so a record the next account finds is
-// nobody's. Pure: reading and writing it is the store's (arrival-store.ts).
+// What the phone keeps of one climber's arrivals: the visit, the switches they
+// undid, and the board the app put them on. Stamped with whose it is, so a record
+// the next account finds is nobody's. Pure: reading and writing it is the store's
+// (arrival-store.ts).
 
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ArrivalPlace } from './arrival-place';
@@ -14,6 +15,11 @@ export type ArrivalRecord = {
   visit: ArrivalVisit | null;
   /** Oldest first. */
   undone: readonly UndonePair[];
+  /**
+   * The board the app last put them on by itself, until they pick one. They never
+   * chose it, so nothing may follow it for them or count it as opened.
+   */
+  boundBoardUuid: string | null;
 };
 
 /** The oldest go beyond this many. */
@@ -100,7 +106,12 @@ export function parseArrivalRecord(stored: string | undefined): ArrivalRecord | 
     const parsed: unknown = JSON.parse(stored);
     const userId = isRecord(parsed) ? stringOrNull(parsed.userId) : null;
     return isRecord(parsed) && userId !== null
-      ? { userId, visit: parseVisit(parsed.visit), undone: parseUndone(parsed.undone) }
+      ? {
+          userId,
+          visit: parseVisit(parsed.visit),
+          undone: parseUndone(parsed.undone),
+          boundBoardUuid: stringOrNull(parsed.boundBoardUuid),
+        }
       : null;
   } catch {
     return null;
@@ -108,10 +119,11 @@ export function parseArrivalRecord(stored: string | undefined): ArrivalRecord | 
 }
 
 /** Without the gym's name: that is the card's only, and never leaves memory. */
-export function serializeArrivalRecord({ userId, visit, undone }: ArrivalRecord): string {
+export function serializeArrivalRecord({ userId, visit, undone, boundBoardUuid }: ArrivalRecord): string {
   return JSON.stringify({
     userId,
     visit: visit === null ? null : { ...visit, place: { ...visit.place, gymName: null } },
     undone,
+    boundBoardUuid,
   });
 }

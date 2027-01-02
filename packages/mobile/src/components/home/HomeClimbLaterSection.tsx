@@ -13,11 +13,13 @@ import { smartPlaylistHref } from '../../lib/smart-playlists';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import type { ClimbArtThumbnail } from '../ClimbArtCard';
 import { ShelfSection } from '../ShelfHeader';
-import { HomeClimbCards, type HomeClimbCard } from './HomeClimbCards';
+import { ClimbPoster } from './cards/ClimbPoster';
+import type { HomeCardClimb } from './cards/home-card-climb';
+import { HomeCardShelf } from './cards/HomeCardShelf';
 import { useClimbLaterShelf, type ClimbLaterShelf, type ClimbLaterShelfRow } from './use-climb-later-shelf';
 
 /**
- * "Climb later" (#6002): the three climbs saved last that are not sent yet, on any
+ * "Climb later" (#6002): the climbs saved last that are not sent yet, on any
  * board, one tap from the player. Draws nothing until there is one, and nothing
  * while signed out or on a server without the list.
  */
@@ -56,7 +58,7 @@ export const HomeClimbLaterSection = memo(function HomeClimbLaterSection({
   ) : null;
 });
 
-type ResolveGrade = (climb: ClimbLaterShelfRow['climb'], boardName: string) => { label: string; color?: string | null };
+type ResolveGrade = (climb: ClimbLaterShelfRow['climb'], boardName: string) => { label: string };
 
 export const HomeClimbLaterSectionView = memo(function HomeClimbLaterSectionView({
   shelf,
@@ -98,52 +100,61 @@ export const HomeClimbLaterSectionView = memo(function HomeClimbLaterSectionView
     },
     [rows, onOpenClimb],
   );
+  const renderCard = useCallback(
+    ({ climb, accessibilityLabel, testID }: SavedClimbCard, position: number) => (
+      <ClimbPoster
+        climb={climb}
+        accessibilityLabel={accessibilityLabel}
+        position={position}
+        onOpen={openAt}
+        testID={testID}
+        Thumbnail={Thumbnail}
+      />
+    ),
+    [openAt, Thumbnail],
+  );
   return (
     <ShelfSection title={title} action={action} testID="home-section-climb-later">
-      {cards.length > 0 ? <HomeClimbCards cards={cards} size="compact" onOpen={openAt} Thumbnail={Thumbnail} /> : null}
+      {cards.length > 0 ? <HomeCardShelf items={cards} keyOf={keyOfCard} renderCard={renderCard} /> : null}
     </ShelfSection>
   );
 });
 
-function useSavedClimbCards(rows: readonly ClimbLaterShelfRow[], resolveGrade: ResolveGrade): HomeClimbCard[] {
+type SavedClimbCard = { key: string; climb: HomeCardClimb; accessibilityLabel: string; testID: string };
+const keyOfCard = ({ key }: SavedClimbCard) => key;
+
+/** The card draws the board and the name. Its grade, its board and the angle it was saved at are read out. */
+function useSavedClimbCards(rows: readonly ClimbLaterShelfRow[], resolveGrade: ResolveGrade): SavedClimbCard[] {
   const { t } = useTranslation(['playlists', 'climbs']);
   const { t: tBoards } = useTranslation('boards');
-  return useMemo(() => {
-    const labelled = rows.map((row) => ({
-      ...row,
-      boardLabel: formatRenderBoardLabel(row.board, tBoards('mobile.boardDetail.spray.kind')),
-    }));
-    // Every card names its board once they are not all the same, or none does.
-    const hasSeveralBoards = new Set(labelled.map(({ boardLabel }) => boardLabel)).size > 1;
-    return labelled.map(({ climb, board, savedAngle, boardLabel }) => {
-      const { label: grade, color } = resolveGrade(climb, board.boardName);
-      // The grade can come from another angle than the one the climb opens at.
-      const gradeAngle = climb.statsAngle != null && climb.statsAngle !== board.angle ? climb.statsAngle : null;
-      const gradeAt =
-        grade && gradeAngle !== null ? t('climbs:mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
-      const savedText =
-        savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle });
-      // The climbers' own board is at the angle they saved it at: every card would repeat it.
-      const isSavedAngleNews = hasSeveralBoards || savedAngle !== board.angle;
-      return {
-        key: `${climb.boardType}:${climb.uuid}`,
-        climbUuid: climb.uuid,
-        name: climb.name,
-        frames: climb.frames,
-        board: {
-          boardName: toBoardName(board.boardName),
-          layoutId: board.layoutId,
-          sizeId: board.sizeId,
-          setIds: board.setIds,
-        },
-        grade: grade || null,
-        gradeColor: color ?? undefined,
-        detail: [gradeAt, hasSeveralBoards ? boardLabel : null, isSavedAngleNews ? savedText : null].filter(
-          (line): line is string => !!line,
-        ),
-        accessibilityLabel: [climb.name, grade, gradeAt, boardLabel, savedText].filter(Boolean).join(', '),
-        testID: `home-climb-later-${climb.uuid}`,
-      };
-    });
-  }, [rows, resolveGrade, t, tBoards]);
+  return useMemo(
+    () =>
+      rows.map(({ climb, board, savedAngle }) => {
+        const { label: grade } = resolveGrade(climb, board.boardName);
+        // The grade can come from another angle than the one the climb opens at.
+        const gradeAngle = climb.statsAngle != null && climb.statsAngle !== board.angle ? climb.statsAngle : null;
+        const gradeAt =
+          grade && gradeAngle !== null ? t('climbs:mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : null;
+        const savedAt =
+          savedAngle === null ? null : t('playlists:library.smart.climbLater.savedAt', { angle: savedAngle });
+        const boardLabel = formatRenderBoardLabel(board, tBoards('mobile.boardDetail.spray.kind'));
+        return {
+          key: `${climb.boardType}:${climb.uuid}`,
+          climb: {
+            climbUuid: climb.uuid,
+            name: climb.name,
+            frames: climb.frames,
+            board: {
+              boardName: toBoardName(board.boardName),
+              layoutId: board.layoutId,
+              sizeId: board.sizeId,
+              setIds: board.setIds,
+            },
+          },
+          accessibilityLabel: [climb.name, grade, gradeAt, boardLabel, savedAt].filter(Boolean).join(', '),
+          testID: `home-climb-later-${climb.uuid}`,
+        };
+      }),
+    [rows, resolveGrade, t, tBoards],
+  );
 }

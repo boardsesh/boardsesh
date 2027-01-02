@@ -44,7 +44,6 @@ function decide({
     visit: null,
     undone: [],
     pickedThisOpening: false,
-    climbsListTouched: false,
   });
 }
 

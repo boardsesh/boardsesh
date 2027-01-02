@@ -108,10 +108,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
   I18nextProvider: passthrough,
 }));
-vi.mock('../use-story-sheet-visible', () => ({ useStorySheetVisible: () => true }));
 // A story that draws another locale clones the app's instance.
 vi.mock('../../../lib/i18n', () => ({ i18n: { cloneInstance: () => ({}) } }));
 vi.mock('@shopify/flash-list', () => ({
+  useMappingHelper: () => ({ getMappingKey: (_itemKey: string, index: number) => index }),
   FlashList: ({
     data,
     renderItem,
@@ -140,12 +140,6 @@ vi.mock('../../../hooks/use-bottom-accessory', () => ({
   useNativeTabBar: () => false,
 }));
 vi.mock('../../../components/Icon', () => ({ Icon: () => null }));
-vi.mock('../../../components/ModalSheet', () => ({
-  ModalSheet: ({ header, children }: Children & { header?: ReactNode }) => createElement('div', null, header, children),
-}));
-vi.mock('../../../components/sheet-presentation', async () => ({
-  BottomSheetFlatList: (await import('react-native')).FlatList,
-}));
 vi.mock('../../../components/PressableSurface', () => ({ PressableSurface: passthrough }));
 vi.mock('../../../components/ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
 vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));
@@ -171,18 +165,25 @@ vi.mock('../../../components/feed/HomeNativeBarView', () => ({ HomeNativeBarView
 vi.mock('../../../components/feed/HomeTopChromeView', () => ({ HomeTopChromeView: () => null }));
 // Board art and the scenes of other screens, with their gestures and GPU.
 vi.mock('../StoryClimbRow', () => ({ StoryClimbArtObserverProvider: passthrough, StoryClimbThumbnail: () => null }));
+vi.mock('../../../components/climbs/Climbs.stories', () => ({
+  ClimbsStory: ({ listHeader }: { listHeader?: ReactElement }) => createElement('div', null, listHeader),
+}));
+vi.mock('../../../components/UndoSnackbar', () => ({
+  UndoSnackbar: ({ message }: { message: string }) => createElement('div', null, message),
+}));
 vi.mock('../VideoPageScene', () => ({ useAllThere: () => () => {} }));
+vi.mock('../../../components/FrostedBokeh', () => ({ FrostedBokeh: () => null }));
 vi.mock('../../../components/boards/BoardThumbnail', () => ({ BoardThumbnail: () => null }));
 vi.mock('../use-story-photos', () => ({ useStoryPhotos: () => [] }));
 
 import { StoryBottomChromeMetricsProvider } from '../StoryBottomChromeMetrics';
 
-const homeDir = join(__dirname, '../../../components/home');
-const storyPaths = globSync('**/*.stories.tsx', { cwd: homeDir }).sort();
+const componentsDir = join(__dirname, '../../../components');
+const storyPaths = globSync('{home,gym-arrival}/**/*.stories.tsx', { cwd: componentsDir }).sort();
 const registry = buildStoryRegistry(
   await Promise.all(
     storyPaths.map(async (path) => {
-      const loaded = (await import(join(homeDir, path))) as { default: StoryModule };
+      const loaded = (await import(join(componentsDir, path))) as { default: StoryModule };
       return { path, module: loaded.default };
     }),
   ),
@@ -191,7 +192,7 @@ const registry = buildStoryRegistry(
 afterEach(cleanup);
 
 it('finds the Home stories', () => {
-  expect(storyPaths).toEqual(expect.arrayContaining(['Home.stories.tsx', 'HomeBoardWeek.stories.tsx']));
+  expect(storyPaths).toEqual(expect.arrayContaining(['gym-arrival/GymArrival.stories.tsx', 'home/Home.stories.tsx']));
 });
 
 it.each(registry.map((entry) => [entry.id, entry] as const))('%s renders', (_id, entry) => {

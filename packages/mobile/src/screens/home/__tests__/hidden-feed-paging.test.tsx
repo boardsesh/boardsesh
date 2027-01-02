@@ -21,7 +21,8 @@ vi.mock('expo-router', () => {
     },
   };
 });
-vi.mock('../../../components/home/board-switcher/HomeBoardSwitcher', () => ({ HomeBoardSwitcher: () => null }));
+vi.mock('../../../components/gym-arrival/HomeArrivalCard', () => ({ HomeArrivalCard: () => null }));
+vi.mock('../../../components/gym-arrival/ArrivalPickerHost', () => ({ ArrivalPickerHost: () => null }));
 vi.mock('../../../components/home/HomeView', () => ({
   HomeView: (props: { handleEndReached: () => void; loadNextPage: () => void }) => {
     list.reachEnd = props.handleEndReached;

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useSetActiveBoard } from '../graphql/use-active-board';
+import { usePickActiveBoard } from './use-pick-active-board';
 import { useAdoptFoundBoard, useWillFollowFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { useToast } from '../../providers/toast-provider';
 import { hapticSelection } from '../haptics';
@@ -42,13 +43,14 @@ export type BoardPickSource =
   | 'friends';
 
 /**
- * The picker section the board sat in, as drawn: At {gym}, the one board
- * heard somewhere else ('hero'), Your boards, Near you, the offline list, or
- * the gym map. Analytics only, beside `pickSource`, which names the list the
+ * The picker section the board sat in, as drawn: the row of a gym's boards it
+ * leads with ('gym_row'), At {gym}, the one board heard somewhere else ('hero'),
+ * Your boards, Near you, the offline list, or the gym map. Analytics only, beside `pickSource`, which names the list the
  * board came from rather than where it was drawn. 'place_card' is the
  * full-screen gym map's card for one gym (#8961).
  */
 export type BoardPickSection =
+  | 'gym_row'
   | 'at_gym'
   | 'hero'
   | 'your_boards'
@@ -150,12 +152,21 @@ export type ActivateBoardOptions = {
    * and adoption never follows a private board (`shouldFollowBoard`).
    */
   adopt?: boolean;
+  /**
+   * False where the app worked the board out and the climber did not choose it:
+   * gym arrival may still move them to the board they are standing at.
+   */
+  isPick?: boolean;
+  /** Whether adopting may ask "Download X?". Off in a session, where the question would interrupt. */
+  offersDownload?: boolean;
 };
 
 /**
  * Returns the bind action. It persists the board FIRST and only navigates once
  * that write succeeds — a failed write must not strand the climber on a board
  * that won't survive the next cold start.
+ *
+ * Resolves to whether the board was bound: false when the write failed or gave way to a newer pick.
  */
 export function useActivateBoard({
   source,
@@ -167,20 +178,24 @@ export function useActivateBoard({
   haptic = true,
   recognizesHeldBox = true,
   adopt = true,
+  isPick = true,
+  offersDownload = true,
 }: ActivateBoardOptions) {
   const router = useRouter();
   const { t } = useTranslation('boards');
   const { showToast } = useToast();
-  const setActiveBoard = useSetActiveBoard();
+  const pickActiveBoard = usePickActiveBoard();
+  const bindActiveBoard = useSetActiveBoard();
+  const setActiveBoard = isPick ? pickActiveBoard : bindActiveBoard;
   // No "Download X?" on the onboarding bind: the onboarding step makes its own
   // offer in `onBound`, and a second dialog on Climbs would be the first thing a
   // newcomer sees after picking their board. The follow still happens.
-  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: source !== 'onboarding' });
+  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: source !== 'onboarding' && offersDownload });
   const willFollowFoundBoard = useWillFollowFoundBoard();
   const shouldShowLink = useOnboardingLinkOffer(source === 'onboarding');
 
   return useCallback(
-    async (board: UserBoard, pick?: ActivateBoardPick) => {
+    async (board: UserBoard, pick?: ActivateBoardPick): Promise<boolean> => {
       if (haptic) {
         hapticSelection();
       }
@@ -188,7 +203,7 @@ export function useActivateBoard({
         // Persists to AsyncStorage + the ['activeBoard'] cache.
         const activated = await setActiveBoard(board);
         if (activated === false) {
-          return;
+          return false;
         }
 
         if (source === 'onboarding') {
@@ -214,7 +229,7 @@ export function useActivateBoard({
           throw error;
         }
         showToast(t('mobile.boardSwitchError'), 'error');
-        return;
+        return false;
       }
 
       // A box the picker's In range slot heard but could not name, which the
@@ -275,6 +290,7 @@ export function useActivateBoard({
       if (adopt && !isLocalOnly) {
         void adoptFoundBoard(board);
       }
+      return true;
     },
     [
       setActiveBoard,

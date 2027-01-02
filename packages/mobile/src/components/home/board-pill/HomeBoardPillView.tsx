@@ -39,8 +39,6 @@ export type HomeBoardPillViewProps = {
   state: HomeBoardPillState;
   /** The board to draw. Only read with a board. */
   board: BoardThumbnailBoard | null;
-  /** The board sheet is open: the caret points up. */
-  isExpanded?: boolean;
   onPress: () => void;
   onArtReadinessChange?: (readiness: BoardArtReadiness) => void;
 };
@@ -50,13 +48,7 @@ export type HomeBoardPillViewProps = {
  * gym shortens first, then the name; the angle never does. `NativeTitleMaxWidthContext`
  * says how much room there is: UIKit's title slot, or what the bar around it measured.
  */
-export function HomeBoardPillView({
-  state,
-  board,
-  isExpanded = false,
-  onPress,
-  onArtReadinessChange,
-}: HomeBoardPillViewProps) {
+export function HomeBoardPillView({ state, board, onPress, onArtReadinessChange }: HomeBoardPillViewProps) {
   const { variant, systemColors } = useTheme();
   const nativeHeader = useContext(NativeHeaderActionContext);
   // UIKit shades the page under each picture in its bar, and the tiles start right there. One inside the glass is part
@@ -66,7 +58,7 @@ export function HomeBoardPillView({
   const copy = useHomeBoardPillCopy(state);
   const height = selectByVariant(variant, { material: MATERIAL_PILL_HEIGHT, liquidGlass: HOME_BOARD_PILL_HEIGHT });
   const artSize = height - 2 * ART_INSET;
-  const caret = state.kind === 'board' || state.kind === 'noBoard' ? <Caret isUp={isExpanded} /> : null;
+  const caret = state.kind === 'board' || state.kind === 'noBoard' ? <Caret /> : null;
 
   const renderArt = () => {
     if (state.kind === 'board' && board) {
@@ -106,8 +98,6 @@ export function HomeBoardPillView({
           accessibilityRole="button"
           accessibilityLabel={copy.accessibilityLabel}
           accessibilityHint={copy.accessibilityHint}
-          // Only a board opens the sheet. "Find your board" opens a screen.
-          accessibilityState={state.kind === 'board' ? { expanded: isExpanded } : undefined}
           style={rowStyle}
           testID="home-board-pill"
         >
@@ -213,14 +203,9 @@ function PillDetail({
   );
 }
 
-/** Turned, never swapped: UIKit's title view keeps its size while the sheet moves over it. */
-function Caret({ isUp }: { isUp: boolean }) {
+function Caret() {
   const { systemColors } = useTheme();
-  return (
-    <View style={isUp ? styles.turned : undefined}>
-      <Icon name="chevron.down" size={CARET_SIZE} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />
-    </View>
-  );
+  return <Icon name="chevron.down" size={CARET_SIZE} color={systemColors.secondaryLabel} maxFontSizeMultiplier={1} />;
 }
 
 /** Where the board's picture is or will be. */
@@ -291,9 +276,6 @@ const styles = StyleSheet.create({
   detailLine: {
     flexDirection: 'row',
     alignItems: 'baseline',
-  },
-  turned: {
-    transform: [{ rotate: '180deg' }],
   },
   shrinks: {
     flexShrink: 1,

@@ -2,8 +2,7 @@ import { memo, useCallback, useContext, useMemo, useState } from 'react';
 import { useIsFocused } from 'expo-router';
 import { hapticLight } from '../../../lib/haptics';
 import { NativeHeaderActionContext } from '../../chrome/native-header-action-context';
-import { useHeldHeaderValue, useSettledHeaderValue } from '../../chrome/use-settled-header-value';
-import { useHomeBoardSwitcherState } from '../board-switcher/home-board-switcher-store';
+import { useSettledHeaderValue } from '../../chrome/use-settled-header-value';
 import { HomeBoardPillView } from './HomeBoardPillView';
 import { useHomeBoardPill } from './use-home-board-pill';
 
@@ -12,11 +11,10 @@ import { useHomeBoardPill } from './use-home-board-pill';
  * the board itself: the header around it may not depend on query data
  * (`use-home-header.tsx`).
  *
- * A pick lands while the board sheet or the board list is still sliding away, and a
- * title view that changes size under that can wedge UIKit's bar (#6619). So in a
- * native header the pill keeps the last board until they are gone, as the capsule on
- * Climbs does. Only the caret turns at once, which moves nothing. A tap always acts
- * on the newest board.
+ * A pick lands while the board picker is still sliding away, and a title view that
+ * changes size under that can wedge UIKit's bar (#6619). So in a native header the
+ * pill keeps the last board until the picker is gone, as the capsule on Climbs does.
+ * A tap always acts on the newest board.
  *
  * A Home that loaded behind another tab has nothing to keep: its grey pill gives
  * way as soon as the board is known. One that was on screen still waits, as the
@@ -34,12 +32,6 @@ export const HomeBoardPill = memo(function HomeBoardPill() {
   const isFocused = useIsFocused();
   const [loadedOutOfSight] = useState(!isFocused);
   const nothingToKeep = loadedOutOfSight && settled.state.kind === 'loading';
-  const { phase } = useHomeBoardSwitcherState();
-  const shown = useHeldHeaderValue(
-    nativeHeader && !nothingToKeep ? settled : latest,
-    nativeHeader && phase !== 'closed',
-  );
-  return (
-    <HomeBoardPillView state={shown.state} board={shown.board} isExpanded={phase === 'open'} onPress={handlePress} />
-  );
+  const shown = nativeHeader && !nothingToKeep ? settled : latest;
+  return <HomeBoardPillView state={shown.state} board={shown.board} onPress={handlePress} />;
 });

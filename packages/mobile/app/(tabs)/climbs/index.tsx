@@ -40,7 +40,6 @@ import { Button } from '../../../src/components/Button';
 import { ClimbFilterSheet } from '../../../src/components/ClimbFilterSheet';
 import { ClimbTopChrome } from '../../../src/components/search/ClimbTopChrome';
 import { NativeRootHeader } from '../../../src/components/chrome/NativeRootHeader';
-import { useDrawerHost } from '../../../src/providers/drawer-host-provider';
 import { useTheme, useAppColorScheme } from '../../../src/providers/theme-provider';
 import { ClimbSearchProvider } from '../../../src/providers/climb-search-provider';
 import { ClimbListTickDisplayProvider } from '../../../src/providers/climb-list-tick-display-provider';
@@ -68,6 +67,7 @@ import { useClimbsSearchSession } from '../../../src/hooks/climbs/use-climbs-sea
 import { useClimbsFilterPresentation } from '../../../src/hooks/climbs/use-climbs-filter-presentation';
 import { useClimbsListLifecycle } from '../../../src/hooks/climbs/use-climbs-list-lifecycle';
 import { useClimbsOnboarding } from '../../../src/hooks/climbs/use-climbs-onboarding';
+import { useOpenBoardDetail } from '../../../src/hooks/climbs/use-open-board-detail';
 import { useClimbBoardPrewarming } from '../../../src/hooks/climbs/use-climb-board-prewarming';
 import { useClimbSearchAnalytics } from '../../../src/hooks/climbs/use-climb-search-analytics';
 import { useClimbSearchActivation } from '../../../src/hooks/climbs/use-climb-search-activation';
@@ -108,7 +108,6 @@ function ClimbListInner() {
   const router = useRouter();
   const { t } = useTranslation('climbs');
   const { t: tCommon } = useTranslation('common');
-  const { openBoardSheet } = useDrawerHost();
   const { brandColors, features } = useTheme();
   const colorScheme = useAppColorScheme();
   const boardName = activeBoard?.boardType ?? '';
@@ -335,10 +334,7 @@ function ClimbListInner() {
     });
   const climbsOnboarding = useClimbsOnboarding(activeBoard, visibleClimbs.length, { name, isAtTop });
   const { showRevealTip, dismissRevealTip } = climbsOnboarding;
-  const handleOpenBoardDetail = useCallback(() => {
-    openBoardSheet();
-    dismissRevealTip();
-  }, [openBoardSheet, dismissRevealTip]);
+  const handleOpenBoardDetail = useOpenBoardDetail(dismissRevealTip);
   useClimbSearchAnalytics({
     firstSearchPage: searchPages?.pages[0],
     isPlaceholderData,

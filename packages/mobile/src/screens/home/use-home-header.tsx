@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeTopChrome, TOP_ISLAND_BAND } from '../../components/feed/HomeTopChrome';
+import { HomeArrivalCard } from '../../components/gym-arrival/HomeArrivalCard';
 import { HomeHeaderView } from '../../components/home/HomeHeaderView';
 import { HomeNotices } from '../../components/home/HomeNotices';
 import { HomeSections } from '../../components/home/HomeSections';
@@ -38,6 +39,7 @@ export function useHomeHeader({
   const header = useMemo(
     () => (
       <HomeHeaderView
+        arrival={<HomeArrivalCard />}
         notices={<HomeNotices />}
         sections={
           <HomeSections

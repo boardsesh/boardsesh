@@ -23,6 +23,8 @@
 //   already went through adoption, and healing it too would race that follow.
 // - Signed in only, and never across an account boundary: the sign-out reset of
 //   the self-heal validation epoch cancels a heal that is still in flight.
+// - Never a board that gym arrival switched them to (docs/product/gym-arrival.md):
+//   nobody chose that one.
 // - Once per user and board, remembered on the device. A climber who unfollows
 //   the board later is not followed back on the next launch.
 // - Behind the `active-board-follow-heal-kill` flag (unresolved = on). It waits
@@ -45,6 +47,7 @@ import {
   captureActiveBoardSelfHealValidationEpoch,
   isActiveBoardSelfHealValidationEpochCurrent,
 } from './active-board-self-heal-validation-cache';
+import { isBoundByArrival } from '../gym-arrival/arrival-store';
 import { boardUuidOrNull } from './board-identity';
 
 /** `${userId}:${boardUuid}` for every heal that reached a definitive answer. */
@@ -137,6 +140,12 @@ export function useActiveBoardFollowHeal(): void {
       return;
     }
     if (boardUuid !== launchBoardUuid || snapshotIsTheirs) {
+      return;
+    }
+    // Gym arrival put them on it, and they have not picked a board since. They may
+    // never come back to that gym. Not remembered as healed: if they do pick it, a
+    // later launch on it follows it after all.
+    if (isBoundByArrival(viewerId, boardUuid)) {
       return;
     }
     // Screenshot builds drive the active board to stage captures; following it

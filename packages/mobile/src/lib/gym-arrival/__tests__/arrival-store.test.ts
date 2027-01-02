@@ -17,10 +17,13 @@ import {
   beginArrivalOpening,
   clearArrival,
   dismissArrival,
+  dismissAskedArrival,
   getArrival,
   getArrivalVisit,
   getUndoneSwitches,
+  isBoundByArrival,
   hasPickedThisOpening,
+  markBoundByArrival,
   noteArrivalUndone,
   noteExplicitBoardPick,
   noteStillAtVisit,
@@ -30,6 +33,7 @@ import {
   unsettleArrival,
   useArrival,
   withdrawArrival,
+  type Arrival,
 } from '../arrival-store';
 import { MAX_UNDONE_PAIRS } from '../arrival-record';
 import { VISIT_MAX_GAP_MS } from '../arrival-visit';
@@ -321,6 +325,51 @@ describe('a switch undone', () => {
   });
 });
 
+describe('the board a switch put them on', () => {
+  const isBound = (uuid: string | null, userId: string | null = ME) => isBoundByArrival(userId, uuid);
+
+  it('is not their own pick, across launches, until they pick one', () => {
+    publish(switchToB, START);
+    markBoundByArrival({ userId: ME, board: boardAtB });
+    // The switch is only starting, so what was found is still there.
+    expect(getArrival(ME, START)).not.toBeNull();
+    expect([isBound('b1'), isBound('a1'), isBound(null), isBound('b1', null)]).toEqual([true, false, false, false]);
+    // The visit goes on: only ✕, Undo and a pick silence it.
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+    coldStart();
+    expect(isBound('b1')).toBe(true);
+    noteExplicitBoardPick(boardAtB, START);
+    coldStart();
+    expect(isBound('b1')).toBe(false);
+  });
+
+  it('is the one they go back to by Undo, when a switch had put them on that too', () => {
+    markBoundByArrival({ userId: ME, board: boardAtA });
+    markBoundByArrival({ userId: ME, board: boardAtB });
+    noteArrivalUndone({ userId: ME, place: switchToB.place, board: boardAtB, boundBefore: 'a1' }, START);
+    expect([isBound('a1'), isBound('b1')]).toEqual([true, false]);
+  });
+
+  it('is the one before when nothing came of the switch, unless they picked one meanwhile', () => {
+    markBoundByArrival({ userId: ME, board: boardAtA });
+    markBoundByArrival({ userId: ME, board: boardAtB })();
+    expect([isBound('a1'), isBound('b1')]).toEqual([true, false]);
+    const unmark = markBoundByArrival({ userId: ME, board: boardAtB });
+    noteExplicitBoardPick(boardAtA, START);
+    unmark();
+    expect([isBound('a1'), isBound('b1')]).toEqual([false, false]);
+  });
+
+  it('is nobody else’s, and nothing after sign-out', () => {
+    markBoundByArrival({ userId: 'somebody-else', board: boardAtB });
+    expect(isBound('b1', 'somebody-else')).toBe(false);
+    markBoundByArrival({ userId: ME, board: boardAtB });
+    clearArrival();
+    markBoundByArrival({ userId: ME, board: boardAtB });
+    expect(isBound('b1')).toBe(false);
+  });
+});
+
 describe('after sign-out', () => {
   it('takes nothing more, until the runtime opens it for who signs in next', () => {
     clearArrival();
@@ -373,5 +422,43 @@ describe('the event', () => {
     publish(stayedAtA, START);
     publish(nothingFound, START);
     expect(analytics.track).not.toHaveBeenCalled();
+  });
+});
+
+describe('“Which board?” closed without a pick', () => {
+  const asked = (place: typeof GYM_B): Arrival => ({
+    outcome: 'ask',
+    evidence: 'serial',
+    place: placeOfBoard(testBoard('b1', place)),
+    boards: [testBoard('b1', place), testBoard('b2', place)],
+    userId: ME,
+    detectedAt: START,
+    settled: true,
+  });
+
+  it('is a no for the visit it was asked in, also once its finding is too old to act on', () => {
+    publish(switchToB, START);
+    const muchLater = START + ARRIVAL_MAX_AGE_MS + 1;
+    expect(dismissAskedArrival(asked(GYM_B), muchLater)).toBe(true);
+    expect(getArrivalVisit(ME, muchLater)).toMatchObject({ silencedBy: 'dismissed', place: { gymUuid: 'gym-b' } });
+  });
+
+  it('leaves what was found at another gym since, and the visit there', () => {
+    publish(switchToB, START);
+    expect(dismissAskedArrival(asked(GYM_A), START)).toBe(false);
+    expect(getArrival(ME, START)).toMatchObject({ outcome: 'switch' });
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+    withdrawArrival();
+    expect(dismissAskedArrival(asked(GYM_A), START)).toBe(false);
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+  });
+
+  it('takes back no pick, and says nothing for another climber', () => {
+    publish(switchToB, START);
+    expect(dismissAskedArrival({ ...asked(GYM_B), userId: 'somebody-else' }, START)).toBe(false);
+    expect(getArrival(ME, START)).not.toBeNull();
+    noteExplicitBoardPick(boardAtB, START);
+    expect(dismissAskedArrival(asked(GYM_B), START)).toBe(false);
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: 'picked' });
   });
 });

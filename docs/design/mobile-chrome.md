@@ -176,6 +176,13 @@ left out. The capsule and the controls under the bar are always custom views.
 
 iOS 18 and the Material variant keep the glass capsules.
 
+### The Undo after an automatic switch
+
+`ArrivalUndoBar` floats where the app's toasts do (`useFloatingMessageBottom`), in a root `Portal`,
+and follows a tab bar that hides. It is the shared `UndoSnackbar`, with up to three lines for a long
+gym name. Like toasts it would be drawn behind the player and the other covers on iOS, so it shows
+only where `isToastInSight` says they are seen, and waits otherwise.
+
 ### Home's board pill
 
 Home's bar has no title. In its place is `HomeBoardPill`: a round window onto the board
@@ -204,8 +211,8 @@ it. What it says is in [Home](../mobile/screens/02-home.md#the-board-pill).
   effect takes its shape from the labels, pictures, glass and controls in the bar, and a picture beside the glass
   shaded the top of the tiles under it.
 - It holds the last board while a screen over Home closes (`useSettledHeaderValue`, #6619), as the capsule on Climbs does.
-  Home stays focused under its own board sheet, so the pill holds it itself until that is gone (`useHeldHeaderValue`). The caret points
-  up while the sheet is open; it is turned, not swapped, so the title view keeps its size.
+  The caret always points down. It says that a tap changes the board; the picker that opens is a screen of its own,
+  so the pill has no open state.
 - Its labels shrink with `flexShrink: 1`, never `flex: 1`, and nothing in it fades in with Reanimated: neither
   works in a native title view.
 - It is one element for good that reads the board itself, so a new board draws the pill again and is no new title

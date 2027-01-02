@@ -62,6 +62,7 @@ const consumePendingRecognitionMock = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../pending-board-recognition', () => ({ consumePendingBoardRecognition: consumePendingRecognitionMock }));
 
 import { useActivateBoard, type ActivateBoardOptions } from '../use-activate-board';
+import { hasPickedThisOpening, resetArrivalStoreForTests } from '../../gym-arrival/arrival-store';
 
 const BOARD = { uuid: 'board-1', name: 'Klimmuur', boardType: 'kilter' } as unknown as UserBoard;
 
@@ -90,6 +91,19 @@ describe('useActivateBoard', () => {
     willFollowFoundBoardMock.mockReturnValue(true);
     markOnboardingSeenMock.mockResolvedValue(undefined);
     setBoardRevealTipPendingMock.mockResolvedValue(undefined);
+  });
+
+  it.each([
+    ['the climber chose', undefined, true],
+    ['the app worked out', false, false],
+  ])('tells gym arrival of a board %s: isPick %s', async (_who, isPick, isTold) => {
+    resetArrivalStoreForTests(null);
+    const result = activate({ isPick });
+    await act(async () => {
+      await result.current(BOARD);
+    });
+    expect(setActiveBoardMock).toHaveBeenCalledOnce();
+    expect(hasPickedThisOpening()).toBe(isTold);
   });
 
   it('persists the board, then navigates, then adopts', async () => {
@@ -182,7 +196,7 @@ describe('useActivateBoard', () => {
     });
     const result = activate({ writeFailure: 'rethrow' });
 
-    await expect(result.current(BOARD)).resolves.toBeUndefined();
+    await expect(result.current(BOARD)).resolves.toBe(true);
     expect(reportErrorMock).toHaveBeenCalled();
     expect(adoptFoundBoardMock).toHaveBeenCalled();
   });
@@ -305,6 +319,11 @@ describe('useActivateBoard', () => {
     it('lets adoption offer the offline download', () => {
       activate();
       expect(adoptOptionsSeen.value).toEqual({ offerOffline: true });
+    });
+
+    it('asks nothing where the caller says the question would interrupt', () => {
+      activate({ offersDownload: false });
+      expect(adoptOptionsSeen.value).toEqual({ offerOffline: false });
     });
   });
 
@@ -442,7 +461,7 @@ describe('refused board activation', () => {
     const { result } = renderHook(() =>
       useActivateBoard({ source: 'onboarding', returnTo: '/(tabs)/climbs', onBound }),
     );
-    await act(async () => result.current(BOARD));
+    await act(async () => expect(await result.current(BOARD)).toBe(false));
     expect(adoptFoundBoardMock).not.toHaveBeenCalled();
     expect(markOnboardingSeenMock).not.toHaveBeenCalled();
     expect(trackMock).not.toHaveBeenCalled();

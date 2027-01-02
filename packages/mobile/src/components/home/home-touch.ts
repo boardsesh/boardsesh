@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import { AppState, type GestureResponderEvent, type NativeEventSubscription } from 'react-native';
 
-// Whether a finger is on Home. What would close up above or beside a button waits for it to let go.
+// Whether a finger is on Home, or on the Climbs list. What would open or close up above or beside a button waits
+// for it to let go.
 
 /** Longer than anybody holds still on Home. The end of a touch can get lost, and nothing may wait for ever. */
 export const TOUCH_LOST_AFTER_MS = 5000;
@@ -37,7 +38,7 @@ const subscribe = (listener: () => void) => {
 /** The last finger left, or a scroll or another gesture took over. */
 const release = ({ nativeEvent }: GestureResponderEvent) => become(nativeEvent.touches.length > 0);
 
-/** For the view around Home. They only listen, and take no touch from what is in it. */
+/** For the view around the screen. They only listen, and take no touch from what is in it. */
 export const homeTouchHandlers = { onTouchStart: () => become(true), onTouchEnd: release, onTouchCancel: release };
 
 /** True while a finger is down and `matters`. Without that a touch draws nothing again. */
