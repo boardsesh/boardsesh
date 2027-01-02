@@ -1,5 +1,6 @@
 import words from '../../../../../shared/i18n/locales/en-US/video.json';
 import common from '../../../../../shared/i18n/locales/en-US/common.json';
+import climbs from '../../../../../shared/i18n/locales/en-US/climbs.json';
 import boards from '../../../../../shared/i18n/locales/en-US/boards.json';
 import settings from '../../../../../shared/i18n/locales/en-US/settings.json';
 import notifications from '../../../../../shared/i18n/locales/en-US/notifications.json';
@@ -11,6 +12,7 @@ type Values = Record<string, string | number>;
 const catalogues: Record<string, unknown> = {
   video: words,
   common,
+  climbs,
   boards,
   settings,
   notifications,

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SessionClimbsStoryItem, sessionRowAssetId } from '../../../dev/fixtures/session-detail';
+import { SessionClimbsStoryItem, sessionRowAssetId } from '../../../dev/fixtures/session-climbs';
 import { SessionFeedStoryCard } from '../../../dev/fixtures/session-feed';
 import { StoryVariant } from '../../../dev/stories/StoryCanvas';
 import { StoryClimbArtObserverProvider } from '../../../dev/stories/StoryClimbRow';
@@ -14,11 +14,11 @@ import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 import { SectionHeader } from '../../SectionHeader';
 import {
-  buildWorkoutClimbRows,
-  workoutClimbsRowKey,
-  workoutClimbsRowType,
-  type WorkoutClimbsRow,
-} from './workout-climb-rows';
+  sessionClimbRows,
+  sessionClimbsRowKey,
+  sessionClimbsRowType,
+  type SessionClimbsRow,
+} from '../climbs/session-climb-rows';
 import {
   STORY_FEED_SESSION,
   STORY_HEADLINE,
@@ -33,7 +33,7 @@ import {
 // lands.
 
 function GroupedClimbs({ fromCoolDown = false, onReady, onError }: { fromCoolDown?: boolean } & StoryRenderControls) {
-  const listRef = useRef<FlashListRef<WorkoutClimbsRow>>(null);
+  const listRef = useRef<FlashListRef<SessionClimbsRow>>(null);
   const { onDisplayed, onViewableItemsChanged, onInitialViewport } = useVisibleArtReadiness(sessionRowAssetId, onReady);
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
@@ -46,27 +46,29 @@ function GroupedClimbs({ fromCoolDown = false, onReady, onError }: { fromCoolDow
     const crewTick = { ...own[0]!, uuid: 't-crew', userId: 'story-crewmate', climbName: 'Jug Haul' };
     return [...own, crewTick].reverse();
   }, []);
-  const { rows } = useMemo(() => buildWorkoutClimbRows(ticks, STORY_WORKOUT), [ticks]);
+  const { rows } = useMemo(() => sessionClimbRows(ticks, STORY_WORKOUT, false), [ticks]);
   const onLoad = useCallback(() => {
     if (listRef.current) {
       onInitialViewport(readFlashListViewport(listRef.current, rows));
     }
   }, [rows, onInitialViewport]);
-  const renderItem = useCallback(({ item }: { item: WorkoutClimbsRow }) => <SessionClimbsStoryItem row={item} />, []);
+  const renderItem = useCallback(({ item }: { item: SessionClimbsRow }) => <SessionClimbsStoryItem row={item} />, []);
   // The end of the list: the cool-down, then "Off plan" and the crew.
-  const coolDownIndex = rows.findIndex((row) => row.type === 'block' && row.stage.isCoolDown);
+  const coolDownIndex = rows.findIndex(
+    (row) => row.type === 'heading' && row.heading.kind === 'block' && row.heading.stage.isCoolDown,
+  );
   const header = useMemo(() => <SectionHeader title={t('detail.climbsCount', { count: ticks.length })} />, [t, ticks]);
   return (
     <StoryClimbArtObserverProvider onDisplayed={onDisplayed} onError={onError}>
       <View style={[styles.fill, { backgroundColor: systemColors.groupedBackground }]}>
-        <FlashList<WorkoutClimbsRow>
+        <FlashList<SessionClimbsRow>
           ref={listRef}
           onLoad={onLoad}
           onViewableItemsChanged={onViewableItemsChanged}
           data={rows}
           renderItem={renderItem}
-          keyExtractor={workoutClimbsRowKey}
-          getItemType={workoutClimbsRowType}
+          keyExtractor={sessionClimbsRowKey}
+          getItemType={sessionClimbsRowType}
           ListHeaderComponent={header}
           initialScrollIndex={fromCoolDown && coolDownIndex >= 0 ? coolDownIndex : undefined}
           contentContainerStyle={{ paddingTop: insets.top, paddingBottom: bottomInset + spacing[6] }}

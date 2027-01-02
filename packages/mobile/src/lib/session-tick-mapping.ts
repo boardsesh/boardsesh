@@ -35,7 +35,8 @@ export function sessionTickToClimb(tick: SessionDetailTick): ClimbListItemClimb 
     ascensionist_count: 0,
     quality_average: '0',
     setter_username: tick.setterUsername ?? '',
-    benchmark_difficulty: tick.isBenchmark ? (tick.difficultyName ?? null) : null,
+    // A number, as the catalogue has it: the row marks no benchmark for a grade by its name.
+    benchmark_difficulty: tick.isBenchmark && tick.difficulty != null ? String(tick.difficulty) : null,
     mirrored: tick.isMirror,
     is_no_match: tick.isNoMatch,
     // Carries campus / any-feet / no-kickboard badges onto the row; when

@@ -5,6 +5,7 @@ import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useBoardseshGradesActive } from '../../hooks/use-display-grade';
 import { WEB_BASE_URL } from '../../lib/env';
 import { useProfile } from '../../lib/graphql/hooks';
 import { useSessionPage } from '../../lib/graphql/hooks/use-session-page';
@@ -14,18 +15,20 @@ import { spacing } from '../../theme/tokens';
 import { buildSessionRecapOgImageUrl } from '../../lib/share-prewarm';
 import { ShareIconButton } from '../ShareIconButton';
 import { CommentSheet } from '../you/CommentSheet';
+import { stillsByTick, useSessionBeta, useSessionVideoActions } from './beta/use-session-beta';
+import { logsByClimb } from './climbs/session-climb-entries';
+import { sessionClimbRows, type SessionClimbsRow } from './climbs/session-climb-rows';
+import { SessionClimbsItem } from './climbs/SessionClimbsItem';
 import { sessionHeaderOptions } from './page/session-header-options';
 import { SessionPageLead } from './page/SessionPageLead';
-import { SessionClimbsListItem } from './SessionClimbsListItem';
 import { SessionDetailView } from './SessionDetailView';
 import { SessionEditSheet } from './SessionEditSheet';
 import { useSessionWorkoutView } from './workout/use-session-workout-view';
-import { buildWorkoutClimbRows, plainTickRows, type WorkoutClimbsRow } from './workout/workout-climb-rows';
 
 const EMPTY_TICKS: SessionDetailTick[] = [];
 
 /**
- * Session detail — hero + stats + ticks list. Mounted from a route in every tab
+ * The page of a session: its head, its videos, its people and its climbs. Mounted from a route in every tab
  * stack (`<tab>/session/[sessionId]`) and in the Wall display, so it pushes inside
  * the stack on screen and keeps the tab bar, rather than a root push that slides
  * it away. `sessionDetailHref` picks the route. Pushed routes are intentionally
@@ -42,15 +45,20 @@ export default function SessionDetailScreen() {
   const paddingBottom = bottomChrome.floatingControlBottom + spacing[6];
 
   const { data: session, isPending } = useSessionPage(sessionId);
-  // The workout this session was climbed to, if any (#6903): the Climbs list
-  // then groups by block. The viewer's own when they ran one, else the session
+  // The workout this session was climbed to, if any (#6903): its blocks then
+  // head the climbs. The viewer's own when they ran one, else the session
   // owner's (`chooseSessionWorkout`).
   const workout = useSessionWorkoutView(sessionId, 'session', session?.ownerUserId ?? null)?.workout;
   const ticks = session?.ticks ?? EMPTY_TICKS;
+  const boardseshActive = useBoardseshGradesActive();
   const climbRows = useMemo(
-    () => (workout ? buildWorkoutClimbRows(ticks, workout) : plainTickRows(ticks)),
-    [ticks, workout],
+    () => sessionClimbRows(ticks, workout ?? null, boardseshActive),
+    [ticks, workout, boardseshActive],
   );
+  const climbLogs = useMemo(() => logsByClimb(ticks), [ticks]);
+  const beta = useSessionBeta(session);
+  const stills = useMemo(() => stillsByTick(beta), [beta]);
+  const videoActions = useSessionVideoActions(sessionId, beta);
   // A daily group is a synthesised feed key with no session row, so votes and
   // comments on it as a 'session' would be rejected (#5290). They live on the feed card.
   const isDaily = isDailySessionId(sessionId) || session?.sessionType === 'daily_highlight';
@@ -93,8 +101,8 @@ export default function SessionDetailScreen() {
 
   const handleOpenSessionComments = useCallback((id: string) => openComments(id, 'session'), [openComments]);
 
-  // A tick opens playing from this session's ticks, in the order listed: every
-  // tick is loaded, so the track is the whole session (issue #6665).
+  // A climb opens playing from this session's climbs, in the order listed: all
+  // of them are loaded, so the track is the whole session (issue #6665).
   const handleTickPress = useTickListActivation<SessionDetailTick>({
     sourceId: `session:${sessionId ?? ''}`,
     label: t('playView.track.sessionClimbs'),
@@ -105,15 +113,17 @@ export default function SessionDetailScreen() {
   // re-renders — a fresh inline arrow would force FlashList to re-evaluate
   // every visible item each pass.
   const renderItem = useCallback(
-    ({ item }: { item: WorkoutClimbsRow }) => (
-      <SessionClimbsListItem
+    ({ item }: { item: SessionClimbsRow }) => (
+      <SessionClimbsItem
         row={item}
-        isMultiUser={isMultiUser}
-        participantById={participantById}
-        onPress={handleTickPress}
+        participantById={isMultiUser ? participantById : null}
+        logsByClimb={climbLogs}
+        stillsByTick={stills}
+        videoActions={videoActions}
+        onOpenClimb={handleTickPress}
       />
     ),
-    [isMultiUser, participantById, handleTickPress],
+    [isMultiUser, participantById, climbLogs, stills, videoActions, handleTickPress],
   );
 
   const headerTitle = title || t('mobileDetail.title');
@@ -173,6 +183,8 @@ export default function SessionDetailScreen() {
           viewerId={profile?.id ?? null}
           isDaily={isDaily}
           workout={workout ?? null}
+          beta={beta}
+          videoActions={videoActions}
           onOpenClimb={handleTickPress}
           onOpenComments={handleOpenSessionComments}
           onEdit={canEdit ? openEdit : null}

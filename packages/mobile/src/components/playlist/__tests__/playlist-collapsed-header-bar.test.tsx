@@ -22,15 +22,22 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {} },
   PlatformColor: (name: string) => name,
   DynamicColorIOS: ({ dark }: { dark: string }) => dark,
+  useWindowDimensions: () => ({ fontScale: 3 }),
 }));
 vi.mock('react-native-reanimated', () => ({
   default: { View: ({ children }: Box) => createElement('section', null, children) },
 }));
-vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+vi.mock('../../../providers/theme-provider', () => ({
+  useTheme: () => ({ systemColors: {}, textStyles: { headline: {} } }),
+}));
 vi.mock('../../ProgressiveBlur', () => ({ ProgressiveBlur: () => null }));
 vi.mock('../../Text', () => ({
-  Text: ({ style, children }: Box) =>
-    createElement('span', { 'data-style': JSON.stringify(flattenStyle(style)) }, children),
+  Text: ({ style, children, maxFontSizeMultiplier }: Box & { maxFontSizeMultiplier?: number }) =>
+    createElement(
+      'span',
+      { 'data-style': JSON.stringify(flattenStyle(style)), 'data-max-scale': maxFontSizeMultiplier },
+      children,
+    ),
 }));
 
 import { PlaylistCollapsedHeaderBar } from '../PlaylistCollapsedHeaderBar';
@@ -155,4 +162,9 @@ describe('the header buttons', () => {
       }
     }
   });
+});
+
+it('stops growing its name with the text size, which the bar does not follow', () => {
+  const { container } = render(barWith(0));
+  expect(container.querySelector('span')?.getAttribute('data-max-scale')).toBe('1.2');
 });

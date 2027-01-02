@@ -73,7 +73,6 @@
     "deleteAscentConfirm": "确定吗？此操作无法撤销。",
     "delete": "删除",
     "climberFallback": "攀岩者",
-    "setBy": "{{username}} 定线",
     "weekday": {
       "sunday": "星期日",
       "monday": "星期一",
@@ -862,9 +861,7 @@
       "stillSaving_one": "仍在保存 {{count}} 条攀爬记录，保存完成后总数会更新。",
       "stillSaving_other": "仍在保存 {{count}} 条攀爬记录，保存完成后总数会更新。",
       "stillSavingOffline_one": "你处于离线状态，{{count}} 条攀爬记录暂存在此手机上。恢复联网后总数会更新。",
-      "stillSavingOffline_other": "你处于离线状态，{{count}} 条攀爬记录暂存在此手机上。恢复联网后总数会更新。",
-      "tickCount_one": "{{count}} 条攀爬记录",
-      "tickCount_other": "{{count}} 条攀爬记录"
+      "stillSavingOffline_other": "你处于离线状态，{{count}} 条攀爬记录暂存在此手机上。恢复联网后总数会更新。"
     },
     "session": {
       "headerStart": "开始攀爬活动",

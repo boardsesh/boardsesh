@@ -73,7 +73,6 @@
     "deleteAscentConfirm": "Are you sure? This cannot be undone.",
     "delete": "Delete",
     "climberFallback": "Climber",
-    "setBy": "set by {{username}}",
     "weekday": {
       "sunday": "Sunday",
       "monday": "Monday",
@@ -862,9 +861,7 @@
       "stillSaving_one": "Still saving {{count}} tick. Your totals catch up once it's in.",
       "stillSaving_other": "Still saving {{count}} ticks. Your totals catch up once they're in.",
       "stillSavingOffline_one": "You're offline, so {{count}} tick is waiting on this phone. Your totals catch up once you're back online.",
-      "stillSavingOffline_other": "You're offline, so {{count}} ticks are waiting on this phone. Your totals catch up once you're back online.",
-      "tickCount_one": "{{count}} tick",
-      "tickCount_other": "{{count}} ticks"
+      "stillSavingOffline_other": "You're offline, so {{count}} ticks are waiting on this phone. Your totals catch up once you're back online."
     },
     "session": {
       "headerStart": "Start a session",

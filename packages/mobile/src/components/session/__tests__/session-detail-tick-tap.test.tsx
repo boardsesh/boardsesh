@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
-// Issue #6665: a session's tick plays from the session's ticks, like a row of
+// Issue #6665: a session's climb plays from the session's climbs, like a row of
 // any list. The list-play hook has its own suite; here the screen only has to
-// hand it the session's ticks, in order, and wire its tap onto every row.
+// hand it a log of each, in order, and wire its tap onto every row.
 import { render } from '@testing-library/react';
 import { createContext, createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,9 @@ type TickListOptions = { sourceId: string; label: string; rows: readonly { uuid:
 const mocks = vi.hoisted(() => ({
   open: vi.fn(),
   options: undefined as TickListOptions | undefined,
-  rowProps: [] as { tick: { uuid: string }; onPress: unknown }[],
+  rowProps: [] as { row: { key: string }; participantById: unknown; onOpenClimb: unknown }[],
+  noBeta: [],
+  noActions: {},
   session: null as null | Record<string, unknown>,
   routeId: 'session-1',
   lead: undefined as undefined | { onEdit: unknown; isDaily: boolean; title: string },
@@ -89,20 +91,20 @@ vi.mock('../SessionEditSheet', () => ({
     return null;
   },
 }));
-vi.mock('../SessionTickRow', () => ({
-  SessionTickRow: (props: { tick: { uuid: string }; onPress: unknown }) => {
+vi.mock('../climbs/SessionClimbsItem', () => ({
+  SessionClimbsItem: (props: (typeof mocks.rowProps)[number]) => {
     mocks.rowProps.push(props);
     return null;
   },
 }));
+vi.mock('../beta/use-session-beta', () => ({
+  useSessionBeta: () => mocks.noBeta,
+  useSessionVideoActions: () => mocks.noActions,
+  stillsByTick: () => new Map(),
+}));
+vi.mock('../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => false }));
 // The workout data has its own tests (use-session-workout-view, the view model).
 vi.mock('../workout/use-session-workout-view', () => ({ useSessionWorkoutView: () => undefined }));
-vi.mock('../workout/WorkoutClimbsListRows', () => ({
-  WorkoutBlockSectionRow: () => null,
-  WorkoutListSectionLabel: () => null,
-  WorkoutSetRow: () => null,
-  WorkoutPlannedClimbRow: () => null,
-}));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: { id: 'user-1' } }),
 }));
@@ -136,26 +138,39 @@ beforeEach(() => {
     boardTypes: ['kilter'],
     gradeDistribution: [],
     ticks: [
-      { uuid: 'tick-1', userId: 'user-1', climbUuid: 'climb-1' },
-      { uuid: 'tick-2', userId: 'user-1', climbUuid: 'climb-2' },
-    ],
+      { uuid: 'tick-1', climbUuid: 'climb-1' },
+      { uuid: 'tick-2', climbUuid: 'climb-2' },
+    ].map((log) => ({
+      ...log,
+      userId: 'user-1',
+      boardType: 'kilter',
+      angle: 40,
+      status: 'send',
+      attemptCount: 1,
+      climbedAt: '2026-10-01T10:00:00.000Z',
+    })),
   };
 });
 
-describe('SessionDetailScreen tick taps', () => {
-  it("plays a tick from the session's ticks, in the order listed", () => {
+describe('SessionDetailScreen climbs', () => {
+  it('plays each climb once, in the order listed', () => {
+    const ticks = mocks.session?.ticks as Record<string, unknown>[];
+    const again = { ...ticks[0], uuid: 'tick-3', status: 'attempt' };
+    mocks.session = { ...mocks.session, ticks: [again, ...ticks] };
     render(createElement(SessionDetailScreen));
 
     expect(mocks.options).toMatchObject({ sourceId: 'session:session-1', label: 'playView.track.sessionClimbs' });
+    // Of two logs of one climb, the send is the one that plays.
     expect(mocks.options?.rows.map(({ uuid }) => uuid)).toEqual(['tick-1', 'tick-2']);
   });
 
-  it("wires the hook's tap onto every row", () => {
+  it("wires the hook's tap onto every row, and names nobody in a session of one", () => {
     render(createElement(SessionDetailScreen));
 
-    expect(mocks.rowProps.map(({ tick }) => tick.uuid)).toEqual(['tick-1', 'tick-2']);
+    expect(mocks.rowProps).toHaveLength(2);
     for (const props of mocks.rowProps) {
-      expect(props.onPress).toBe(mocks.open);
+      expect(props.onOpenClimb).toBe(mocks.open);
+      expect(props.participantById).toBeNull();
     }
   });
 });

@@ -67,12 +67,7 @@ function countStaticColourUses(source: string): number {
 }
 
 /** File → [count, reason]. Shrink-only. */
-const ALLOWLIST: Record<string, [number, string]> = {
-  'src/components/session/SessionTickRowView.tsx': [
-    1,
-    'Solid attempt badge under a white glyph. Neither label role keeps white-on-fill contrast in both schemes, same as the static brand tones beside it.',
-  ],
-};
+const ALLOWLIST: Record<string, [number, string]> = {};
 
 function walk(dir: string, files: string[] = []): string[] {
   for (const entry of readdirSync(dir)) {

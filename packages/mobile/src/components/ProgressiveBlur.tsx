@@ -3,6 +3,7 @@ import { MaskedView } from './MaskedView';
 import { BlurView } from '@react-native-community/blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../providers/theme-provider';
+import { withAlpha } from '@boardsesh/velvet-tokens';
 import { useEffectiveSurfaceMode } from '../hooks/use-effective-surface-mode';
 
 // A black→transparent vertical mask: MaskedView shows where the mask is opaque and
@@ -65,6 +66,8 @@ type ProgressiveBlurProps = {
    * default) draws none.
    */
   washOpacity?: number;
+  /** With `fadeLength`, where nothing blurs: a page of another colour than the scene's, as `#rrggbb`. */
+  solidColor?: string;
 };
 
 /** Holds `colors[0]` down to `fadeLength` above the bottom, then runs the gradient. */
@@ -108,6 +111,7 @@ export function ProgressiveBlur({
   fadeLength,
   scrim = true,
   washOpacity = 0,
+  solidColor,
 }: ProgressiveBlurProps) {
   const { colorScheme } = useTheme();
   const mode = useEffectiveSurfaceMode();
@@ -119,7 +123,10 @@ export function ProgressiveBlur({
       const rgb = isDark ? WASH_RGB_DARK : WASH_RGB_LIGHT;
       return (
         <View pointerEvents="none" style={style}>
-          <PlateauFade colors={[`rgb(${rgb})`, `rgba(${rgb},0)`]} fadeLength={fadeLength} />
+          <PlateauFade
+            colors={solidColor ? [solidColor, withAlpha(solidColor, 0)] : [`rgb(${rgb})`, `rgba(${rgb},0)`]}
+            fadeLength={fadeLength}
+          />
         </View>
       );
     }

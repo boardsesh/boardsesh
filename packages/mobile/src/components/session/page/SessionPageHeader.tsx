@@ -122,7 +122,8 @@ export function SessionPageHeader({
       />
       <SessionGradeLine grades={session.gradeDistribution} boardType={boardType} />
       <SessionCrewShelf standings={standings} onOpenClimb={onOpenClimb} Thumbnail={Thumbnail} />
-      {ticks.length > 0 ? (
+      {/* The blocks of a workout head its climbs themselves. */}
+      {ticks.length > 0 && !workout ? (
         <View style={styles.climbs}>
           <ShelfHeader title={t('mobile.sessionPage.climbs')} />
         </View>

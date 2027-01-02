@@ -1,18 +1,17 @@
 // @vitest-environment jsdom
-vi.mock('../../climb-actions/ClimbActionsPressable', () => import('../../../../test/climb-menu-stub'));
-vi.mock('../../../lib/climb-later/climb-later-session', () => ({
+vi.mock('../../../climb-actions/ClimbActionsPressable', () => import('../../../../../test/climb-menu-stub'));
+vi.mock('../../../../lib/climb-later/climb-later-session', () => ({
   isClimbLaterViewer: (userId: string) => userId === viewer.id,
 }));
-vi.mock('../../climb-later/ClimbLaterBookmark', () => import('../../../../test/climb-later-bookmark-stub'));
+vi.mock('../../../climb-later/ClimbLaterBookmark', () => import('../../../../../test/climb-later-bookmark-stub'));
 import { createElement, type ComponentType, type ReactNode } from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatProjectGrade } from '@boardsesh/play-view';
-import type { Climb, SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
-import type { ClimbRowGradeLeafProps } from '../../ClimbListItemContent';
-import type { BoardConfig } from '../../../providers/drawer-host-provider';
-import { bookmarkProps } from '../../../../test/climb-later-bookmark-stub';
-import { climbMenuTestState } from '../../../../test/climb-menu-stub';
+import type { Climb, SessionDetailTick } from '@boardsesh/shared-schema';
+import type { ClimbRowGradeLeafProps } from '../../../ClimbListItemContent';
+import type { BoardConfig } from '../../../../providers/drawer-host-provider';
+import { climbMenuTestState } from '../../../../../test/climb-menu-stub';
 
 // Capture what ClimbListItemContent receives so we can assert primarySubtitleOverride.
 const mockClimbListItemContent = vi.hoisted(() => vi.fn());
@@ -24,11 +23,11 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 const liveStats = vi.hoisted(() => ({ hasCanonical: false, ascensionistCount: 0, difficulty: 'V5' }));
 vi.mock('@boardsesh/board-react', () => ({ useEffectiveClimbStats: () => liveStats }));
-vi.mock('../../Text', () => ({
+vi.mock('../../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
-vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
-vi.mock('../../ListRow', () => ({
+vi.mock('../../../Icon', () => ({ Icon: () => createElement('i', null) }));
+vi.mock('../../../ListRow', () => ({
   ListRow: ({
     onPress,
     trailing,
@@ -48,10 +47,10 @@ vi.mock('../../ListRow', () => ({
 }));
 // PressableAvatar wraps Avatar + PressableSurface and imports expo-router. Mocking
 // it prevents Rolldown from traversing into those packages during static analysis.
-vi.mock('../../PressableAvatar', () => ({
+vi.mock('../../../PressableAvatar', () => ({
   PressableAvatar: () => createElement('span', { 'data-testid': 'avatar' }),
 }));
-vi.mock('../../PressableSurface', () => ({
+vi.mock('../../../PressableSurface', () => ({
   PressableSurface: ({
     children,
     onPress,
@@ -97,12 +96,12 @@ vi.mock('react-native-reanimated', () => ({
     (...args: unknown[]) =>
       fn(...args),
 }));
-vi.mock('../../../theme/animations', () => ({
+vi.mock('../../../../theme/animations', () => ({
   springs: { snappy: {}, interactive: {}, gentle: {}, bouncy: {} },
   timing: { instant: 50, fast: 150, normal: 250, slow: 350 },
   motionByVariant: { liquidGlass: {}, material: {} },
 }));
-vi.mock('../../ClimbListItemContent', () => ({
+vi.mock('../../../ClimbListItemContent', () => ({
   ClimbGradeView: ({ label, isProject }: { label: string; isProject: boolean }) => (
     <span data-testid="tick-grade">{isProject ? formatProjectGrade('Project', label) : label}</span>
   ),
@@ -138,18 +137,18 @@ vi.mock('../../ClimbListItemContent', () => ({
 // expo-file-system and expo-image (native packages whose untransformed TS
 // source throws `SyntaxError: Unexpected token 'typeof'` in Vitest's worker).
 // Mocking ClimbListThumbnail stops Rolldown from traversing into those packages.
-vi.mock('../../ClimbListThumbnail', () => ({
+vi.mock('../../../ClimbListThumbnail', () => ({
   ClimbListThumbnail: () => null,
 }));
-vi.mock('../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => true }));
-vi.mock('../../../lib/format-relative-time', () => ({ formatRelativeTime: () => 'now' }));
-vi.mock('../../../hooks/use-grade-format', () => ({
+vi.mock('../../../../hooks/use-display-grade', () => ({ useBoardseshGradesActive: () => true }));
+vi.mock('../../../../lib/format-relative-time', () => ({ formatRelativeTime: () => 'now' }));
+vi.mock('../../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({
     formatGrade: (g: string) => g,
     formatGradeByDifficultyId: (difficulty: number | null) => (difficulty === 22 ? 'V6' : null),
   }),
 }));
-vi.mock('../../../providers/theme-provider', () => ({
+vi.mock('../../../../providers/theme-provider', () => ({
   useTheme: () => ({
     systemColors: {
       secondaryBackground: '#fff',
@@ -159,16 +158,16 @@ vi.mock('../../../providers/theme-provider', () => ({
     brandColors: { warning: '#fa0', success: '#0a0' },
   }),
 }));
-vi.mock('../../../theme/colors', () => ({
+vi.mock('../../../../theme/colors', () => ({
   brandColors: { warning: '#fa0', success: '#0a0' },
   withAlpha: (c: string) => c,
 }));
-vi.mock('../../../theme/ios-colors', () => ({ iosSystemColors: { systemGray: '#888', white: '#fff' } }));
-vi.mock('../../../theme/tokens', () => ({
+vi.mock('../../../../theme/ios-colors', () => ({ iosSystemColors: { systemGray: '#888', white: '#fff' } }));
+vi.mock('../../../../theme/tokens', () => ({
   spacing: { 2: 8, 3: 12 },
   borderRadius: { sm: 4 },
 }));
-vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
+vi.mock('../../../../lib/playlists/board-details-for-playlist', () => ({
   renderBoardToPlaylistConfig: (boardName: string) => ({
     boardName,
     layoutId: 1,
@@ -176,7 +175,7 @@ vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({
     setIds: [1],
   }),
 }));
-vi.mock('../../../lib/session-tick-mapping', () => ({
+vi.mock('../../../../lib/session-tick-mapping', () => ({
   sessionTickToClimb: ({ frames }: SessionDetailTick) =>
     frames
       ? {
@@ -193,16 +192,15 @@ vi.mock('../../../lib/session-tick-mapping', () => ({
         }
       : null,
 }));
-vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticMedium: () => {} }));
+vi.mock('../../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticMedium: () => {} }));
 const viewer = vi.hoisted(() => ({ id: 'somebody' }));
 const getClimbActions = vi.hoisted(() => vi.fn((climb: Climb, boardConfig: BoardConfig) => ({ climb, boardConfig })));
-vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ getClimbActions }) }));
-vi.mock('../../../lib/tick-to-climb', () => ({
+vi.mock('../../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({ getClimbActions }) }));
+vi.mock('../../../../lib/tick-to-climb', () => ({
   tickToClimb: ({ frames }: SessionDetailTick) => (frames ? { uuid: 'climb-1' } : null),
 }));
 
-import { SessionTickRow } from '../SessionTickRow';
-import { SessionHistoryRow } from '../../session-screen/in-session/SessionHistoryRow';
+import { SessionHistoryRow } from '../SessionHistoryRow';
 
 function tick(overrides: Partial<SessionDetailTick> = {}): SessionDetailTick {
   return {
@@ -232,10 +230,6 @@ function tick(overrides: Partial<SessionDetailTick> = {}): SessionDetailTick {
   };
 }
 
-function participant(displayName: string): SessionFeedParticipant {
-  return { userId: 'user-1', displayName, avatarUrl: null, sends: 1, flashes: 0, attempts: 0 };
-}
-
 beforeEach(() => {
   liveStats.hasCanonical = false;
   liveStats.ascensionistCount = 0;
@@ -246,152 +240,18 @@ beforeEach(() => {
   mockClimbListItemContent.mockClear();
 });
 
-describe('SessionTickRow — primarySubtitleOverride', () => {
-  it('passes null in a solo session to suppress the default subtitle', () => {
-    render(
-      createElement(SessionTickRow, {
-        tick: tick(),
-        isMultiUser: false,
-        onPress: () => {},
-      }),
-    );
-    expect(mockClimbListItemContent).toHaveBeenCalledWith(expect.objectContaining({ primarySubtitleOverride: null }));
-  });
+const row = (entry: SessionDetailTick) => (
+  <SessionHistoryRow tick={entry} status={entry.status === 'attempt' ? 'attempt' : 'send'} onPress={vi.fn()} />
+);
 
-  it('passes the participant display name in a multi-user session', () => {
-    render(
-      createElement(SessionTickRow, {
-        tick: tick(),
-        isMultiUser: true,
-        participant: participant('Cata'),
-        onPress: () => {},
-      }),
-    );
-    expect(mockClimbListItemContent).toHaveBeenCalledWith(expect.objectContaining({ primarySubtitleOverride: 'Cata' }));
-  });
-
-  it('passes null in multi-user when participant is absent (suppresses double-setter)', () => {
-    render(
-      createElement(SessionTickRow, {
-        tick: tick(),
-        isMultiUser: true,
-        participant: undefined,
-        onPress: () => {},
-      }),
-    );
-    expect(mockClimbListItemContent).toHaveBeenCalledWith(expect.objectContaining({ primarySubtitleOverride: null }));
-  });
-
-  it('passes null when participant displayName is null (suppresses double-setter)', () => {
-    render(
-      createElement(SessionTickRow, {
-        tick: tick(),
-        isMultiUser: true,
-        participant: { userId: 'user-1', displayName: null, avatarUrl: null, sends: 1, flashes: 0, attempts: 0 },
-        onPress: () => {},
-      }),
-    );
-    expect(mockClimbListItemContent).toHaveBeenCalledWith(expect.objectContaining({ primarySubtitleOverride: null }));
-  });
-});
-
-describe('SessionTickRow — native climb commands', () => {
-  it('hands over the log on a row of their own, for a video of it, and on nobody else’s', () => {
-    viewer.id = 'user-1';
-    render(createElement(SessionTickRow, { tick: tick(), isMultiUser: true, onPress: () => {} }));
-    render(createElement(SessionTickRow, { tick: tick({ userId: 'user-2' }), isMultiUser: true, onPress: () => {} }));
-    const extras = getClimbActions.mock.calls.map((asked: unknown[]) => asked[2]);
-    expect(extras).toEqual([{ logUuids: ['tick-1'] }, undefined]);
-  });
-
-  it('pins the tick board and angle for native long press and direct screen-reader commands', () => {
-    const onPress = vi.fn();
-    const { container } = render(
-      createElement(SessionTickRow, {
-        tick: tick({ angle: 37 }),
-        isMultiUser: false,
-        onPress,
-      }),
-    );
-    const row = container.querySelector('[data-climb-actions-body]')!;
-    const boardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 1, setIds: '1', angle: 37 };
-    expect(getClimbActions).toHaveBeenCalledExactlyOnceWith({ uuid: 'climb-1' }, boardConfig, undefined);
-    expect(row.getAttribute('data-action-label')).toBe('Share');
-    fireEvent.contextMenu(row);
-    expect(climbMenuTestState.openedRows?.map((action) => action.id)).toEqual(['share']);
-    expect(climbMenuTestState.commands).toEqual([]);
-    expect(onPress).not.toHaveBeenCalled();
-    fireEvent.doubleClick(row);
-    expect(climbMenuTestState.commands).toEqual([{ id: 'share', target: { climb: { uuid: 'climb-1' }, boardConfig } }]);
-    expect(getClimbActions).toHaveBeenCalledTimes(1);
-    expect(onPress).not.toHaveBeenCalled();
-  });
-
-  it('retains the row primary action independently of the native menu', () => {
-    const onPress = vi.fn();
-    const tickEntry = tick();
-    const { container } = render(createElement(SessionTickRow, { tick: tickEntry, isMultiUser: false, onPress }));
-    fireEvent.click(container.querySelector('[data-climb-actions-body]')!);
-    expect(onPress).toHaveBeenCalledExactlyOnceWith(tickEntry);
-    expect(climbMenuTestState.commands).toEqual([]);
-  });
-});
-
-describe('SessionTickRow — Climb later', () => {
-  it('saves the climb as that climber did it, and keeps the place on your rows of a shared session', () => {
-    const { getByTestId, rerender } = render(
-      createElement(SessionTickRow, { tick: tick({ angle: 37, isMirror: true }), isMultiUser: true, onPress: vi.fn() }),
-    );
-    expect(bookmarkProps(getByTestId('bookmark'))).toEqual({
-      target: { boardType: 'kilter', climbUuid: 'climb-1', angle: 37, isMirror: true },
-      source: 'session',
-      climbName: 'Test Climb',
-      climberId: 'user-1',
-      isMixed: true,
-      hasMenu: true,
-    });
-    rerender(createElement(SessionTickRow, { tick: tick(), isMultiUser: false, onPress: vi.fn() }));
-    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ isMixed: false });
-  });
-
-  it('reads the bookmark out on a climb that has no menu', () => {
-    const { getByTestId } = render(
-      createElement(SessionTickRow, { tick: tick({ frames: null }), isMultiUser: false, onPress: vi.fn() }),
-    );
-    expect(getByTestId('list-row')).toBeDefined();
-    expect(bookmarkProps(getByTestId('bookmark'))).toMatchObject({ hasMenu: false });
-  });
-
-  it('has the bookmark beside its press area, so a tap on it never opens the climb', () => {
-    const onPress = vi.fn();
-    const { container, getByTestId } = render(
-      createElement(SessionTickRow, { tick: tick(), isMultiUser: false, onPress }),
-    );
-    const bookmark = getByTestId('bookmark');
-    expect(container.querySelector('[data-climb-actions-body]')?.contains(bookmark)).toBe(false);
-    expect(container.querySelector('[data-native-climb-menu]')?.contains(bookmark)).toBe(false);
-    fireEvent.click(bookmark);
-    expect(onPress).not.toHaveBeenCalled();
-  });
-});
-
-describe.each(['Session', 'Session detail'])('%s grade', (surface) => {
-  function row(entry: SessionDetailTick) {
-    return surface === 'Session' ? (
-      <SessionHistoryRow tick={entry} status={entry.status === 'attempt' ? 'attempt' : 'send'} onPress={vi.fn()} />
-    ) : (
-      <SessionTickRow tick={entry} isMultiUser onPress={vi.fn()} />
-    );
-  }
-
+describe('the grade of a log in the session you are in', () => {
   it('announces the tick grade once with or without a thumbnail, omitting it when absent', () => {
     const entry = tick({ difficulty: 22, difficultyName: '7a/V6', boardseshDifficulty: 25 });
     const { getByTestId, rerender } = render(row(entry));
-    const label = surface === 'Session' ? 'mobile.session.historyRowAria' : 'Test Climb';
+    const label = 'mobile.session.historyRowAria';
     expect.soft(getByTestId('climb-actions-body').getAttribute('aria-label')).toBe(`${label}, V6`);
     rerender(row({ ...entry, frames: null }));
-    const fallback = surface === 'Session' ? 'climb-actions-body' : 'list-row';
-    expect(getByTestId(fallback).getAttribute('aria-label')).toBe(`${label}, V6`);
+    expect(getByTestId('climb-actions-body').getAttribute('aria-label')).toBe(`${label}, V6`);
     rerender(row(tick({ difficulty: null, difficultyName: null })));
     expect(getByTestId('climb-actions-body').getAttribute('aria-label')).toBe(label);
   });
@@ -402,9 +262,7 @@ describe.each(['Session', 'Session detail'])('%s grade', (surface) => {
     const { getByText, queryByText, rerender } = render(row(entry));
     expect(getByText('V6')).toBeDefined();
     expect(queryByText('viewer grade')).toBeNull();
-    if (surface === 'Session') {
-      expect(getByText('live sends')).toBeDefined();
-    }
+    expect(getByText('live sends')).toBeDefined();
     rerender(row({ ...entry, frames: null }));
     expect(getByText('V6')).toBeDefined();
   });

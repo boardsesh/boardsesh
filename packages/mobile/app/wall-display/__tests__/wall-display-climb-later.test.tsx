@@ -39,6 +39,7 @@ vi.mock('react-native', () => ({
   // Android here only for its plain colour values.
   Platform: { OS: 'android', select: (options: { default?: unknown }) => options.default },
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  useWindowDimensions: () => ({ width: 1024, fontScale: 1 }),
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
 }));
 vi.mock('react-native-gesture-handler', () => ({
@@ -67,16 +68,18 @@ vi.mock('../../../src/providers/theme-provider', () => ({
 }));
 
 // What the session row draws. What it gives its menu is its own.
-vi.mock('../../../src/components/session/SessionTickRowView', () => ({
-  formatAttemptText: () => null,
-  SessionTickRowView: ({
-    wrapClimbRow,
+vi.mock('../../../src/components/session/climbs/SessionClimbRowView', () => ({
+  SessionClimbRowView: ({
+    renderPress,
     bookmark,
   }: {
-    wrapClimbRow: (children: ReactNode, label: string) => ReactNode;
+    renderPress: (label: string, children: ReactNode) => ReactNode;
     bookmark?: ReactNode;
-  }) => createElement('div', null, wrapClimbRow(null, 'row'), bookmark),
+  }) => createElement('div', null, renderPress('row', null), bookmark),
 }));
+vi.mock('../../../src/components/session/climbs/ClimbRowLayout', () => ({ climbRowBody: {} }));
+vi.mock('../../../src/components/session/climbs/ClimbRowGrade', () => ({ LiveClimbRowGrade: () => null }));
+vi.mock('../../../src/components/session/climbs/ClimbRowStills', () => ({ ClimbRowStills: () => null }));
 vi.mock('../../../src/components/Icon', () => ({ Icon: () => null }));
 vi.mock('../../../src/components/PressableSurface', () => ({
   PressableSurface: ({ onPress, testID }: { onPress: () => void; testID?: string }) =>
@@ -157,7 +160,8 @@ vi.mock('../../../src/providers/toast-provider', () => ({ useToast: () => ({ sho
 
 import WallDisplayLayout from '../_layout';
 import { ClimbMenusProvider } from '../../../src/components/climb-actions/ClimbActionsMenu';
-import { SessionTickRow } from '../../../src/components/session/SessionTickRow';
+import { climbEntryOf } from '../../../src/components/session/climbs/session-climb-entries';
+import { SessionClimbRow } from '../../../src/components/session/climbs/SessionClimbRow';
 import { resetBookmarkToastsForTests } from '../../../src/lib/climb-later/bookmark-toasts';
 import { startClimbLaterSession } from '../../../src/lib/climb-later/climb-later-session';
 
@@ -175,9 +179,20 @@ const tick = {
   frames: 'p1r12',
   climbedAt: '2026-06-15T10:00:00.000Z',
 } as SessionDetailTick;
+const entry = climbEntryOf([tick], false) as NonNullable<ReturnType<typeof climbEntryOf>>;
+const videoActions = { onOpenVideo: vi.fn(), onOpenLink: vi.fn(), onPosterError: vi.fn() };
 const row = (
   <ClimbMenusProvider currentUserId="viewer" isAuthenticated>
-    <SessionTickRow tick={tick} isMultiUser={false} onPress={vi.fn()} />
+    <SessionClimbRow
+      entry={entry}
+      set={null}
+      isVariant={false}
+      logsByClimb={new Map()}
+      participantById={null}
+      stillsByTick={new Map()}
+      videoActions={videoActions}
+      onOpenClimb={vi.fn()}
+    />
   </ClimbMenusProvider>
 );
 const save = () => fireEvent.click(screen.getByText('common:climbLater.save'));

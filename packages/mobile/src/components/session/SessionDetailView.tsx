@@ -13,10 +13,10 @@ import { Icon } from '../Icon';
 import { headerNameOpacity } from '../playlist/playlist-header-scroll';
 import { PlaylistCollapsedHeaderBar } from '../playlist/PlaylistCollapsedHeaderBar';
 import { Text } from '../Text';
+import { barNameInset, NAV_BAR_HEIGHT } from './page/bar-name-inset';
 import { SessionLight, usePageColor } from './page/SessionLight';
-import { workoutClimbsRowKey, workoutClimbsRowType, type WorkoutClimbsRow } from './workout/workout-climb-rows';
+import { sessionClimbsRowKey, sessionClimbsRowType, type SessionClimbsRow } from './climbs/session-climb-rows';
 
-const NAV_BAR_HEIGHT = 44;
 /** The share button. */
 const BAR_BUTTON_WIDTH = 44;
 /** How far the page scrolls while the light at its top goes out, so that it is never behind the climbs. */
@@ -41,11 +41,11 @@ type SessionDetailViewProps = {
   title: string;
   /** The grade that colours the light at the top, as the server writes it. */
   lightGrade: string | null;
-  rows: WorkoutClimbsRow[];
-  renderItem: FlashListProps<WorkoutClimbsRow>['renderItem'];
-  listRef?: Ref<FlashListRef<WorkoutClimbsRow>>;
-  onLoad?: FlashListProps<WorkoutClimbsRow>['onLoad'];
-  onViewableItemsChanged?: FlashListProps<WorkoutClimbsRow>['onViewableItemsChanged'];
+  rows: SessionClimbsRow[];
+  renderItem: FlashListProps<SessionClimbsRow>['renderItem'];
+  listRef?: Ref<FlashListRef<SessionClimbsRow>>;
+  onLoad?: FlashListProps<SessionClimbsRow>['onLoad'];
+  onViewableItemsChanged?: FlashListProps<SessionClimbsRow>['onViewableItemsChanged'];
   /** All of the page above its climbs. */
   renderHeader?: (room: SessionHeadRoom) => ReactNode;
   overlays?: ReactNode;
@@ -117,8 +117,8 @@ export function SessionDetailView({
             data={rows}
             renderItem={renderItem}
             onViewableItemsChanged={onViewableItemsChanged}
-            keyExtractor={workoutClimbsRowKey}
-            getItemType={workoutClimbsRowType}
+            keyExtractor={sessionClimbsRowKey}
+            getItemType={sessionClimbsRowType}
             ListHeaderComponent={<>{renderHeader?.({ headerHeight, onTitleEnd })}</>}
             onScroll={handleScroll}
             scrollEventThrottle={16}
@@ -134,11 +134,11 @@ export function SessionDetailView({
       </Animated.View>
       <PlaylistCollapsedHeaderBar
         name={title}
-        // In a modal the header starts below the status bar, and has no room for it.
-        topInset={Math.max(0, Math.min(top, headerHeight - NAV_BAR_HEIGHT))}
+        topInset={barNameInset(headerHeight, top)}
         height={headerHeight}
         buttonsWidth={BAR_BUTTON_WIDTH}
         isHeld
+        pageColor={pageColor}
         fadeStyle={barStyle}
       />
       {overlays}

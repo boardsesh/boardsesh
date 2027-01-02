@@ -68,9 +68,9 @@ describe('sessionTickToClimb', () => {
     });
   });
 
-  it('sets benchmark_difficulty only when the tick is a benchmark', () => {
+  it('sets benchmark_difficulty only when the tick is a benchmark, as the number that gets it its mark', () => {
     const benchmark = sessionTickToClimb(makeTick({ frames: 'p1', difficultyName: 'V5', isBenchmark: true }));
-    expect(benchmark?.benchmark_difficulty).toBe('V5');
+    expect(benchmark?.benchmark_difficulty).toBe('12');
 
     const nonBenchmark = sessionTickToClimb(makeTick({ frames: 'p1', difficultyName: 'V5', isBenchmark: false }));
     expect(nonBenchmark?.benchmark_difficulty).toBeNull();
@@ -125,7 +125,7 @@ describe('sessionTickToClimb', () => {
 });
 
 // Check the mapped climb's contract with the general grade resolver.
-// SessionTickRow.test.tsx covers the grade the session rows read from the tick.
+// session-history-row-grade.test.tsx covers the grade the live session's rows read from the tick.
 describe('sessionTickToClimb compatibility with resolveDisplayGrade', () => {
   const gradeFormat = 'v-grade' as const;
   function resolveMappedGrade(tick: SessionDetailTick, useBoardseshGrades: boolean) {

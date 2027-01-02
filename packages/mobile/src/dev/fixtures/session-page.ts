@@ -1,5 +1,10 @@
 import type { SessionDetail, SessionDetailTick, SessionFeedParticipant } from '@boardsesh/shared-schema';
 import type { SessionBetaItem } from '../../lib/climb-videos/session-page-videos';
+import {
+  STORY_USER_ID,
+  STORY_WORKOUT,
+  storyDetailTicks,
+} from '../../components/session/workout/workout-story-fixtures';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 import { theirVideo } from './videos';
 
@@ -7,6 +12,7 @@ import { theirVideo } from './videos';
 
 const START = Date.parse('2026-10-26T17:30:00.000Z');
 const GRADES = {
+  V1: { name: '5/V1', id: 13 },
   V2: { name: '5+/V2', id: 15 },
   V3: { name: '6a/V3', id: 16 },
   V4: { name: '6b/V4', id: 18 },
@@ -24,6 +30,7 @@ type Log = {
   tries?: number;
   comment?: string;
   isMirror?: boolean;
+  marks?: Pick<SessionDetailTick, 'isBenchmark' | 'characteristics'>;
 };
 
 const person = (displayName: string | null, index: number) => ({
@@ -62,11 +69,23 @@ function tickOf(people: readonly Person[], log: Log, index: number): SessionDeta
     setterUsername: null,
     climbedAt: new Date(START + index * 7 * 60_000).toISOString(),
     upvotes: 0,
+    ...log.marks,
   };
 }
 
-function sessionOf(people: readonly Person[], logs: readonly Log[], changes: Partial<SessionDetail> = {}) {
-  const ticks = logs.map((log, index) => tickOf(people, log, index));
+const sessionOf = (people: readonly Person[], logs: readonly Log[], changes?: Partial<SessionDetail>) =>
+  sessionOfTicks(
+    people,
+    logs.map((log, index) => tickOf(people, log, index)),
+    changes,
+  );
+
+/** `ticks` are in the order climbed. */
+function sessionOfTicks(
+  people: readonly Person[],
+  ticks: readonly SessionDetailTick[],
+  changes: Partial<SessionDetail> = {},
+) {
   const count = (of: readonly SessionDetailTick[], status: string) =>
     of.filter((tick) => tick.status === status).length;
   const numbers = (of: readonly SessionDetailTick[]) => ({
@@ -106,7 +125,7 @@ function sessionOf(people: readonly Person[], logs: readonly Log[], changes: Par
     notes: null,
     gymName: null,
     // Newest first, as the server lists them.
-    ticks: ticks.reverse(),
+    ticks: [...ticks].reverse(),
     upvotes: 0,
     downvotes: 0,
     voteScore: 0,
@@ -140,7 +159,14 @@ const CREW_LOGS: readonly Log[] = [
   { who: 2, climb: 1, name: 'Slab Dog', grade: 'V3', tries: 3 },
   { who: 0, climb: 2, name: 'Left Hand First', grade: 'V6', tries: 5, comment: 'Toe hook at last' },
   { who: 1, climb: 2, name: 'Left Hand First', grade: 'V6', status: 'attempt', tries: 4 },
-  { who: 1, climb: 3, name: 'Pocket Change', grade: 'V4', tries: 2 },
+  {
+    who: 1,
+    climb: 3,
+    name: 'Pocket Change',
+    grade: 'V4',
+    tries: 2,
+    marks: { isBenchmark: true, characteristics: ['no_match'] },
+  },
   { who: 2, climb: 4, name: 'Night Shift', grade: 'V5', tries: 6, isMirror: true },
   { who: 0, climb: 4, name: 'Night Shift', grade: 'V5', status: 'flash' },
 ];
@@ -199,3 +225,24 @@ export const BIG_SESSION = sessionOf(
     commentCount: 41,
   },
 );
+
+/** A workout, and a friend who climbed beside it. */
+const WORKOUT_CREW = [{ ...CREW[0], userId: STORY_USER_ID }, CREW[1]];
+const WORKOUT_TICKS = storyDetailTicks().map((tick) => ({
+  ...tick,
+  difficultyName: Object.values(GRADES).find(({ id }) => id === tick.difficulty)?.name ?? null,
+}));
+export { STORY_WORKOUT };
+export const WORKOUT_SESSION = sessionOfTicks(
+  WORKOUT_CREW,
+  [
+    ...WORKOUT_TICKS,
+    tickOf(WORKOUT_CREW, { who: 1, climb: 2, name: 'Left Hand First', grade: 'V5', tries: 3 }, 30),
+    tickOf(WORKOUT_CREW, { who: 1, climb: 3, name: 'Pocket Change', grade: 'V4', status: 'flash' }, 31),
+  ],
+  { sessionName: 'Tuesday 4x4s', gymName: 'The Boulder Barn', durationMinutes: 74 },
+);
+export const WORKOUT_BETA = [
+  videoOf(WORKOUT_SESSION, 'Heel Yeah', 38, 3),
+  videoOf(WORKOUT_SESSION, 'Left Hand First', 24),
+];
