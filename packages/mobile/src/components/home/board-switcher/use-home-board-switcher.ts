@@ -191,6 +191,8 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
     afterClose.current = () => afterTitleDraws(go);
     closeHomeBoardSwitcher();
   }, []);
+  // Gone before iOS was done with the sheet, as on a sign-out: then nothing opens.
+  useEffect(() => () => void (afterClose.current = null), []);
   // The closing sheet takes the screen reader's focus back to Home, which would cut it off.
   const announceSwitch = useCallback(
     (board: UserBoard) => {

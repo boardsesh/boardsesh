@@ -41,7 +41,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { Platform } from 'react-native';
 import { getOpeningInput } from '../lib/opening-input';
 import { beginDiagnosticOperation } from '../lib/mobile-diagnostics';
-import { isOnScreen, type GroupState } from './sheet-group-state';
+import { isOnScreen, takeLateDismiss, type GroupState } from './sheet-group-state';
 import { LATE_DISMISS_HOLD_MS, SHEET_SETTLE_MS } from './sheet-settle';
 import type {
   DismissAndWaitResult,
@@ -317,13 +317,13 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     }
 
     function releaseLateDismiss(group: PresenterGroup): void {
-      const state = groupState(group);
-      const late = state.lateDismiss;
-      clearTimeout(late?.timer);
-      state.lateDismiss = null;
-      late?.whenGone.forEach((run) => run());
-      pumpAll();
-      publishVisibility();
+      const whenGone = takeLateDismiss(groupState(group));
+      try {
+        whenGone.forEach((run) => run());
+      } finally {
+        pumpAll();
+        publishVisibility();
+      }
     }
 
     function startTransition(group: PresenterGroup, op: 'present' | 'dismiss', id: string): void {

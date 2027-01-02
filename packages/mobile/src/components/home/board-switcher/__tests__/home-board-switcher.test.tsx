@@ -350,6 +350,19 @@ describe('the way to all boards', () => {
     expect(calls.push.mock.calls).toEqual(PICKER);
   });
 
+  it('opens nothing when Home went away, as on a sign-out, before a slow sheet did', async () => {
+    phone.isSlowToClose = true;
+    await open();
+    act(() => shown().onOpenPicker());
+    act(() => shown().onFullyDismissed());
+    cleanup();
+    act(() => untilGone.forEach((run) => run()));
+    await nextFrame();
+    await nextFrame();
+    expect(phase()).toBe('closed');
+    expect(calls.push).not.toHaveBeenCalled();
+  });
+
   it('does not open over a sheet that was opened again right after', async () => {
     await open();
     act(() => shown().onOpenPicker());
