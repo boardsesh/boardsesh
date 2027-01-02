@@ -20,6 +20,8 @@ The web landing page (`/`) is marketing only since W-16 (#4435). This page cover
 
 ### Notices: one at a time
 
+The **gym arrival card** comes before all of these, right under the bar and above the rings: "You're at Climbat La Foixarda", with Switch and ✕, when the app finds the climber at another gym than their board's ([gym arrival](../../product/gym-arrival.md)). It is not one of the notices (`HomeArrivalCard`, in `HomeHeaderView`'s `arrival` slot), so a scan that is still listening holds none of them back. While it shows they wait, except work in progress (`HomeRunningNow`).
+
 `HomeNotices` draws at most one card above the sections (`lib/home-notices.ts`). The first that applies wins:
 
 1. **Logbook import**, while a copy runs or a logbook has just landed (see [logbook import onboarding](../../product/logbook-import-onboarding.md)).
@@ -93,6 +95,7 @@ The pill and the tiles under it read the board from one hook, `useHomeBoardState
 - **Your other boards** are rows: the climber's own (`useMyBoards`, the first 20), without the ones above. Without the gym's row it is one list, "Your boards", and the board you're on leads it.
 - **A row says** the name as the pill does, then the gym, the location on its record or the size, and the angle a switch lands on (what the board was last set to on this phone). Two boards that would read the same get their size. The angle is never cut.
 - **A tap** switches (`useSwitchBoard`, `source: 'home_switcher'`) and closes the sheet. On the board you're on it only closes. Nothing in the sheet moves but the mark, also while it closes. A session keeps running and the crew is not told, as with a pick in the board picker.
+- **Which board?** The app opens the same sheet when several boards fit where the climber is standing ([gym arrival](../../product/gym-arrival.md)). That gym's boards lead it, the ones that fit first, and the board they're on heads the others. A pick goes on to Climbs, and closing it without one is a no for that visit. Climbs has a `HomeBoardSwitcher` of its own for this (`host="climbs"`), as a sheet belongs to its screen.
 - **When it fails** the sheet stays open and says so under the bar. A toast would be behind it.
 - **Without a signal** it lists what it has read before. When it never read the climber's boards, it lists the ones downloaded to this phone and says why, or says that the others come back with the signal.
 - **Large text:** from AX1 this gym's boards are rows too.
@@ -101,7 +104,7 @@ The pill and the tiles under it read the board from one hook, `useHomeBoardState
 
 `components/home/jump-back-in/` leads Home with the way back to climbing. A session is an extra beside it, never a step before. `JumpBackInSection` has no shelf title, as the bar says where you are. **Climb** and **Session** are the first two tiles of its grid (`HomeActionTile`): Climb is filled, and the quick tiles under them are quiet. `HomeClimbTilesView` draws every state from props, `useHomeClimbTiles` fills them, and the stories are `dev/stories/home-climb-tiles--*`.
 
-- **On a board:** **Climb** opens the Climbs tab on that board. **Session** opens the Session tab; its screen reader label is "Start a session with crew".
+- **On a board:** **Climb** opens the Climbs tab on that board. At another gym it changes the board first, or asks which one, if the climber has not answered the card. Under that card it is less filled, so Switch is the one filled button. **Session** opens the Session tab; its screen reader label is "Start a session with crew".
 - **Session running:** **Keep climbing**, and **Open session** with an amber dot and "14 sends · with Alex". The count is the live one, or `sessionSummary` until that arrives; with none to count it says "Live". The name is there when exactly one other climber is in. The line wraps, and is never cut. Ending a session stays on the Session tab.
 - **Climbers here:** the Session tile says "N climbing here" beside an amber dot, when a live session of a followed climber or board is on this board. It counts the climbers in them. The tile still starts a session of your own, as with nobody here: joining theirs is on the crew rings. It reads what the crew rings asked for (`useFollowedLiveSessions(false)`) and asks for nothing itself, so it needs the rings on, somebody followed and a signal. Never while the climber is in a session.
 - **No board, or a failed read:** a card in the place of the two tiles (`HomeBoardPromptCard`): a dashed outline with **Find your board**, or what went wrong with **Retry**. They do what the pill does.

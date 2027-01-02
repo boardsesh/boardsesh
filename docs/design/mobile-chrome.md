@@ -176,6 +176,13 @@ left out. The capsule and the controls under the bar are always custom views.
 
 iOS 18 and the Material variant keep the glass capsules.
 
+### The Undo after an automatic switch
+
+`ArrivalUndoBar` floats where the app's toasts do (`useFloatingMessageBottom`), in a root `Portal`,
+and follows a tab bar that hides. It is the shared `UndoSnackbar`, with up to three lines for a long
+gym name. Like toasts it would be drawn behind the player and the other covers on iOS, so it shows
+only where `isToastInSight` says they are seen, and waits otherwise.
+
 ### Home's board pill
 
 Home's bar has no title. In its place is `HomeBoardPill`: a round window onto the board

@@ -949,13 +949,20 @@ sign-in event of its own; MoonBoard's copy step is `Logbook Import Requested`.
 
 ## Gym arrival (mobile)
 
-One event, typed in `packages/shared/analytics/src/gym-arrival-events.ts` (`GYM_ARRIVAL_EVENTS`, `gymArrivalFound`) and
-sent from `packages/mobile/src/lib/gym-arrival/arrival-store.ts` through the app's consent-gated `track`. It carries no
-serial, Bluetooth id, position, gym or board.
+Seven events, typed in `packages/shared/analytics/src/gym-arrival-events.ts` (`GYM_ARRIVAL_EVENTS` and a builder each) and
+sent from `packages/mobile/src/lib/gym-arrival/`, `src/components/gym-arrival/` and the board sheet through the app's
+consent-gated `track`. None carries a serial, Bluetooth id, position, gym or board. `evidence` has the same values in all
+of them, and `surface` is `home_card`, `climbs_card` or `sheet`.
 
 | Event | Properties | When |
 | --- | --- | --- |
-| `Gym Arrival Found` | `evidence` (`serial` / `known_box` / `box_and_gps` / `wifi` / `gps`), `outcome` (`card` / `switch` / `ask`) | Once per visit and finding when the app opens at a board that isn't the climber's active one. `outcome` is what ignoring the card leads to. Nothing supplies `box_and_gps`, `wifi` or `gps` yet |
+| `Gym Arrival Found` | `evidence` (`serial` / `known_box` / `box_and_gps` / `wifi` / `gps`), `outcome` (`card` / `switch` / `ask`) | Once per visit and finding when the app opens at a board that isn't the climber's active one. `outcome` is what ignoring the card leads to. Nothing supplies `wifi` yet |
+| `Gym Arrival Card Shown` | `evidence`, `outcome`, `surface` (never `sheet`) | The card stood for half a second with its screen in front. Once per app opening and surface |
+| `Gym Arrival Switched` | `evidence`, `surface` | The climber took the board: Switch or a board on the card, or a pick among the boards that fit in the sheet |
+| `Gym Arrival Dismissed` | `evidence`, `surface` | ✕ on the card, or the sheet closed without a pick |
+| `Gym Arrival Auto Switched` | `evidence` | Nobody answered the card, and opening Climbs changed the board |
+| `Gym Arrival Asked` | `evidence` | The same where several boards fit: the "Which board?" sheet opened |
+| `Gym Arrival Undone` | `evidence`, `automatic` | Undo after a switch. `automatic` is false after Switch on the card. Automatic undos over `Gym Arrival Auto Switched` above 1 in 10 means automatic switching goes off |
 
 ## Gym picks (mobile, #8915)
 

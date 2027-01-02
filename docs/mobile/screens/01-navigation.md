@@ -318,7 +318,15 @@ without a pick at all (a party session join, a board list link, the
 Bluetooth mismatch switch, the drawer's board switch). So a friend's wall you
 joined a session on shows up in Your boards after the next launch. The
 `active-board-follow-heal-kill` mobile flag turns it off fleet-wide; the heal
-waits for flags to resolve, so the switch holds from the next launch.
+waits for flags to resolve, so the switch holds from the next launch. A board the
+app switched them to at another gym is left out until they pick it themselves.
+
+**At another gym, opening Climbs can change the board first**
+([gym arrival](../../product/gym-arrival.md)). Home's Climb waits for the switch and
+then navigates. For every other way in, `useArrivalOnClimbs` watches the route in
+sight and acts when the list is in front, so a new link to Climbs needs nothing. A
+screen where the climber picks a board must say so: use `usePickActiveBoard()`, not
+`useSetActiveBoard()`, or the app may move them off their pick.
 
 ## Routes, sheets, and authentication
 

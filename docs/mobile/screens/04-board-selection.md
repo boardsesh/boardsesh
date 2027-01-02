@@ -23,6 +23,12 @@ picker, and a pick comes back to Home. Without a board the pill opens the picker
 itself, and that first pick goes on to Climbs. Signed out, Home has no bar and the
 pill is on the sign-in page.
 
+At another gym a card at the top of Home offers that gym's board, and the app can
+switch to it by itself as the climber opens Climbs
+([gym arrival](../../product/gym-arrival.md)). A board they pick themselves always
+wins, for the whole visit. So every screen that writes a pick does it through
+`useActivateBoard`, `useSwitchBoard` or `usePickActiveBoard`, which tell gym arrival.
+
 `useActivateBoard` owns selection. A pick follows a public board when the climber
 neither created nor already follows it. Activation destinations distinguish
 first-board entry, an explicit return to Session, and other picker entries.

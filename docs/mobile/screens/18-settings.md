@@ -41,9 +41,10 @@ The mobile Settings screen contains appearance and UI-style controls that have n
 - **Material**: JS `MaterialTabBar` + opaque M3 surfaces.
 - All three options are always **selectable** on every platform — any phone can opt into Liquid Glass, falling back to JS buttons where the native iOS 26 chrome can't render. An explanatory footnote switches between `mobile.settings.uiStyle.description` (glass-capable), `mobile.settings.uiStyle.glassFallback` (iOS < 26), and `mobile.settings.uiStyle.glassFallbackAndroid` (Android) based on capability and platform.
 
-**Board** (Settings › Board; `BoardLookScreen`, `board-look-model.ts`): the look rail and its two leaves, then, in this order, the Spraywalls look switch, the MoonBoard grid letters switch (MoonBoard active only), **GPU acceleration**, then the lighting groups.
+**Board** (Settings › Board; `BoardLookScreen`, `board-look-model.ts`): the look rail and its two leaves, then, in this order, the Spraywalls look switch, the MoonBoard grid letters switch (MoonBoard active only), **GPU acceleration**, **Switch boards when I'm at another gym**, then the lighting groups.
 
 - **GPU acceleration** is a switch with a hint ("Draws lit holds with your phone's graphics chip. Turn off if the board flickers or stutters."), on by default, stored as `gpuAcceleration` in the MMKV settings store. Off sends every board surface to the PNG renderer at once. It can only turn the GPU off: the remote `aura-gpu-enabled` switch outranks it and the rollout still decides when it is on. The row is hidden when the binary has no native overlay module or the remote switch is off. A change reports `Setting Changed { page: 'board', key: 'gpuAcceleration' }`. See `docs/rendering/gpu-climb-overlay-experiment.md`.
+- **Switch boards when I'm at another gym** is a switch with a hint, on by default, stored as `switchBoardsAtGyms` in the MMKV settings store. Off, the board never changes by itself, and the card on Home stays. Hidden while `gym-arrival-kill` is on, and in the browser app. See [gym arrival](../../product/gym-arrival.md).
 
 **Home** (its own page in the root's second group, after Board and Climbs & grades; the row's value is the matching preset: Default, Focused or Custom):
 

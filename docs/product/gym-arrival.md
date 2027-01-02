@@ -1,11 +1,66 @@
 # Gym arrival
 
 When a climber opens the app at another gym, the app should end up on that gym's
-board. This page covers the part that works out where they are. It shows nothing
-and changes no board yet: the card, the switch and Undo come next.
+board. It works out where they are, says so on a card at the top of Home, and if they
+go on to their climbs without answering, changes the board on the way in and offers
+Undo.
 
 Code: `packages/mobile/src/lib/gym-arrival/`, mounted as `ArrivalRuntime` in
-`src/components/queue-control/QueueRuntimes.tsx`.
+`src/components/queue-control/QueueRuntimes.tsx`, and the card and the Undo bar in
+`src/components/gym-arrival/`. The stories are `dev/stories/gym-arrival--*`.
+
+## What the climber sees
+
+**The card** stands right under Home's bar, above the crew rings: "You're at {gym}",
+the board and its angle, **Switch** and ✕. While it is there Home's [other
+notices](../mobile/screens/02-home.md#notices-one-at-a-time) wait, and Climb is less
+filled, so Switch is the one filled button. When several boards fit it has each of
+them to tap instead of Switch.
+
+- It comes a few seconds after the app opened and moves Home down. So it comes and
+  goes only with no finger on the screen, and its buttons do nothing for its first
+  500 ms: a tap then was meant for what it moved.
+- **Switch** changes the board at the angle this phone last had it, and counts as a pick.
+- **✕** is a no for the whole [visit](#visits): no more card and no switch.
+
+**Ignoring it** and going on to Climbs is what `switch` and `ask` are about:
+
+| Way in | `switch` | `ask` |
+| --- | --- | --- |
+| Home's Climb | The board changes first, then Climbs opens, so the old list never shows | The [board sheet](../mobile/screens/02-home.md#the-board-sheet) opens on Home as "Which board?", the boards that fit first. A pick goes on to Climbs |
+| The Climbs tab, a tablet's rail, a link in the app, starting on Climbs | The board changes as the list comes to the front | The same sheet, on Climbs |
+| Climbs is open already when the finding settles | The board changes if the list is untouched. Otherwise the card, above the list | The card, above the list |
+
+- **Nobody waits for it.** A tap on Climb while the finding isn't settled opens Climbs at
+  once, and the last row of the table covers the answer.
+- **Untouched** means no scroll, tap, search or filter since they came to Climbs, and
+  nothing opened over it. A climb link, a page inside Climbs and the player all count as
+  using it. Five minutes in the background starts it over.
+- **With a screen reader on**, a late answer always gives the card: a list being read out
+  is in use, and the app can't tell.
+- The card comes above the list only while that rests at its top.
+- Closing "Which board?" without a pick is a no for the visit, like ✕.
+- A climb link that opens the player, and a screen where they just picked a board, are
+  left alone.
+
+**Undo.** After a switch a bar says "Switched to {board} at {gym}", for 8 seconds, or 80
+with a screen reader, which is moved onto Undo. It waits while the player or another
+cover lies over the page, with its time stopped. Undo puts back the board and the angle
+it had, and the app leaves them alone for the [visit](#visits). The bar goes when a
+session starts, a board connects, or they pick another board.
+
+**Never moved** in a session, while a stored one may still come back, or with a board
+connected or connecting. That is asked when the finding is made, again right before the
+write, and once more before the new board shows (`apply-arrival.ts`). Nothing waits for a
+turn either: a pick or a session join that is on its way, or starts meanwhile, wins.
+
+**The setting** is Settings › Board › "Switch boards when I'm at another gym", on by
+default (`switchBoardsAtGyms`). Off, the board never changes by itself and no sheet
+opens. The card stays.
+
+A board they were switched to is not followed for them
+(`use-active-board-follow-heal.ts`), since nobody chose to keep it. That holds until they
+pick a board themselves.
 
 ## When it listens
 
@@ -85,7 +140,9 @@ goes when the box may be another board of that type:
 - **one of the climber's own or followed boards that isn't at a gym in reach, unless its
   position says it is more than 150 m away.** No position says nothing, and a [rounded
   pin](#rounded-pins) must be more than 950 m away. Without this rule a climber with a
-  MoonBoard at home, next to a gym that lists one, would be switched to the gym's;
+  MoonBoard at home, next to a gym that lists one, would be switched to the gym's. So for
+  anybody with an own or followed MoonBoard that has no position, a MoonBoard box means a
+  card at every gym, never a switch;
 - a board at the gym that a feature flag hides. It is counted, and never offered.
 
 It is also a card when only a [rounded pin](#rounded-pins) puts the gym in reach: that
@@ -109,10 +166,11 @@ heard has a serial it settles without one too. With a box that has none beside i
 finding stays unsettled until the position has its answer: if that box is at the same
 gym, the `switch` becomes an `ask`.
 
-So both steps have a limit: **8 seconds** for the phone to give a position, then 8 for
-the server. After either, it is as if there were no position, and the next scan tries
-again. What comes in late is ignored. Other screens that ask for a position have no
-limit. A session, a connect, a kill switch or sign-out calls it off.
+So both steps have a limit: **8 seconds** for the phone to say whether location is
+allowed and give a position, then 8 for the server. After either, it is as if there
+were no position, and the next scan tries again. What comes in late is ignored. Other
+screens that ask for a position have no limit. A session, a connect, a kill switch or
+sign-out calls it off.
 
 ### Rounded pins
 
@@ -147,8 +205,7 @@ a climb at 5 of them, and at 483 of all the pairs.
 | A private board's stub, which has no uuid | `none` |
 
 `switch` and `ask` also show the card. They say what happens when the climber
-ignores it and presses Climb, or opens Climbs any other way. `card` never leads to
-either. Nothing supplies Wi-Fi yet.
+[ignores it](#what-the-climber-sees). `card` never leads to either. Nothing supplies Wi-Fi yet.
 
 A `switch` or `ask` becomes a `card` when:
 
@@ -161,8 +218,7 @@ A `switch` or `ask` becomes a `card` when:
   fills it in, and otherwise the app waits for the board's own read;
 - the board found is at no gym (a home wall);
 - the climber has undone a switch to one of the boards found, at this gym, on any
-  earlier visit;
-- Climbs is open and its list has been scrolled or tapped.
+  earlier visit.
 
 ## Visits
 
@@ -173,8 +229,9 @@ picks themselves silence it: no more card and no switch.
 An Undo outlasts the visit. That board at that gym gets a card at most from then
 on, until the climber picks the board themselves. The phone remembers the last 50.
 
-Both are kept in MMKV (`boardsesh-gym-arrival-v1`), stamped with the account, so
-they survive a restart, go at sign-out and are never read for anybody else.
+Both are kept in MMKV (`boardsesh-gym-arrival-v1`), with the id of the board a switch
+last put them on, stamped with the account. So they survive a restart, go at sign-out
+and are never read for anybody else.
 
 ## The store
 
@@ -186,9 +243,17 @@ climber's id (`useViewerUserId()`) and get `null` for anybody else's finding.
 | Drawing the card | `useArrival(userId)`: `null`, or `{ outcome, board or boards, evidence, place, detectedAt, settled, userId }` |
 | Deciding at a tap | `getArrival(userId)`. Switch or ask only when `settled` is true |
 | ✕ | `dismissArrival()` |
-| Undo after a switch | `noteArrivalUndone({ userId, place, board })`, which the arrival that was switched from fits. Silences the visit too |
-| Any screen where the climber picks a board, and Switch on the card | `noteExplicitBoardPick(board)`. Takes back an Undo of that board |
+| After a switch | `noteArrivalSwitched({ userId, board })`. `isBoundByArrival(userId, uuid)` then says that nobody chose this board |
+| Undo after a switch | `noteArrivalUndone({ userId, place, board, boundBefore })`. Silences the visit too |
+| Any screen where the climber picks a board, and Switch on the card | `noteExplicitBoardPick(board)`. Takes back an Undo of that board. Use `usePickActiveBoard()` in place of `useSetActiveBoard()`, which calls it before the write |
 | Whether the climber is at a gym now | `getArrivalVisit(userId)`: the place, and what silenced it |
+
+Acting on a finding is the runtime's (`use-arrival-actions.ts`), and goes through
+`arrival-actions.ts`: `actOnArrival('home')` before Climbs opens, which gives `null` when
+there is nothing to do, and `takeArrivalBoard(arrival, board)` for Switch.
+
+What is not a pick: a session join, a new angle or name, the board Home works out by
+itself, and the switch the app makes when it connects to another board than the active one.
 
 A finding goes when a board connects, a session starts, the active board becomes
 the one found, or a later scan listens for 5 seconds and finds nothing. It goes
@@ -208,9 +273,23 @@ What a lookup tells the phone, and what the phone keeps, is in
 `Gym Arrival Found { evidence, outcome }` goes once per visit and finding. The scan
 itself reports as `Board Quickstart Scan Finished` with `trigger: 'app_open'`, how
 it ended and three counts, for 10% of sessions
-([event sampling](../analytics/event-sampling.md)). Neither carries a serial, a
-Bluetooth id, a device name, a raw advertisement, a position, a gym or a board. A
-scan the climber starts in the board picker does send Bluetooth evidence.
+([event sampling](../analytics/event-sampling.md)). What came of it:
+
+| Event | When |
+| --- | --- |
+| `Gym Arrival Card Shown { evidence, outcome, surface }` | The card stood there for half a second with its screen in front. Once an app opening, on Home and above the climbs each |
+| `Gym Arrival Switched { evidence, surface }` | Switch, or a board on the card or in the sheet |
+| `Gym Arrival Dismissed { evidence, surface }` | ✕, or the sheet closed without a pick |
+| `Gym Arrival Auto Switched { evidence }` | The board changed on the way into Climbs |
+| `Gym Arrival Asked { evidence }` | The sheet opened on the way into Climbs |
+| `Gym Arrival Undone { evidence, automatic }` | Undo. `automatic` is false after Switch on the card |
+
+**The number to watch** is `Gym Arrival Undone` with `automatic` over `Gym Arrival Auto
+Switched`. Above 1 in 10, automatic switching goes off and the card stays.
+
+None of them carries a serial, a Bluetooth id, a device name, a raw advertisement, a
+position, a gym or a board. A scan the climber starts in the board picker does send
+Bluetooth evidence.
 
 The position goes to the server in `searchBoards`, as it does when the climber looks
 for gyms near them, and nowhere else. It is never stored, logged or reported, and is
