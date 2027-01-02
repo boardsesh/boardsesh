@@ -15,11 +15,13 @@ export const STORY_PILL_STATE: HomeBoardPillState = {
 export function StoryHomeBoardPill({
   state = STORY_PILL_STATE,
   fixture = 'kilter-original-12x12',
+  isExpanded,
   onReady,
   onError,
 }: {
   state?: HomeBoardPillState;
   fixture?: string;
+  isExpanded?: boolean;
   /** The board's picture is drawn. */
   onReady?: () => void;
   onError?: (error: unknown) => void;
@@ -40,5 +42,13 @@ export function StoryHomeBoardPill({
     },
     [fixture, onReady, onError],
   );
-  return <HomeBoardPillView state={state} board={board} onPress={noop} onArtReadinessChange={onArtReadinessChange} />;
+  return (
+    <HomeBoardPillView
+      state={state}
+      board={board}
+      isExpanded={isExpanded}
+      onPress={noop}
+      onArtReadinessChange={onArtReadinessChange}
+    />
+  );
 }

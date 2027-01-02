@@ -20,6 +20,13 @@
         "findTitle": "Finde dein Board",
         "findBody": "Wähl das Board, an dem du kletterst, und sieh Boulder, Beta und deine Crew."
       },
+      "boardSwitcher": {
+        "title": "Boards",
+        "otherBoards": "Deine anderen Boards",
+        "search": "Boards suchen",
+        "onlyOne": "Bisher nur dieses. Tippe auf +, um noch eins hinzuzufügen, oder such eins in deiner Nähe.",
+        "offline": "Deine anderen Boards erscheinen, sobald du wieder online bist."
+      },
       "betaOpenError": "Dieses Beta-Video ließ sich nicht öffnen.",
       "betaCardLabel": "Beta-Video öffnen",
       "feedTitle": "Aus deiner Crew",

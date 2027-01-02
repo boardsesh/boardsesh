@@ -531,6 +531,10 @@ Android's Compose form drew no hosted row on a real phone, so there each section
 switch with native ↑/↓ buttons (the toggle row's Android-only `actions`). Its layout lives in `homeSectionsStore`
 (`homeSectionsV2`, via `settingsLayoutStorage`); see `docs/mobile/screens/02-home.md`.
 
+Home's board sheet (`HomeBoardSwitcher`) is opened from UIKit's title view, out of reach of any
+context on the screen, so its phase (open, closing, closed) is a module store. Search, + and Sign in
+in it open a route, each from `onFullyDismissed`.
+
 ## The decision tree
 
 ```

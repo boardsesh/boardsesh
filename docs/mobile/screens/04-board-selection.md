@@ -16,9 +16,11 @@ flow offers the gym path without requesting location merely because it opened.
 A saved board's UUID identifies the wall; matching catalog geometry alone does
 not make two physical boards the same.
 
-From Home the picker opens through the pill in the top bar, which always names
-the board you're on ([Home](02-home.md#the-board-pill)). A pick comes back to
-Home, and the first one goes on to Climbs. Signed out, Home has no bar and the
+On Home the pill in the top bar names the board you're on and opens a sheet with
+this gym's boards and the climber's other ones, where a tap switches without the
+picker ([Home](02-home.md#the-board-sheet)). Search and + in that sheet open the
+picker, and a pick comes back to Home. Without a board the pill opens the picker
+itself, and that first pick goes on to Climbs. Signed out, Home has no bar and the
 pill is on the sign-in page.
 
 `useActivateBoard` owns selection. A pick follows a public board when the climber

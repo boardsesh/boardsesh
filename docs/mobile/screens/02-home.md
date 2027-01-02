@@ -73,17 +73,29 @@ The climber shows or hides each section and orders all but the feed, which stays
 
 ### The board pill
 
-`components/home/board-pill/` draws the board you're on in the top bar: a round picture of it, its name with a caret, then "{gym} · {angle}°", or the size when it has no gym ("7x10 · 40°"). The size comes from the app's own board catalogue, so it needs no signal. A tap opens the board picker, which comes back to Home. `HomeBoardPillView` draws every state from props, `useHomeBoardPill` fills them, and the stories are `dev/stories/home-board-pill--*`. How it sits in each bar is in [mobile chrome](../../design/mobile-chrome.md#homes-board-pill).
+`components/home/board-pill/` draws the board you're on in the top bar: a round picture of it, its name with a caret, then "{gym} · {angle}°", or the size when it has no gym ("7x10 · 40°"). The size comes from the app's own board catalogue, so it needs no signal. A tap opens [the board sheet](#the-board-sheet). `HomeBoardPillView` draws every state from props, `useHomeBoardPill` fills them, and the stories are `dev/stories/home-board-pill--*`. How it sits in each bar is in [mobile chrome](../../design/mobile-chrome.md#homes-board-pill).
 
 - **The name** leaves out the gym, which is on the line under it, and a board called after its make is short: "Kilter Original" for "Kilter Board Original" (`home-board-summary.ts`). A Tension Board 2 keeps its 2 ("Tension 2 Mirror"), which tells it from the first one.
 - **No room:** the gym shortens first, then the name, and the angle never. Under 112pt the pill is the picture and the caret. The screen reader label always has all of it.
 - **Reading the board:** two grey lines and nothing to tap.
-- **No board:** "Find your board", which opens the picker and goes on to Climbs after the pick.
+- **No board:** "Find your board", which opens the board picker and goes on to Climbs after the pick.
 - **The stored board could not be read:** "Retry", with what went wrong under it. It never says Find your board, and never names a board Home worked out: Climb would save that one over the climber's pick.
-- **After a pick:** in iOS 26's bar the pill keeps the last board until the picker has slid away (`useSettledHeaderValue`), because a title that changes under a closing screen can freeze the bar (#6619). The tiles change at once.
+- **After a pick:** in iOS 26's bar the pill keeps the last board until the sheet or the picker has slid away (`useSettledHeaderValue`), because a title that changes under a closing screen can freeze the bar (#6619). The tiles change at once.
 - **Analytics:** `Home Board Pill Tapped { action: 'switch' | 'find' | 'retry', board_name }`.
 
 The pill and the tiles under it read the board from one hook, `useHomeBoardState`, so they agree, except for the moment the pill waits for a closing screen.
+
+### The board sheet
+
+`components/home/board-switcher/` is the sheet under the pill: **Boards**, with ✕ leading, and search and + trailing. Both open the board picker (`/boards`, back to Home), once the sheet is gone. `HomeBoardSwitcherSheetView` draws every state from props, `useHomeBoardSwitcher` fills them, and the stories are `dev/stories/home-board-switcher--*`. The pill opens it through a small store (`home-board-switcher-store.ts`), as no context reaches UIKit's title view. Nothing is mounted or asked for before the first tap.
+
+- **This gym's boards** come first, as covers under the gym's name, with the board you're on first. It has a ring, a check and the selected state. Only with two boards or more at the gym. The list is `useGymBoards`, which the drawer host already keeps warm.
+- **Your other boards** are rows: the climber's own (`useMyBoards`, the first 20), without the ones above. Without the gym's row it is one list, "Your boards", and the board you're on leads it.
+- **A row says** the name as the pill does, then the gym, the location on its record or the size, and the angle a switch lands on (what the board was last set to on this phone). Two boards that would read the same get their size. The angle is never cut.
+- **A tap** switches (`useSwitchBoard`, `source: 'home_switcher'`) and closes the sheet. On the board you're on it only closes. Nothing in the sheet moves but the mark, also while it closes. A session keeps running and the crew is not told, as with a pick in the board picker.
+- **When it fails** the sheet stays open and says so under the bar. A toast would be behind it.
+- **Without a signal** it lists what it has read before. When it never read the climber's boards, it lists the ones downloaded to this phone and says why, or says that the others come back with the signal.
+- **Large text:** from AX1 this gym's boards are rows too.
 
 ### Jump back in
 
@@ -323,7 +335,8 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 ### Navigation
 
 - Climb and Keep climbing → Climbs tab. Reports `Home Climb Tapped { board_name, has_session }` once the board is picked
-- The board pill and Find your board → the board picker (`/boards`). The pill reports `Home Board Pill Tapped`
+- The board pill → the board sheet; Find your board → the board picker (`/boards`). The pill reports `Home Board Pill Tapped`
+- A board in the board sheet → switches, and stays on Home. Reports `Board Swap Completed` or `Board Swap Failed` with `source: 'home_switcher'`. Its search and + → the board picker
 - Session, with or without "N climbing here" → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
 - Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕

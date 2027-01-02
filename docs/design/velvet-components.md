@@ -144,12 +144,13 @@ page with 32pt above and below, `quiet` is one secondary footnote line at the gu
 ## `BoardThumbnail`
 
 **`BoardThumbnail`** (`components/boards/`) `{ board: { boardType, layoutId, sizeId, setIds }, size:
-'compact' | 'regular' | 'large' | number, shape?: 'slot' | 'circle', accessibilityHidden? }`: a board's bare art in a 36×44, 44×56 or 72×92 slot
+'compact' | 'regular' | 'large' | number | { width, height }, shape?: 'slot' | 'circle' | 'cover', accessibilityHidden? }`: a board's bare art in a 36×44, 44×56 or 72×92 slot
 (or a square of `size` points). The art keeps its own aspect ratio with a `separator` hairline on it
 and no tile behind it; an unknown config shows the boards glyph and a spray wall shows its cached
 photo, or a camera glyph until the photo is on disk. It renders at 400px so it shares the raster
 cache with board discovery. `shape="circle"` is a round window onto the middle of the board, twice as
-close, for a picture so small that the whole board would be a smudge (Home's board pill). `BoardThumbnailView` is the same slot with the art passed in, for
+close, for a picture so small that the whole board would be a smudge (Home's board pill). `shape="cover"` fills a tile with a 12pt corner and crops what sticks out, for boards
+that stand in a row at one size (Home's board sheet). `BoardThumbnailView` is the same slot with the art passed in, for
 stories.
 
 ## `Avatar`

@@ -20,6 +20,13 @@
         "findTitle": "Encuentra tu plafón",
         "findBody": "Elige el plafón en el que escalas para ver bloques, beta y a tu crew."
       },
+      "boardSwitcher": {
+        "title": "Plafones",
+        "otherBoards": "Tus otros plafones",
+        "search": "Buscar plafones",
+        "onlyOne": "De momento, solo este. Toca + para añadir otro o busca uno cerca de ti.",
+        "offline": "Tus otros plafones aparecerán cuando vuelvas a tener conexión."
+      },
       "betaOpenError": "No se pudo abrir ese vídeo de beta.",
       "betaCardLabel": "Abrir vídeo de beta",
       "feedTitle": "De tu crew",

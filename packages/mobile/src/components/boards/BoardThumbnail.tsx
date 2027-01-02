@@ -11,8 +11,10 @@ import { useSprayWallThumbnail } from '../../lib/spray/use-spray-wall-thumbnail'
 import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
 import { borderRadius } from '../../theme/tokens';
 
-/** An art slot (`compact` 36×44, `regular` 44×56), or the side of a square slot in points. */
-export type BoardThumbnailSize = ArtSize | number;
+type Slot = { width: number; height: number };
+
+/** An art slot (`compact` 36×44, `regular` 44×56), the side of a square slot in points, or both sides of one. */
+export type BoardThumbnailSize = ArtSize | number | Slot;
 
 /** The board fields a thumbnail needs: a structural subset of the active board and of a board row. */
 export type BoardThumbnailBoard = {
@@ -27,16 +29,23 @@ export type BoardThumbnailBoard = {
 /**
  * `slot` fits the whole board inside the slot. `circle` is a round window onto
  * the middle of it, for a square `size`: small enough that a whole board would
- * be a smudge, so it shows holds and no edge.
+ * be a smudge, so it shows holds and no edge. `cover` fills a rounded tile with
+ * the board and crops what sticks out, for a row of boards that should be the
+ * same size.
  */
-export type BoardThumbnailShape = 'slot' | 'circle';
-/** How far the circle looks in: 1 would fit the board's short side to it. */
-const CIRCLE_ZOOM = 2;
+export type BoardThumbnailShape = 'slot' | 'circle' | 'cover';
+/** How far each window looks in: 1 fits the board's short side to it. */
+const WINDOW_ZOOM = { circle: 2, cover: 1 } as const;
 
 /** What the slot shows when there is no art: a camera for a spray wall, the boards glyph otherwise. */
 export type BoardThumbnailPlaceholder = 'camera' | 'boards';
 
-type Slot = { width: number; height: number };
+function slotFor(size: BoardThumbnailSize): Slot {
+  if (typeof size === 'number') {
+    return { width: size, height: size };
+  }
+  return typeof size === 'string' ? ART_SLOTS[size] : size;
+}
 
 /** 22pt in the row slots, growing to 28pt in a big square. */
 function placeholderGlyphSize(slot: Slot): number {
@@ -47,6 +56,9 @@ function placeholderGlyphSize(slot: Slot): number {
 function cornerFor(slot: Slot, shape: BoardThumbnailShape) {
   if (shape === 'circle') {
     return { borderRadius: slot.width / 2 } as const;
+  }
+  if (shape === 'cover') {
+    return { borderRadius: borderRadius.lg, borderCurve: 'continuous' } as const;
   }
   return { borderRadius: slot.width >= 64 ? borderRadius.md : borderRadius.sm, borderCurve: 'continuous' } as const;
 }
@@ -78,8 +90,7 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
   accessibilityLabel,
 }: BoardThumbnailViewProps) {
   const { systemColors } = useTheme();
-  const slotWidth = typeof size === 'number' ? size : ART_SLOTS[size].width;
-  const slotHeight = typeof size === 'number' ? size : ART_SLOTS[size].height;
+  const { width: slotWidth, height: slotHeight } = slotFor(size);
   const slotStyle = useMemo(() => ({ width: slotWidth, height: slotHeight }), [slotWidth, slotHeight]);
   const corner = useMemo(() => cornerFor(slotStyle, shape), [slotStyle, shape]);
   // Fit the board inside the slot at its own aspect ratio: a MoonBoard stays a
@@ -88,8 +99,8 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
     if (aspectRatio === null || !(aspectRatio > 0)) {
       return null;
     }
-    if (shape === 'circle') {
-      const width = CIRCLE_ZOOM * Math.max(slotWidth, slotHeight * aspectRatio);
+    if (shape !== 'slot') {
+      const width = WINDOW_ZOOM[shape] * Math.max(slotWidth, slotHeight * aspectRatio);
       return { width, height: width / aspectRatio, flexShrink: 0 };
     }
     // Each side clamped on its own, so the side that fills the slot is exact.
@@ -109,7 +120,7 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
       } as const)
     : ({ accessible: true, accessibilityRole: 'image', accessibilityLabel } as const);
 
-  if (shape === 'circle' && artBoxStyle && art) {
+  if (shape !== 'slot' && artBoxStyle && art) {
     return (
       <View pointerEvents="none" style={[styles.slot, styles.artBox, slotStyle, corner]} {...hiddenProps}>
         <View style={artBoxStyle}>{art}</View>

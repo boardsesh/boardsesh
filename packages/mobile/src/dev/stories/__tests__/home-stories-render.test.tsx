@@ -139,6 +139,12 @@ vi.mock('../../../hooks/use-bottom-accessory', () => ({
   useNativeTabBar: () => false,
 }));
 vi.mock('../../../components/Icon', () => ({ Icon: () => null }));
+vi.mock('../../../components/ModalSheet', () => ({
+  ModalSheet: ({ header, children }: Children & { header?: ReactNode }) => createElement('div', null, header, children),
+}));
+vi.mock('../../../components/sheet-presentation', async () => ({
+  BottomSheetFlatList: (await import('react-native')).FlatList,
+}));
 vi.mock('../../../components/PressableSurface', () => ({ PressableSurface: passthrough }));
 vi.mock('../../../components/ClimbListThumbnail', () => ({ ClimbListThumbnail: () => null }));
 vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));

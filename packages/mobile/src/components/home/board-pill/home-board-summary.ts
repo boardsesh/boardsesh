@@ -18,7 +18,11 @@ type SummaryBoard = Pick<
 >;
 
 /** The server sends no `sizeName`, so the size comes from the board table in the app. */
-function sizeNameOf({ boardType, sizeId, sizeName }: SummaryBoard): string | null {
+export function sizeNameOf({
+  boardType,
+  sizeId,
+  sizeName,
+}: Pick<SummaryBoard, 'boardType' | 'sizeId' | 'sizeName'>): string | null {
   const boardName = toBoardName(boardType);
   return sizeName || (boardName && getProductSize(boardName, sizeId)?.name) || null;
 }

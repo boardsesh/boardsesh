@@ -1,0 +1,203 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import type { UserBoard } from '@boardsesh/shared-schema';
+import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
+import { getStoredBoardAngles } from '../../../lib/boards/board-angle-store';
+import { deriveLocalOnly, pickerNoticeKey, type PickerNoticeKey } from '../../../lib/boards/local-only';
+import { useBoardShortcutNavigation } from '../../../lib/boards/use-board-shortcut-navigation';
+import { useSwitchBoard } from '../../../lib/boards/use-switch-board';
+import { useConnectivity } from '../../../lib/connectivity/use-connectivity';
+import { reportError } from '../../../lib/error-reporting';
+import { useGymBoards } from '../../../lib/graphql/hooks/use-gym-boards';
+import { useMyBoards } from '../../../lib/graphql/hooks/use-my-boards';
+import { hapticSelection } from '../../../lib/haptics';
+import { openSignIn } from '../../../lib/routing/open-sign-in';
+import { useDownloadedScopeKeys } from '../../../offline/use-downloaded-scope-keys';
+import { useAuth } from '../../../providers/auth-provider';
+import { useOptionalBluetoothContext } from '../../../providers/bluetooth-provider';
+import { useQueueSessionControls } from '../../../providers/queue-provider';
+import { useToast } from '../../../providers/toast-provider';
+import { useOfflineBoards } from '../../../settings/offline-boards';
+import { offlineBoardRows } from '../../board-discovery/offline-board-items';
+import { closeHomeBoardSwitcher, getHomeBoardSwitcher, settleHomeBoardSwitcher } from './home-board-switcher-store';
+import { homeSwitcherBoards } from './home-switcher-boards';
+
+/** What the sheet says under the boards, when they are not all of it. */
+export type SwitcherNote =
+  | { kind: 'signedOut' | 'failed' | 'offline' | 'onlyOne' }
+  /** The boards above are the ones on this phone. */
+  | { kind: 'downloaded'; notice: PickerNoticeKey };
+
+const NO_BOARDS: readonly UserBoard[] = [];
+const NO_ANGLES: Readonly<Record<string, number>> = {};
+
+function useRememberedAngles(): Readonly<Record<string, number>> {
+  const [angles, setAngles] = useState(NO_ANGLES);
+  useEffect(() => {
+    let isMounted = true;
+    getStoredBoardAngles().then((stored) => {
+      if (isMounted) {
+        setAngles(stored);
+      }
+    }, reportError);
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+  return angles;
+}
+
+/** The climber's own boards, or the ones on this phone when the list can't be had. */
+function useOwnBoards() {
+  const { isAuthenticated } = useAuth();
+  const isBoardConfigVisible = useIsBoardConfigVisible();
+  const { data, isLoading, isError, isFetching, refetch } = useMyBoards(undefined, { enabled: isAuthenticated });
+  const { effectiveOffline, reason } = useConnectivity();
+  const downloadedCards = useOfflineBoards();
+  const { data: downloadedScopeKeys } = useDownloadedScopeKeys();
+  const isLocalOnly =
+    isAuthenticated && deriveLocalOnly({ effectiveOffline, isError, myBoardsCount: data?.boards.length ?? 0 });
+  const readsPhone = isLocalOnly && !data;
+  const hasFailed = isError && !data && !effectiveOffline;
+
+  const boards = useMemo(() => {
+    const listed = readsPhone
+      ? offlineBoardRows({
+          cards: downloadedCards,
+          cachedMyBoards: NO_BOARDS,
+          activeBoard: null,
+          downloadedScopeKeys: downloadedScopeKeys ?? [],
+        })
+      : (data?.boards ?? NO_BOARDS);
+    return listed.filter((board) => isBoardConfigVisible(board));
+  }, [readsPhone, downloadedCards, downloadedScopeKeys, data?.boards, isBoardConfigVisible]);
+
+  return {
+    boards,
+    isLoading: isAuthenticated && ((isLoading && !readsPhone) || (hasFailed && isFetching)),
+    isLocalOnly,
+    isSignedOut: !isAuthenticated,
+    hasFailed,
+    /** Only boards on this phone are listed. */
+    readsPhone,
+    notice: pickerNoticeKey({ reason, isError }),
+    refetch,
+  };
+}
+
+/** The boards in the sheet under Home's pill, and what each tap does. */
+export function useHomeBoardSwitcher(anchor: UserBoard) {
+  const router = useRouter();
+  const { t } = useTranslation('session');
+  const { showToast } = useToast();
+  const { boardQuery, openBoardSwitcher: openPicker } = useBoardShortcutNavigation('/(tabs)/home', true);
+  const pickedBoard = boardQuery.data ?? null;
+  const own = useOwnBoards();
+  const rememberedAngles = useRememberedAngles();
+  const { sessionId } = useQueueSessionControls();
+  const bluetooth = useOptionalBluetoothContext();
+
+  // A cold start can read a trimmed copy of the board, without its gym.
+  const gymUuid = anchor.gymUuid ?? own.boards.find(({ uuid }) => uuid === anchor.uuid)?.gymUuid ?? null;
+  const { data: gymBoards, isLoading: isGymLoading } = useGymBoards(gymUuid);
+
+  // Home can work the board out before they picked one. Then it is the one they're on, and a tap picks it.
+  const currentUuid = pickedBoard?.uuid ?? anchor.uuid;
+  const currentAngle = (pickedBoard ?? anchor).angle;
+  const boards = useMemo(
+    () =>
+      homeSwitcherBoards({
+        anchor,
+        currentUuid,
+        currentAngle,
+        gymBoards,
+        isGymLoading,
+        ownBoards: own.boards,
+        rememberedAngles,
+      }),
+    [anchor, currentUuid, currentAngle, gymBoards, isGymLoading, own.boards, rememberedAngles],
+  );
+
+  const resolveNote = (): SwitcherNote | null => {
+    if (own.isSignedOut) {
+      return { kind: 'signedOut' };
+    }
+    if (own.hasFailed) {
+      return own.isLoading ? null : { kind: 'failed' };
+    }
+    if (own.readsPhone) {
+      return own.boards.length > 0 ? { kind: 'downloaded', notice: own.notice } : { kind: 'offline' };
+    }
+    return !own.isLoading && !boards.gym && boards.own.length === 1 ? { kind: 'onlyOne' } : null;
+  };
+
+  const [failedBoardName, setFailedBoardName] = useState<string | null>(null);
+  const switchBoard = useSwitchBoard({
+    source: 'home_switcher',
+    isLocalOnly: own.isLocalOnly,
+    inSession: sessionId !== null,
+    hasBleLink: bluetooth?.isConnected ?? false,
+    onFailed: useCallback(
+      (board: UserBoard) => {
+        if (getHomeBoardSwitcher().phase === 'open') {
+          setFailedBoardName(board.name);
+        } else {
+          showToast(t('mobile.boardPresence.gymWalls.switchFailed', { board: board.name }), 'error');
+        }
+      },
+      [showToast, t],
+    ),
+  });
+  const isSwitching = useRef(false);
+  const selectBoard = useCallback(
+    async (board: UserBoard) => {
+      if (isSwitching.current) {
+        return;
+      }
+      if (pickedBoard?.uuid === board.uuid) {
+        hapticSelection();
+        closeHomeBoardSwitcher();
+        return;
+      }
+      isSwitching.current = true;
+      setFailedBoardName(null);
+      try {
+        if ((await switchBoard(board, pickedBoard)) === 'switched') {
+          closeHomeBoardSwitcher();
+        }
+      } finally {
+        isSwitching.current = false;
+      }
+    },
+    [pickedBoard, switchBoard],
+  );
+
+  // A screen that opens over a closing sheet can hang iOS, so it waits until the sheet is gone.
+  const afterClose = useRef<(() => void) | null>(null);
+  const closeThen = useCallback((go: () => void) => {
+    afterClose.current = go;
+    closeHomeBoardSwitcher();
+  }, []);
+  const onFullyDismissed = useCallback(() => {
+    const go = afterClose.current;
+    afterClose.current = null;
+    if (settleHomeBoardSwitcher()) {
+      go?.();
+    }
+  }, []);
+
+  const { refetch } = own;
+  return {
+    boards,
+    isLoadingOwn: own.isLoading,
+    note: resolveNote(),
+    error: failedBoardName && t('mobile.boardPresence.gymWalls.switchFailed', { board: failedBoardName }),
+    onSelect: useCallback((board: UserBoard) => void selectBoard(board), [selectBoard]),
+    onClose: closeHomeBoardSwitcher,
+    onOpenPicker: useCallback(() => closeThen(openPicker), [closeThen, openPicker]),
+    onSignIn: useCallback(() => closeThen(() => openSignIn(router, 'root')), [closeThen, router]),
+    onRetry: useCallback(() => void refetch(), [refetch]),
+    onFullyDismissed,
+  };
+}
