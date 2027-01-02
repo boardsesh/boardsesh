@@ -446,7 +446,6 @@ jobs:
               - 'packages/shared/email/**'
               - 'packages/shared/graphql/**'
               - 'packages/shared/graphql-client/**'
-              - 'packages/shared/gym-beacons/**'
               - 'packages/shared/gym-claim/**'
               - 'packages/shared/gym-filters/**'
               - 'packages/shared/gym-finder/**'
