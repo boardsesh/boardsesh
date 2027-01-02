@@ -72,6 +72,9 @@ export function reusableAppOpenScan(nowMs: number): HeardBoardScan | null {
   return appOpenScan;
 }
 
+/** The last app-open scan whatever its age, for a caller that says how old it may be. */
+export const lastAppOpenScan = (): HeardBoardScan | null => appOpenScan;
+
 /** For tests. */
 export function resetRecentBoardScansForTests(): void {
   pickerScanEndedAt = null;

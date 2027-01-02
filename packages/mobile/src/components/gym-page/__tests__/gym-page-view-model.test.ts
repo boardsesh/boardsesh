@@ -200,6 +200,15 @@ describe('deriveGymPageViewModel: staff', () => {
     expect(toolsOf({})).toEqual([]);
   });
 
+  it('has the guest Wi-Fi after the notice for whoever may share it, never for a climber', () => {
+    const toolsOf = (overrides: Partial<GymPageGym>, canShareWifi: boolean) =>
+      deriveGymPageViewModel(gym(overrides), CLIMBER, null, { canPostNotice: true, canShareWifi }).staffTools;
+    const staff = { myRole: 'editor', canEdit: true } as const;
+    expect(toolsOf(staff, true).slice(0, 2)).toEqual(['notice', 'guestWifi']);
+    expect(toolsOf(staff, false)).not.toContain('guestWifi');
+    expect(toolsOf({}, true)).toEqual([]);
+  });
+
   it.each<[string, Partial<GymPageGym>]>([
     ['a private gym', { slug: 'crux', isPublic: false }],
     ['a gym with no slug', { slug: null }],
@@ -296,6 +305,20 @@ describe('buildGymPageItems', () => {
     const model = deriveGymPageViewModel(gym(), CLIMBER);
     const items = buildGymPageItems({ model, boards, boardsState: 'ready', canReport: false, showComps: true });
     expect(items.map((item) => item.kind).slice(0, 3)).toEqual(['top', 'comps', 'boardsHeader']);
+  });
+
+  it('puts the gym’s Wi-Fi right above its boards', () => {
+    const model = deriveGymPageViewModel(gym({ myRole: 'admin', canEdit: true, listingState: 'RUN_BY_GYM' }), CLIMBER);
+    const network = {
+      gymUuid: 'gym-1',
+      ssid: 'Crux_Guest',
+      passwordAccess: 'SHARED',
+      updatedAt: '2027-01-01T09:00:00.000Z',
+      viewerCanRemove: true,
+    } as const;
+    const wifi = { viewerId: 'climber-1', canShare: true, network };
+    const items = buildGymPageItems({ model, boards, boardsState: 'ready', canReport: false, showComps: true, wifi });
+    expect(items.map((item) => item.kind).slice(1, 5)).toEqual(['start', 'comps', 'wifi', 'boardsHeader']);
   });
 
   it('puts Report a problem last, only once the seam is wired', () => {

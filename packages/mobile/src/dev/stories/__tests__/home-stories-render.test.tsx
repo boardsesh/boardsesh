@@ -64,6 +64,7 @@ vi.mock('react-native', () => ({
     isReduceMotionEnabled: async () => false,
     isReduceTransparencyEnabled: async () => false,
   },
+  ActivityIndicator: () => null,
   Animated: { View: passthrough, Value: class {}, createAnimatedComponent: () => passthrough },
   AppState: { currentState: 'active', addEventListener: () => ({ remove: () => {} }) },
   Appearance: { getColorScheme: () => 'dark', addChangeListener: () => ({ remove: () => {} }) },
@@ -132,6 +133,7 @@ vi.mock('@shopify/flash-list', () => ({
     ),
 }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => theme, useOptionalTheme: () => theme }));
+vi.mock('posthog-react-native', () => ({ PostHog: class {}, PostHogMaskView: passthrough }));
 vi.mock('@react-native-google-signin/google-signin', () => ({ GoogleSignin: {}, statusCodes: {} }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: false, isLoading: false }) }));
 vi.mock('../../../hooks/use-bottom-accessory', () => ({
@@ -164,6 +166,7 @@ vi.mock('react-native-reanimated', () => ({
 // Only the sections use these. The stories draw their views.
 vi.mock('../../../providers/drawer-host-provider', () => ({ useDrawerHost: () => ({}) }));
 vi.mock('../../../components/task-progress/HomeRunningNow', () => ({ HomeRunningNow: () => null }));
+vi.mock('../../../components/gym-wifi/HomeWifiRow', () => ({ HomeWifiRow: () => null }));
 vi.mock('../../../components/climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => null }));
 vi.mock('../../../components/attempts/AttemptStill', () => ({ AttemptStill: () => null }));
 vi.mock('../../../components/feed/HomeNativeBarView', () => ({ HomeNativeBarView: () => null }));
@@ -183,7 +186,9 @@ vi.mock('../use-story-photos', () => ({ useStoryPhotos: () => [] }));
 import { StoryBottomChromeMetricsProvider } from '../StoryBottomChromeMetrics';
 
 const componentsDir = join(__dirname, '../../../components');
-const storyPaths = globSync('{home,gym-arrival}/**/*.stories.tsx', { cwd: componentsDir }).sort();
+const storyPaths = globSync(['{home,gym-arrival}/**/*.stories.tsx', 'gym-wifi/GymWifiRow.stories.tsx'], {
+  cwd: componentsDir,
+}).sort();
 const registry = buildStoryRegistry(
   await Promise.all(
     storyPaths.map(async (path) => {

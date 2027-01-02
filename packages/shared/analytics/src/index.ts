@@ -400,19 +400,11 @@ export {
 } from './logbook-import-events';
 
 // "New here?" gym picks (mobile). Out of SHARED_EVENTS: www has no picks.
-export {
-  GYM_PICK_EVENTS,
-  GYM_PICK_SURFACES,
-  GYM_PICK_BINDS,
-  gymPickOpened,
-  type GymPickEventName,
-  type GymPickSurface,
-  type GymPickBindProperty,
-  type GymPickOpenedProps,
-} from './gym-pick-events';
+export * from './gym-pick-events';
 
-// Gym arrival and Home's board pill (mobile). Out of SHARED_EVENTS: www has neither.
+// Gym arrival, a gym's guest Wi-Fi and Home's board pill (mobile). Out of SHARED_EVENTS: www has none of them.
 export * from './gym-arrival-events';
+export * from './gym-wifi-events';
 export * from './home-board-pill-events';
 
 // Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.

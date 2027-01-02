@@ -202,6 +202,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // The admins' queue of reported gym notices, and the gym page with its composer; no capture flow opens either.
   'GymNoticeReports',
   'GymPageNotice',
+  // The gym page with the staff's guest Wi-Fi form; no capture flow opens either.
+  'GymPageGuestWifi',
   // The staff picks editor (/gyms/picks) and its add sheet; no capture flow signs in as gym staff.
   'GymPickOptions',
   'GymPicksForEditor',

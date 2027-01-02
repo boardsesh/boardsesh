@@ -60,6 +60,7 @@ import { useGymPageActions } from './use-gym-page-actions';
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
 import { useGymPageNoticeSection } from './GymPageNotice';
+import { useGymPageWifi } from './GymPageWifi';
 import { useGymPagePicks } from './GymPagePicks';
 import { useGymReportAction } from './use-gym-report-action';
 import { useGymQrScanCount } from './use-gym-qr-scan';
@@ -209,6 +210,7 @@ function GymPageContent({
 
   const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
   const gymNotice = useGymPageNoticeSection(gym, { viewerId, identityResolved });
+  const gymWifi = useGymPageWifi(gym.uuid, identityResolved ? viewerId : undefined);
 
   const pendingClaimQuery = useGymPendingClaim(gym.slug ?? null, shouldLoadPendingClaim(gym, viewer));
   const pendingClaim = pendingClaimQuery.data ?? null;
@@ -220,8 +222,9 @@ function GymPageContent({
         claimDenied,
         canEditPicks,
         canPostNotice: gymNotice.canPost,
+        canShareWifi: gymWifi.canShare,
       }),
-    [gym, viewer, pendingClaim, claimDenied, canEditPicks, gymNotice.canPost],
+    [gym, viewer, pendingClaim, claimDenied, canEditPicks, gymNotice.canPost, gymWifi.canShare],
   );
 
   const reportAction = useGymReportAction(gym);
@@ -273,9 +276,10 @@ function GymPageContent({
         canReport: reportAction !== null,
         notice: gymNotice.notice,
         picks: picks.section,
+        wifi: gymWifi.wifi,
         showComps: compsEnabled,
       }),
-    [model, boardItems, boardsState, reportAction, gymNotice.notice, picks.section, compsEnabled],
+    [model, boardItems, boardsState, reportAction, gymNotice.notice, picks.section, gymWifi.wifi, compsEnabled],
   );
 
   // --- analytics: once per gym per visit, after the viewer's role is known ---
@@ -417,13 +421,15 @@ function GymPageContent({
   const { refetch: refetchPendingClaim } = pendingClaimQuery;
   const { refetch: refetchPicks } = picks;
   const { refetch: refetchNotice } = gymNotice;
+  const { refetch: refetchWifi } = gymWifi;
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     onRefreshGym();
     refetchPicks();
     refetchNotice();
+    refetchWifi();
     void Promise.allSettled([refetchBoards(), refetchPendingClaim()]).finally(() => setRefreshing(false));
-  }, [onRefreshGym, refetchBoards, refetchPendingClaim, refetchPicks, refetchNotice]);
+  }, [onRefreshGym, refetchBoards, refetchPendingClaim, refetchPicks, refetchNotice, refetchWifi]);
 
   const canOpenAddress = mapsUrl !== null;
   const renderItem = useGymPageRenderItem({

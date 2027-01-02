@@ -1104,6 +1104,94 @@
           "offline": "Sei offline. Pubblicalo quando hai segnale."
         }
       }
+    },
+    "gymWifi": {
+      "title": "Wi-Fi della palestra",
+      "join": "Connettiti",
+      "joinLabel": "Connettiti al Wi-Fi della palestra",
+      "hide": "Nascondi il Wi-Fi della palestra",
+      "joined": "Sei sul Wi-Fi della palestra.",
+      "saved": "Wi-Fi salvato. Il telefono si connette da solo.",
+      "password": "Password",
+      "show": "Mostra",
+      "showLabel": "Mostra la password del Wi-Fi",
+      "copy": "Copia la password del Wi-Fi",
+      "copied": "Password copiata.",
+      "copyFailed": "Impossibile copiare la password.",
+      "atGym": "Si vede in palestra",
+      "none": "Non serve la password",
+      "askStaff": "Chiedi alla reception",
+      "options": "Opzioni del Wi-Fi",
+      "edit": "Cambia il Wi-Fi",
+      "trouble": {
+        "notHere": "Non siamo riusciti a capire se sei in questa palestra. Connettiti a uno dei suoi pannelli e riprova, oppure chiedi alla reception.",
+        "unavailable": "Le password del Wi-Fi non sono disponibili al momento. Riprova più tardi o chiedi alla reception.",
+        "unreadable": "La password salvata non si legge più. Salvala di nuovo.",
+        "failed": "Impossibile ottenere la password. Riprova.",
+        "offline": "Serve segnale per avere la password. Chiedila alla reception.",
+        "limit": "Hai chiesto molte password Wi-Fi. Riprova più tardi.",
+        "limitMinutes": "Hai chiesto molte password Wi-Fi. Riprova tra {{minutes}} min.",
+        "limitHours": "Hai chiesto molte password Wi-Fi. Riprova tra {{hours}} h.",
+        "limitDate": "Hai chiesto molte password Wi-Fi. Riprova il {{date}}."
+      },
+      "offer": {
+        "failedTitle": "Non sei ancora sul Wi-Fi della palestra",
+        "unsupportedTitle": "Questo telefono non può connettersi da qui",
+        "stepsIos": "Copia la password e si aprono le Impostazioni. Torna all’elenco principale, tocca Wi-Fi e scegli la rete della palestra.",
+        "stepsAndroid": "Copia la password, poi scegli la rete della palestra nelle impostazioni Wi-Fi.",
+        "openStepsIos": "Nelle Impostazioni, torna all’elenco principale, tocca Wi-Fi e scegli la rete della palestra. Non ha password.",
+        "openStepsAndroid": "Scegli la rete della palestra nelle impostazioni Wi-Fi. Non ha password.",
+        "copy": "Copia la password",
+        "settings": "Apri Impostazioni"
+      },
+      "remove": {
+        "action": "Rimuovi il Wi-Fi",
+        "title": "Rimuovere il Wi-Fi della palestra?",
+        "body": "Non lo vedrà più nessuno, da subito. I telefoni già connessi restano sulla rete.",
+        "confirm": "Rimuovi",
+        "failed": "Impossibile rimuovere il Wi-Fi. Riprova."
+      },
+      "form": {
+        "title": "Wi-Fi ospiti",
+        "save": "Salva",
+        "guestOnly": {
+          "title": "Solo la rete ospiti",
+          "body": "Mai il Wi-Fi dello staff"
+        },
+        "name": "Nome del Wi-Fi ospiti",
+        "share": "Condividi la password ospiti",
+        "shareBody": "Ci si connette senza chiedere",
+        "open": "La rete non ha password",
+        "openBody": "Chiunque sia vicino può connettersi",
+        "askBody": "Si vede il nome e si chiede la password alla reception.",
+        "password": "Password ospiti",
+        "hideTyped": "Nascondi la password",
+        "showTyped": "Mostra la password",
+        "typeAgain": "Scrivi di nuovo la password per cambiare qualsiasi altra cosa.",
+        "showSaved": "Mostra la password salvata",
+        "whoSees": "La vede chi arrampica nella tua palestra. Trattala come una password appesa al muro.",
+        "preview": "Cosa vede chi arrampica",
+        "saved": "Wi-Fi ospiti salvato.",
+        "closed": {
+          "title": "Qui non puoi condividere il Wi-Fi",
+          "body": "Può farlo solo lo staff della palestra, se la gestisce su Boardsesh. Dopo aver rivendicato una palestra possono servire 14 giorni."
+        },
+        "problem": {
+          "nameLong": "Questo nome è troppo lungo per una rete Wi-Fi. Accenti ed emoji occupano più spazio.",
+          "nameUnusable": "Questo nome non si può usare. Scrivilo come lo mostra il telefono.",
+          "password": "Una password Wi-Fi ha da 8 a 63 caratteri: lettere senza accenti, numeri, simboli e spazi."
+        },
+        "trouble": {
+          "noStaff": "Solo una palestra gestita dal proprio staff su Boardsesh può condividere il suo Wi-Fi.",
+          "probation": "Potrai condividere il Wi-Fi 14 giorni dopo aver rivendicato la palestra.",
+          "notStaff": "Solo lo staff della palestra può condividere il suo Wi-Fi.",
+          "off": "La condivisione del Wi-Fi è disattivata al momento. Riprova più tardi.",
+          "busy": "L’hai salvato più volte di fila. Aspetta un minuto, poi riprova.",
+          "unavailable": "Al momento non possiamo proteggere le password, quindi non è stato salvato nulla. Riprova più tardi.",
+          "failed": "Non sappiamo se è stato salvato. Guarda la pagina della tua palestra, poi riprova.",
+          "offline": "Sei offline. Salvalo quando hai segnale."
+        }
+      }
     }
   },
   "boardEntity": {

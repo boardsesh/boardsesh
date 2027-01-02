@@ -4,6 +4,7 @@ import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCardVi
 import type { GymPageItem, GymPageViewModel } from './gym-page-view-model';
 import { GymBoardRow } from './GymBoardRow';
 import { GymCompsSection } from './GymCompsSection';
+import { GymPageWifiSection } from './GymPageWifi';
 import { GymPageNoticeSection, type GymPageNoticeActions } from './GymPageNotice';
 import { GymPagePicksSection, type GymPagePicksProps } from './GymPagePicks';
 import {
@@ -47,6 +48,8 @@ export function useGymPageRenderItem({
   picks,
   noticeActions,
 }: GymPageRenderItemInputs) {
+  const { onStaffTool } = actions;
+  const editWifi = useCallback(() => onStaffTool('guestWifi'), [onStaffTool]);
   return useCallback(
     ({ item }: { item: GymPageListItem }) => {
       switch (item.kind) {
@@ -60,6 +63,8 @@ export function useGymPageRenderItem({
           return <GymStartHereSection rows={item.rows} actions={actions} />;
         case 'comps':
           return <GymCompsSection gymUuid={gym.uuid} canCreate={model.staffRole !== null} />;
+        case 'wifi':
+          return <GymPageWifiSection wifi={item.wifi} onEdit={editWifi} />;
         case 'boardsHeader':
           return <GymBoardsHeader count={item.count} />;
         case 'board':
@@ -80,6 +85,6 @@ export function useGymPageRenderItem({
           return <GymReportSection actions={actions} />;
       }
     },
-    [gym, model, canOpenAddress, actions, boardMenu, onPressBoard, picks, noticeActions],
+    [gym, model, canOpenAddress, actions, boardMenu, onPressBoard, picks, noticeActions, editWifi],
   );
 }

@@ -70,6 +70,7 @@ let closedAtCredential: number | null = null;
 let pickedThisOpening = false;
 let opening = 0;
 const listeners = new Set<() => void>();
+const recordListeners = new Set<() => void>();
 
 function getStorage(): ArrivalStorage | null {
   if (storage === undefined) {
@@ -114,6 +115,17 @@ function writeRecord(next: ArrivalRecord | null): void {
   } catch {
     // It still holds in memory for this launch.
   }
+  for (const listener of recordListeners) {
+    listener();
+  }
+}
+
+/** For use-visited-gym.ts: runs whenever a visit begins, carries on or goes. */
+export function subscribeToVisit(listener: () => void): () => void {
+  recordListeners.add(listener);
+  return () => {
+    recordListeners.delete(listener);
+  };
 }
 
 function setArrival(next: Arrival | null): void {
@@ -430,4 +442,5 @@ export function resetArrivalStoreForTests(testStorage?: ArrivalStorage | null): 
   closedAtCredential = null;
   pickedThisOpening = false;
   listeners.clear();
+  recordListeners.clear();
 }

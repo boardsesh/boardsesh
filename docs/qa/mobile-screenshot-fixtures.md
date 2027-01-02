@@ -844,6 +844,7 @@ adding a default. A default is keyed by operation name, so it can't answer for a
 | This week on your board | `GetWeekOnBoard` | default: two empty lists, no section |
 | At your gym | `GetGym`, `GymNotice`, `GetGymPicksForHome`, `GetGymToday` | default: no gym, so no section |
 | At your gym, the comp | `GetBoardUpcomingComp` | never sent: `gym-comps` is off |
+| The gym's Wi-Fi | `GymGuestWifi` | default: no network, no row. Only sent once the app found the climber at a gym |
 
 `GetGym` is also the gym page's own read. A capture flow that opens the gym page needs it recorded, or the page
 reads as a gym that is not there.

@@ -15,10 +15,12 @@
 // for its board (pending-board-recognition.ts): the next account's first bind
 // must not name it. The gym the app last found this climber at goes as well
 // (gym-arrival/arrival-store.ts), and so do the gyms it knows by their Wi-Fi
-// (gym-arrival/gym-wifi-memory.ts).
+// (gym-arrival/gym-wifi-memory.ts) and the ones whose Wi-Fi they joined or hid
+// on Home (guest-wifi/answered-wifi-rows.ts).
 
 import { clearArrival } from '../gym-arrival/arrival-store';
 import { forgetGymWifi } from '../gym-arrival/gym-wifi-memory';
+import { forgetAnsweredWifiRows } from '../guest-wifi/answered-wifi-rows';
 import { clearPendingBoardRecognition } from '../boards/pending-board-recognition';
 import { clearStoredLastConnectedBoard } from './last-connected-board-store';
 import { setStoredKnownBoardDevices } from './known-board-devices-store';
@@ -41,6 +43,7 @@ export async function forgetRememberedBoardsOnSignOut(): Promise<void> {
   clearPendingBoardRecognition();
   clearArrival();
   forgetGymWifi();
+  forgetAnsweredWifiRows();
   for (const listener of Array.from(signOutListeners)) {
     try {
       listener();

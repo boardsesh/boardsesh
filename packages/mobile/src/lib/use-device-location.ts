@@ -169,6 +169,31 @@ async function withinMs<T>(reading: Promise<T>, timeoutMs: number | undefined): 
   }
 }
 
+/**
+ * One position for a tap that wants it in hand, or null. Only with location already allowed: neither the
+ * permission question nor Android's "turn on location accuracy" dialog can come from here.
+ */
+export async function readPositionIfAllowed(timeoutMs: number): Promise<LocationFix | null> {
+  const read = async (): Promise<LocationFix | null> => {
+    const Location = await import('expo-location');
+    if ((await Location.getForegroundPermissionsAsync()).status !== 'granted') {
+      return null;
+    }
+    return fixFrom(
+      await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        mayShowUserSettingsDialog: false,
+      }),
+    );
+  };
+  try {
+    return await withinMs(read(), timeoutMs);
+  } catch {
+    // No module in this build, no position in time, or location is switched off.
+    return null;
+  }
+}
+
 export function useDeviceLocation({
   retryAfterDenial = false,
   rereadWhenActive = false,

@@ -172,6 +172,7 @@ describe('parseGymLinkPath (kept through sign-in)', () => {
     ['the new-gym form', 'com.boardsesh.app://gyms/edit'],
     ['gym picks', 'com.boardsesh.app://gyms/picks'],
     ['the notice composer', 'com.boardsesh.app://gyms/notice'],
+    ['the guest Wi-Fi form', 'com.boardsesh.app://gyms/wifi'],
     ['gym analytics', 'com.boardsesh.app://gyms/analytics'],
     ['a comp', 'com.boardsesh.app://gyms/comps/abc'],
     ['a page under a gym', `com.boardsesh.app://gyms/${GYM_UUID}/edit`],

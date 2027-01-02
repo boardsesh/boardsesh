@@ -147,3 +147,16 @@ export function gymNoticeHref(gymUuid: string, stack: GymPageStack): GymNoticeHr
     params: { gymUuid },
   };
 }
+
+export type GymWifiHref = {
+  pathname: '/gyms/wifi' | '/boards/gyms/wifi' | '/gym-map/wifi';
+  params: { gymUuid: string };
+};
+
+/** Where staff share the gym's guest Wi-Fi, in the opener's stack. Only the gym goes along, never the network. */
+export function gymWifiHref(gymUuid: string, stack: GymPageStack): GymWifiHref {
+  return {
+    pathname: inStack(stack, { root: '/gyms/wifi', boards: '/boards/gyms/wifi', gymMap: '/gym-map/wifi' }),
+    params: { gymUuid },
+  };
+}

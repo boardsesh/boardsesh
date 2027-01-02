@@ -327,7 +327,8 @@ configure it.
 ### Joining it
 
 `joinGymWifi({ userId, gymUuid, ssid, passphrase })` in `src/lib/guest-wifi/`.
-Open networks and WPA2 or WPA3 personal passwords; no company logins.
+Open networks and WPA2 or WPA3 personal passwords; no company logins. The climber starts it with Join on Home or on
+the gym's page ([guest Wi-Fi](gym-guest-wifi.md#in-the-app)).
 
 | Phone | What happens | What the app knows afterwards |
 | --- | --- | --- |
@@ -380,7 +381,8 @@ Both are kept in MMKV (`boardsesh-gym-arrival-v1`), with the id of the board a s
 last put them on, stamped with the account. So they survive a restart, go at sign-out
 and are never read for anybody else. So are the last 30 gym networks, in
 `boardsesh-gym-wifi-v1`. Signing out takes the app's list. The network itself stays
-saved on the phone.
+saved on the phone. Which gyms' [row on Home](gym-guest-wifi.md#in-the-app) is done with is
+in `boardsesh-gym-wifi-rows-v1`, and goes the same way.
 
 ## The store
 
@@ -396,6 +398,7 @@ climber's id (`useViewerUserId()`) and get `null` for anybody else's finding.
 | Undo after a switch | `noteArrivalUndone({ userId, place, board, boundBefore })`. Silences the visit too |
 | Any screen where the climber picks a board, and Switch on the card | `noteExplicitBoardPick(board)`. Takes back an Undo of that board, and ends the Undo on screen. Use `usePickActiveBoard()` in place of `useSetActiveBoard()`, which calls it before the write |
 | Whether the climber is at a gym now | `getArrivalVisit(userId)`: the place, and what silenced it |
+| The same for something that shows only there | `useVisitedGym(userId)`: the gym's id or `null`, drawn again when it changes or runs out. Also `null` while gym arrival is switched off |
 
 Acting on a finding is the runtime's (`use-arrival-actions.ts`), and goes through
 `arrival-actions.ts`: `actOnArrival('home')` before Climbs opens, which gives `null` when

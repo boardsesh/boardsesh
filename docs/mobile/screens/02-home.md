@@ -40,7 +40,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 | Id | Name | What it shows | Default |
 | --- | --- | --- | --- |
 | `rings` | Your crew now | The crew rings: climbers you follow who are on a wall now or posted videos (`HomeCrewRingsSection`); see below | shown |
-| `jumpBackIn` | Jump back in | Climb and Session, the first two tiles of its grid (`JumpBackInSection`); under it your import while a video import waits (`HomeImportHero`); see below. Quick tiles come last; see below. Pinned | always shown |
+| `jumpBackIn` | Jump back in | Climb and Session, the first two tiles of its grid (`JumpBackInSection`); under it the Wi-Fi of the gym the climber is at (`HomeWifiRow`), then your import while a video import waits (`HomeImportHero`); see below. Quick tiles come last; see below. Pinned | always shown |
 | `projectBeta` | New beta for your projects | Videos by others, not watched yet, of climbs they tried and have not sent (`HomeProjectBetaSection`); see below | shown |
 | `beta` | Fresh beta | The newest community beta videos, a horizontal shelf (`HomeBetaSection`); see below | hidden, or shown where there is a [video feed](../../product/video-feed.md#in-the-app) |
 | `week` | This week | Sessions, sends and weeks running (`HomeWeekSection`) | shown |
@@ -111,6 +111,10 @@ The pill and the tiles under it read the board from one hook, `useHomeBoardState
 - **Reading the board:** two grey tiles.
 - **Large text:** one tile to a row from AX1, as the quick tiles. A word that would break mid-word ("Weiterklettern") starts a size smaller, then takes room from the art, so no title breaks in any language from 320pt up (`home-action-tile-layout.ts`).
 - The board is `useHomeBoard()` (see the top of this page). It can be a board Home worked out from the climber's own before they picked one; Climb and Session then pick it first (`useActivateBoard`), so the next screen has it. When that can't be saved, a toast says so and Home stays.
+
+#### The gym's Wi-Fi
+
+`HomeWifiRow`, one row under Climb and Session: "Gym Wi-Fi · Sharma_Guest", with **Join** and ✕. It is text, not a tile, so the two tiles above it stay the way to climbing. It shows while the app knows the climber is at a gym that shares its network, after the gym arrival card has been answered, and is gone once they joined or closed it. The password is asked for on the tap. What it says and when is in [guest Wi-Fi](../../product/gym-guest-wifi.md#in-the-app). The stories are `dev/stories/gym-wifi-row--*`.
 
 #### Your import
 
@@ -321,6 +325,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 | Section      | Data                                             | Offline                                                                                  |
 | ------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | Jump back in | active board and queue session id (local); `sessionSummary` | Climb works. The stored board has no name or gym, so they come from the climber's boards when those are cached; without them the card says the board type and size. The send count waits for the server |
+| The gym's Wi-Fi | The phone's visit; `gymGuestWifi` (network)     | A row that is there already stays, and Join says it needs signal for the password. Nothing new |
 | Your import  | the import run, its videos and its task (local)  | Shows as online; the import says itself what it waits for |
 | Session      | queue session id, last workout (local); `sessionSummary` | The card shows; the timer stays hidden until the start time loads             |
 | Climb later  | The phone's saves, `['localSavedClimbs']`        | Climbs on this phone; with none of them, See all only                                    |
@@ -342,6 +347,7 @@ The pure rules (order, visibility, `lockedLast`, `pinned`, the everything-off ru
 - A board in the board sheet → switches, and stays on Home. Reports `Board Swap Completed` or `Board Swap Failed` with `source: 'home_switcher'`. Its search and + → the board picker
 - Session, with or without "N climbing here" → Session tab (`/(tabs)/record`). Reports `Start Session Prompt Tapped { surface: 'home_board_card', variant: 'home_board_card' }`, with the other Start invitations, and `Home Section Tapped { section: 'jumpBackIn', target: 'start' }`
 - Open session → Session tab. Reports `Home Section Tapped { section: 'jumpBackIn', target: 'open' }`, or `section: 'session'` from the Session section
+- The gym's Wi-Fi → Join asks the phone to join, and a toast says how it went. Reports `Gym Wi-Fi Join Finished { surface: 'home', outcome }`, and its ✕ `Gym Wi-Fi Row Dismissed`
 - Your import → the import wizard on the step it is at (a new import started there reports `Video Import Started { surface: 'home' }`), or the page that posts sends. Reports `Home Section Tapped { section: 'jumpBackIn', target }`: `importCheck`, `importWorking` or `importDone` for what it opens, `post` for Post N sends, `importRetry` for Try again and `importHide` for the ✕
 - Playlists → `/(tabs)/discover/smart/[type]` with `source: 'home'` (`Smart Playlist Opened`), pushed `withAnchor` onto the Discover stack's `index` (`unstable_settings` in `app/(tabs)/discover/_layout.tsx`). The JS tab bars (Android, iPad, browser) mount a tab on first visit, so without the anchor a Discover tab never opened this launch would hold only the list, and Back would leave Discover's main page unreachable. All playlists → Discover tab
 - At your gym → the gym page, a pick's list (pushed `withAnchor`, as Playlists is), or the comp. Reports `Home Section Tapped { section: 'gym', target }`: `gym` (See gym), `pick` (beside `Gym Pick Opened { surface: 'home' }`), `today`, `comp`, and from the notice's ⋯ `noticeReport` and `noticeRemove`

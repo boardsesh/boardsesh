@@ -1,16 +1,18 @@
 import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { spacing } from '../../../theme/tokens';
+import { HomeWifiRow } from '../../gym-wifi/HomeWifiRow';
 import { SHELF_SECTION_GAP } from '../../ShelfHeader';
 import { HomeClimbTiles, type HomeClimbTilesProps } from './HomeClimbTiles';
 import { HomeImportHero } from './HomeImportHero';
 import { HomeQuickTiles } from './HomeQuickTiles';
 
 /**
- * Jump back in, top to bottom: Climb and Session, then the import card while a
- * video import waits, then the quick tiles (#9611), which read as one grid with
- * the first two. Climb stays first: nothing sits above the way to climbing. No
- * shelf title, as the bar says where you are.
+ * Jump back in, top to bottom: Climb and Session, then the Wi-Fi of the gym they
+ * are at until they join or hide it, then the import card while a video import
+ * waits, then the quick tiles (#9611), which read as one grid with the first two.
+ * Climb stays first: nothing sits above the way to climbing. No shelf title, as
+ * the bar says where you are.
  */
 export const JumpBackInSection = memo(function JumpBackInSection({
   crewIsAsked,
@@ -22,6 +24,7 @@ export const JumpBackInSection = memo(function JumpBackInSection({
   return (
     <JumpBackInColumn>
       <HomeClimbTiles crewIsAsked={crewIsAsked} />
+      <HomeWifiRow />
       <HomeImportHero />
       <HomeQuickTiles projectsShow={projectsShow} />
     </JumpBackInColumn>

@@ -1104,6 +1104,94 @@
           "offline": "You’re offline. Post it when you have signal."
         }
       }
+    },
+    "gymWifi": {
+      "title": "Gym Wi-Fi",
+      "join": "Join",
+      "joinLabel": "Join the gym’s Wi-Fi",
+      "hide": "Hide the gym’s Wi-Fi",
+      "joined": "You’re on the gym’s Wi-Fi.",
+      "saved": "Wi-Fi saved. Your phone joins it by itself.",
+      "password": "Password",
+      "show": "Show",
+      "showLabel": "Show the Wi-Fi password",
+      "copy": "Copy the Wi-Fi password",
+      "copied": "Password copied.",
+      "copyFailed": "Couldn’t copy the password.",
+      "atGym": "Shown at the gym",
+      "none": "No password needed",
+      "askStaff": "Ask at the desk",
+      "options": "Wi-Fi options",
+      "edit": "Change Wi-Fi",
+      "trouble": {
+        "notHere": "We couldn’t tell that you’re at this gym. Connect to one of its boards and try again, or ask at the desk.",
+        "unavailable": "Wi-Fi passwords aren’t available right now. Try again later, or ask at the desk.",
+        "unreadable": "The saved password can’t be read any more. Save it again.",
+        "failed": "Couldn’t get the password. Try again.",
+        "offline": "You need signal to get the password. Ask for it at the desk.",
+        "limit": "You asked for a lot of Wi-Fi passwords. Try again later.",
+        "limitMinutes": "You asked for a lot of Wi-Fi passwords. Try again in {{minutes}} min.",
+        "limitHours": "You asked for a lot of Wi-Fi passwords. Try again in {{hours}} h.",
+        "limitDate": "You asked for a lot of Wi-Fi passwords. Try again on {{date}}."
+      },
+      "offer": {
+        "failedTitle": "You’re not on the gym’s Wi-Fi yet",
+        "unsupportedTitle": "This phone can’t join from here",
+        "stepsIos": "Copy the password and Settings opens. Go back to the main list there, tap Wi-Fi and pick the gym’s network.",
+        "stepsAndroid": "Copy the password, then pick the gym’s network in your Wi-Fi settings.",
+        "openStepsIos": "In Settings, go back to the main list, tap Wi-Fi and pick the gym’s network. It has no password.",
+        "openStepsAndroid": "Pick the gym’s network in your Wi-Fi settings. It has no password.",
+        "copy": "Copy password",
+        "settings": "Open Settings"
+      },
+      "remove": {
+        "action": "Remove Wi-Fi",
+        "title": "Remove the gym’s Wi-Fi?",
+        "body": "Climbers stop seeing it right away. Phones that joined it stay on it.",
+        "confirm": "Remove",
+        "failed": "Couldn’t remove the Wi-Fi. Try again."
+      },
+      "form": {
+        "title": "Guest Wi-Fi",
+        "save": "Save",
+        "guestOnly": {
+          "title": "Guest network only",
+          "body": "Never your staff Wi-Fi"
+        },
+        "name": "Guest Wi-Fi name",
+        "share": "Share the guest password",
+        "shareBody": "Climbers join without asking",
+        "open": "The network has no password",
+        "openBody": "Anybody near it can join",
+        "askBody": "Climbers see the name, and ask at the desk for the password.",
+        "password": "Guest password",
+        "hideTyped": "Hide the password",
+        "showTyped": "Show the password",
+        "typeAgain": "Type the password again to change anything else.",
+        "showSaved": "Show the saved password",
+        "whoSees": "Shown to climbers at your gym. Treat it like a password on the wall.",
+        "preview": "What climbers see",
+        "saved": "Guest Wi-Fi saved.",
+        "closed": {
+          "title": "You can’t share Wi-Fi here",
+          "body": "Only the gym’s own staff can, at a gym they run on Boardsesh. After claiming a gym it can take 14 days."
+        },
+        "problem": {
+          "nameLong": "That name is too long for a Wi-Fi network. Accents and emoji take more room.",
+          "nameUnusable": "That name can’t be used. Type it as your phone shows it.",
+          "password": "A Wi-Fi password is 8 to 63 characters: letters without accents, numbers, symbols and spaces."
+        },
+        "trouble": {
+          "noStaff": "Only a gym that its own staff run on Boardsesh can share its Wi-Fi.",
+          "probation": "You can share Wi-Fi 14 days after claiming the gym.",
+          "notStaff": "Only the gym’s own staff can share its Wi-Fi.",
+          "off": "Sharing Wi-Fi is switched off right now. Try again later.",
+          "busy": "You saved it a few times in a row. Wait a minute, then try again.",
+          "unavailable": "We can’t keep passwords safe right now, so nothing was saved. Try again later.",
+          "failed": "We couldn’t tell if that was saved. Check your gym’s page, then try again.",
+          "offline": "You’re offline. Save it when you have signal."
+        }
+      }
     }
   },
   "boardEntity": {

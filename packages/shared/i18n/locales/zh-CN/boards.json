@@ -1255,6 +1255,94 @@
           "offline": "你已离线。有信号后再发布吧。"
         }
       }
+    },
+    "gymWifi": {
+      "title": "岩馆 Wi-Fi",
+      "join": "加入",
+      "joinLabel": "加入岩馆的 Wi-Fi",
+      "hide": "隐藏岩馆的 Wi-Fi",
+      "joined": "你已连上岩馆的 Wi-Fi。",
+      "saved": "Wi-Fi 已保存，手机会自动连接。",
+      "password": "密码",
+      "show": "显示",
+      "showLabel": "显示 Wi-Fi 密码",
+      "copy": "复制 Wi-Fi 密码",
+      "copied": "密码已复制。",
+      "copyFailed": "无法复制密码。",
+      "atGym": "到岩馆后可见",
+      "none": "无需密码",
+      "askStaff": "请到前台询问",
+      "options": "Wi-Fi 选项",
+      "edit": "更改 Wi-Fi",
+      "trouble": {
+        "notHere": "我们无法确认你在这家岩馆。请先连接馆内的一块训练板再试，或到前台询问。",
+        "unavailable": "Wi-Fi 密码暂时无法获取。请稍后再试，或到前台询问。",
+        "unreadable": "已保存的密码无法再读取，请重新保存。",
+        "failed": "无法获取密码，请重试。",
+        "offline": "获取密码需要信号。请到前台询问。",
+        "limit": "你请求的 Wi-Fi 密码太多了，请稍后再试。",
+        "limitMinutes": "你请求的 Wi-Fi 密码太多了，请在 {{minutes}} 分钟后再试。",
+        "limitHours": "你请求的 Wi-Fi 密码太多了，请在 {{hours}} 小时后再试。",
+        "limitDate": "你请求的 Wi-Fi 密码太多了，请在 {{date}} 再试。"
+      },
+      "offer": {
+        "failedTitle": "你还没连上岩馆的 Wi-Fi",
+        "unsupportedTitle": "这部手机无法从这里加入",
+        "stepsIos": "复制密码后会打开“设置”。返回设置主页，点按 Wi-Fi，再选择岩馆的网络。",
+        "stepsAndroid": "复制密码，然后在 Wi-Fi 设置中选择岩馆的网络。",
+        "openStepsIos": "在“设置”中返回主页，点按 Wi-Fi，再选择岩馆的网络。它没有密码。",
+        "openStepsAndroid": "在 Wi-Fi 设置中选择岩馆的网络。它没有密码。",
+        "copy": "复制密码",
+        "settings": "打开设置"
+      },
+      "remove": {
+        "action": "移除 Wi-Fi",
+        "title": "移除岩馆的 Wi-Fi？",
+        "body": "岩友会立即看不到它。已加入的手机仍会保持连接。",
+        "confirm": "移除",
+        "failed": "无法移除 Wi-Fi，请重试。"
+      },
+      "form": {
+        "title": "访客 Wi-Fi",
+        "save": "保存",
+        "guestOnly": {
+          "title": "仅限访客网络",
+          "body": "切勿填写员工 Wi-Fi"
+        },
+        "name": "访客 Wi-Fi 名称",
+        "share": "分享访客密码",
+        "shareBody": "岩友无需询问即可加入",
+        "open": "该网络没有密码",
+        "openBody": "附近的任何人都能加入",
+        "askBody": "岩友会看到名称，并到前台询问密码。",
+        "password": "访客密码",
+        "hideTyped": "隐藏密码",
+        "showTyped": "显示密码",
+        "typeAgain": "要更改其他内容，请重新输入密码。",
+        "showSaved": "显示已保存的密码",
+        "whoSees": "在你岩馆的岩友会看到它。请把它当作贴在墙上的密码。",
+        "preview": "岩友看到的内容",
+        "saved": "访客 Wi-Fi 已保存。",
+        "closed": {
+          "title": "你不能在这里分享 Wi-Fi",
+          "body": "只有在 Boardsesh 上管理该岩馆的工作人员才能分享。认领岩馆后可能需要等待 14 天。"
+        },
+        "problem": {
+          "nameLong": "这个名称对 Wi-Fi 网络来说太长了。汉字、重音字母和表情符号占用更多空间。",
+          "nameUnusable": "这个名称无法使用。请按手机上显示的样子输入。",
+          "password": "Wi-Fi 密码为 8 到 63 个字符：不带重音的字母、数字、符号和空格。"
+        },
+        "trouble": {
+          "noStaff": "只有由自己的工作人员在 Boardsesh 上管理的岩馆才能分享 Wi-Fi。",
+          "probation": "认领岩馆 14 天后才能分享 Wi-Fi。",
+          "notStaff": "只有岩馆的工作人员才能分享 Wi-Fi。",
+          "off": "Wi-Fi 分享目前已关闭。请稍后再试。",
+          "busy": "你连续保存了好几次。请等一分钟再试。",
+          "unavailable": "我们目前无法安全保存密码，所以没有保存任何内容。请稍后再试。",
+          "failed": "我们无法确认是否已保存。请先查看岩馆页面，再重试。",
+          "offline": "你已离线。有信号后再保存吧。"
+        }
+      }
     }
   },
   "boardEntity": {

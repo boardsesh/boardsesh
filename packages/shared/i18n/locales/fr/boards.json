@@ -1104,6 +1104,94 @@
           "offline": "Tu es hors ligne. Publie-la quand tu auras du réseau."
         }
       }
+    },
+    "gymWifi": {
+      "title": "Wi-Fi de la salle",
+      "join": "Rejoindre",
+      "joinLabel": "Rejoindre le Wi-Fi de la salle",
+      "hide": "Masquer le Wi-Fi de la salle",
+      "joined": "Tu es sur le Wi-Fi de la salle.",
+      "saved": "Wi-Fi enregistré. Ton téléphone s’y connecte tout seul.",
+      "password": "Mot de passe",
+      "show": "Voir",
+      "showLabel": "Voir le mot de passe du Wi-Fi",
+      "copy": "Copier le mot de passe du Wi-Fi",
+      "copied": "Mot de passe copié.",
+      "copyFailed": "Impossible de copier le mot de passe.",
+      "atGym": "Visible à la salle",
+      "none": "Pas de mot de passe",
+      "askStaff": "Demande à l’accueil",
+      "options": "Options du Wi-Fi",
+      "edit": "Modifier le Wi-Fi",
+      "trouble": {
+        "notHere": "Impossible de savoir si tu es dans cette salle. Connecte-toi à une de ses boards et réessaie, ou demande à l’accueil.",
+        "unavailable": "Les mots de passe Wi-Fi ne sont pas disponibles pour le moment. Réessaie plus tard ou demande à l’accueil.",
+        "unreadable": "Le mot de passe enregistré n’est plus lisible. Enregistre-le à nouveau.",
+        "failed": "Impossible de récupérer le mot de passe. Réessaie.",
+        "offline": "Il te faut du réseau pour voir le mot de passe. Demande-le à l’accueil.",
+        "limit": "Tu as demandé beaucoup de mots de passe Wi-Fi. Réessaie plus tard.",
+        "limitMinutes": "Tu as demandé beaucoup de mots de passe Wi-Fi. Réessaie dans {{minutes}} min.",
+        "limitHours": "Tu as demandé beaucoup de mots de passe Wi-Fi. Réessaie dans {{hours}} h.",
+        "limitDate": "Tu as demandé beaucoup de mots de passe Wi-Fi. Réessaie le {{date}}."
+      },
+      "offer": {
+        "failedTitle": "Tu n’es pas encore sur le Wi-Fi de la salle",
+        "unsupportedTitle": "Ce téléphone ne peut pas se connecter d’ici",
+        "stepsIos": "Copie le mot de passe et les Réglages s’ouvrent. Reviens à la liste principale, touche Wi-Fi et choisis le réseau de la salle.",
+        "stepsAndroid": "Copie le mot de passe, puis choisis le réseau de la salle dans tes paramètres Wi-Fi.",
+        "openStepsIos": "Dans Réglages, reviens à la liste principale, touche Wi-Fi et choisis le réseau de la salle. Il n’a pas de mot de passe.",
+        "openStepsAndroid": "Choisis le réseau de la salle dans tes paramètres Wi-Fi. Il n’a pas de mot de passe.",
+        "copy": "Copier le mot de passe",
+        "settings": "Ouvrir les réglages"
+      },
+      "remove": {
+        "action": "Retirer le Wi-Fi",
+        "title": "Retirer le Wi-Fi de la salle ?",
+        "body": "Il disparaît tout de suite pour tout le monde. Les téléphones déjà connectés restent sur le réseau.",
+        "confirm": "Retirer",
+        "failed": "Impossible de retirer le Wi-Fi. Réessaie."
+      },
+      "form": {
+        "title": "Wi-Fi invité",
+        "save": "Enregistrer",
+        "guestOnly": {
+          "title": "Réseau invité uniquement",
+          "body": "Jamais le Wi-Fi de l’équipe"
+        },
+        "name": "Nom du Wi-Fi invité",
+        "share": "Partager le mot de passe invité",
+        "shareBody": "On se connecte sans demander",
+        "open": "Le réseau n’a pas de mot de passe",
+        "openBody": "N’importe qui à proximité peut s’y connecter",
+        "askBody": "On voit le nom et on demande le mot de passe à l’accueil.",
+        "password": "Mot de passe invité",
+        "hideTyped": "Masquer le mot de passe",
+        "showTyped": "Afficher le mot de passe",
+        "typeAgain": "Retape le mot de passe pour changer autre chose.",
+        "showSaved": "Voir le mot de passe enregistré",
+        "whoSees": "Visible pour les personnes qui grimpent dans ta salle. Fais comme s’il était affiché au mur.",
+        "preview": "Ce que voient les grimpeurs et grimpeuses",
+        "saved": "Wi-Fi invité enregistré.",
+        "closed": {
+          "title": "Tu ne peux pas partager de Wi-Fi ici",
+          "body": "Seule l’équipe de la salle peut le faire, si elle gère la salle sur Boardsesh. Après une revendication, il faut parfois attendre 14 jours."
+        },
+        "problem": {
+          "nameLong": "Ce nom est trop long pour un réseau Wi-Fi. Les accents et les emojis prennent plus de place.",
+          "nameUnusable": "Ce nom ne peut pas être utilisé. Écris-le comme ton téléphone l’affiche.",
+          "password": "Un mot de passe Wi-Fi fait 8 à 63 caractères : lettres sans accent, chiffres, symboles et espaces."
+        },
+        "trouble": {
+          "noStaff": "Seule une salle gérée par sa propre équipe sur Boardsesh peut partager son Wi-Fi.",
+          "probation": "Tu pourras partager le Wi-Fi 14 jours après avoir revendiqué la salle.",
+          "notStaff": "Seule l’équipe de la salle peut partager son Wi-Fi.",
+          "off": "Le partage du Wi-Fi est désactivé pour le moment. Réessaie plus tard.",
+          "busy": "Tu l’as enregistré plusieurs fois de suite. Attends une minute, puis réessaie.",
+          "unavailable": "Nous ne pouvons pas protéger les mots de passe pour le moment, donc rien n’a été enregistré. Réessaie plus tard.",
+          "failed": "Impossible de savoir si c’est enregistré. Regarde la page de ta salle, puis réessaie.",
+          "offline": "Tu es hors ligne. Enregistre-le quand tu auras du réseau."
+        }
+      }
     }
   },
   "boardEntity": {

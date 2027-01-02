@@ -26,6 +26,8 @@ const gymArrival = vi.hoisted(() => ({ clear: vi.fn() }));
 vi.mock('../../gym-arrival/arrival-store', () => ({ clearArrival: gymArrival.clear }));
 const gymWifi = vi.hoisted(() => ({ forget: vi.fn() }));
 vi.mock('../../gym-arrival/gym-wifi-memory', () => ({ forgetGymWifi: gymWifi.forget }));
+const wifiRows = vi.hoisted(() => ({ forget: vi.fn() }));
+vi.mock('../../guest-wifi/answered-wifi-rows', () => ({ forgetAnsweredWifiRows: wifiRows.forget }));
 
 import { forgetRememberedBoardsOnSignOut, subscribeRememberedBoardsSignOut } from '../remembered-boards-sign-out';
 
@@ -33,6 +35,7 @@ beforeEach(() => {
   pendingRecognition.clear.mockClear();
   gymArrival.clear.mockClear();
   gymWifi.forget.mockClear();
+  wifiRows.forget.mockClear();
   mockStores.clearStoredLastConnectedBoard.mockReset().mockResolvedValue(undefined);
   mockStores.setStoredKnownBoardDevices.mockReset().mockResolvedValue(undefined);
   mockStores.clearRecognizedBoardDevices.mockReset().mockResolvedValue(undefined);
@@ -51,6 +54,8 @@ describe('forgetRememberedBoardsOnSignOut', () => {
     expect(gymArrival.clear).toHaveBeenCalledOnce();
     // Nor are the gyms it knows by their Wi-Fi.
     expect(gymWifi.forget).toHaveBeenCalledOnce();
+    // Nor the ones whose Wi-Fi they joined, or hid on Home.
+    expect(wifiRows.forget).toHaveBeenCalledOnce();
   });
 
   it('tells every listener, even after one throws, and stops telling one that left', async () => {

@@ -60,24 +60,25 @@ export type WifiSettingsHandOff = {
 };
 
 /**
- * For a phone that can't join through the app: copies the password, then opens the
- * settings. Android 13 and later keep a copy marked sensitive out of the clipboard
- * preview. An iPhone drops it after 10 minutes, and keeps it off the climber's other
- * devices. An app build whose clipboard can do neither copies it all the same. Never
- * rejects.
+ * Android 13 and later keep a copy marked sensitive out of the clipboard preview. An
+ * iPhone drops it after 10 minutes, and keeps it off the climber's other devices. An
+ * app build whose clipboard can do neither copies it all the same. False when the
+ * clipboard refused. Never rejects.
  */
-export async function copyPasswordAndOpenWifiSettings(passphrase?: string): Promise<WifiSettingsHandOff> {
-  let copied = false;
-  if (passphrase) {
-    try {
-      copied = await Clipboard.setStringAsync(passphrase, {
-        android: { isSensitive: true },
-        ios: { localOnly: true, expiresAt: new Date(Date.now() + PASSWORD_COPY_MS) },
-      });
-    } catch {
-      // The password is on screen too.
-    }
+export async function copyPassword(passphrase: string): Promise<boolean> {
+  try {
+    return await Clipboard.setStringAsync(passphrase, {
+      android: { isSensitive: true },
+      ios: { localOnly: true, expiresAt: new Date(Date.now() + PASSWORD_COPY_MS) },
+    });
+  } catch {
+    return false;
   }
+}
+
+/** For a phone that can't join through the app: copies the password, then opens the settings. Never rejects. */
+export async function copyPasswordAndOpenWifiSettings(passphrase?: string): Promise<WifiSettingsHandOff> {
+  const copied = passphrase ? await copyPassword(passphrase) : false;
   if (Platform.OS === 'android') {
     try {
       await Linking.sendIntent('android.settings.WIFI_SETTINGS');

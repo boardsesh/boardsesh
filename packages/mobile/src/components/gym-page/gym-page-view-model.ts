@@ -7,6 +7,7 @@
 
 import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema';
 import type { GymNotice } from '../../lib/gym-notices/gym-notice-requests';
+import type { GymPageWifi } from './GymPageWifi';
 import type { GymPicksSection } from './gym-picks-section';
 import { isShareableGym } from '../../lib/gym-shareable';
 import { present } from './gym-page-links';
@@ -85,8 +86,8 @@ export type GymStartRow = 'boards' | 'hours' | 'tv';
  */
 export type GymShareTool = 'share' | 'poster' | 'picks' | 'guide';
 
-/** "Run your gym": the notice, details and analytics in the app, board and TV management on the website. */
-export type GymRunTool = 'notice' | 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
+/** "Run your gym": the notice, guest Wi-Fi, details and analytics in the app, board and TV management on the website. */
+export type GymRunTool = 'notice' | 'guestWifi' | 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
 
 /** Every row of the two staff groups; one handler takes them all. */
 export type GymStaffTool = GymShareTool | GymRunTool;
@@ -250,13 +251,20 @@ function shareToolsFor(gym: GymPageGym, canEditPicks: boolean): readonly GymShar
 
 /**
  * "Run your gym" for the same viewers: details and analytics in the app, boards and TVs on the website. The notice
- * is for the gym's own staff alone, so the server says who may post one.
+ * and the guest Wi-Fi are for the gym's own staff alone, so the server says who may save either.
  */
-function staffToolsFor(gym: GymPageGym, canPostNotice: boolean): readonly GymRunTool[] {
+function staffToolsFor(gym: GymPageGym, { canPostNotice, canShareWifi }: GymPageViewOptions): readonly GymRunTool[] {
   if (!gym.canEdit) {
     return [];
   }
-  return [...(canPostNotice ? (['notice'] as const) : []), 'editDetails', 'nearbyBoards', 'kiosks', 'insights'];
+  return [
+    ...(canPostNotice ? (['notice'] as const) : []),
+    ...(canShareWifi ? (['guestWifi'] as const) : []),
+    'editDetails',
+    'nearbyBoards',
+    'kiosks',
+    'insights',
+  ];
 }
 
 function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
@@ -283,6 +291,8 @@ export type GymPageViewOptions = {
   canEditPicks?: boolean;
   /** They may put up the gym's notice (`Gym.viewerCanPostGymNotice`). */
   canPostNotice?: boolean;
+  /** They may save the gym's guest Wi-Fi (`Gym.viewerCanShareGuestWifi`). */
+  canShareWifi?: boolean;
 };
 
 export function deriveGymPageViewModel(
@@ -309,7 +319,7 @@ export function deriveGymPageViewModel(
     claimCard,
     startHere: startHereFor(gym, staffRole),
     shareTools: shareToolsFor(gym, options.canEditPicks === true),
-    staffTools: staffToolsFor(gym, options.canPostNotice === true),
+    staffTools: staffToolsFor(gym, options),
     info: infoFor(gym),
     canFollow: viewer.isAuthenticated,
   };
@@ -355,6 +365,7 @@ export type GymPageItem<Board> =
   | ({ kind: 'gym-picks'; key: 'gym-picks' } & GymPicksSection)
   | { kind: 'start'; key: 'start'; rows: readonly GymStartRow[] }
   | { kind: 'comps'; key: 'comps' }
+  | { kind: 'wifi'; key: 'wifi'; wifi: GymPageWifi }
   | { kind: 'boardsHeader'; key: 'boardsHeader'; count: number | null }
   | { kind: 'board'; key: string; board: Board; position: GroupedCellPosition }
   | { kind: 'boardsLoading'; key: 'boardsLoading' }
@@ -375,6 +386,8 @@ export type GymPageItemsInput<Board extends { key: string }> = {
   notice?: GymNotice | null;
   /** "New here?" (`gymPicksSectionFor`); null leaves it out. */
   picks?: GymPicksSection | null;
+  /** The gym's guest network, when it shares one. */
+  wifi?: GymPageWifi | null;
   /** The mobile `gym-comps` flag: the Comps shelf, which hides itself when it has nothing to say. */
   showComps?: boolean;
 };
@@ -385,8 +398,8 @@ function claimCardLeads(card: GymClaimCard): boolean {
 }
 
 /**
- * The page's cells in order: the top block, the gym's notice, New here?, Start here, Boards, staff tools,
- * info, the claim card, and Report a problem last, in its own group. A claim
+ * The page's cells in order: the top block, the gym's notice, New here?, Start here, the gym's Wi-Fi, Boards,
+ * staff tools, info, the claim card, and Report a problem last, in its own group. A claim
  * denial moves the card up under the top block: the climber came for it.
  *
  * Boards already on screen stay on screen through a refetch that fails, so a
@@ -399,6 +412,7 @@ export function buildGymPageItems<Board extends { key: string }>({
   canReport,
   notice = null,
   picks = null,
+  wifi = null,
   showComps = false,
 }: GymPageItemsInput<Board>): GymPageItem<Board>[] {
   const items: GymPageItem<Board>[] = [{ kind: 'top', key: 'top' }];
@@ -418,6 +432,9 @@ export function buildGymPageItems<Board extends { key: string }>({
   }
   if (showComps) {
     items.push({ kind: 'comps', key: 'comps' });
+  }
+  if (wifi) {
+    items.push({ kind: 'wifi', key: 'wifi', wifi });
   }
 
   const showRows = boards.length > 0;

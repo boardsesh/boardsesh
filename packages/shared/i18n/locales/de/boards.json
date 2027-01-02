@@ -1104,6 +1104,94 @@
           "offline": "Du bist offline. Poste ihn, wenn du Empfang hast."
         }
       }
+    },
+    "gymWifi": {
+      "title": "Hallen-WLAN",
+      "join": "Verbinden",
+      "joinLabel": "Mit dem WLAN der Halle verbinden",
+      "hide": "WLAN der Halle ausblenden",
+      "joined": "Du bist im WLAN der Halle.",
+      "saved": "WLAN gespeichert. Dein Handy verbindet sich von selbst.",
+      "password": "Passwort",
+      "show": "Anzeigen",
+      "showLabel": "WLAN-Passwort anzeigen",
+      "copy": "WLAN-Passwort kopieren",
+      "copied": "Passwort kopiert.",
+      "copyFailed": "Das Passwort ließ sich nicht kopieren.",
+      "atGym": "Siehst du in der Halle",
+      "none": "Kein Passwort nötig",
+      "askStaff": "Frag an der Theke",
+      "options": "WLAN-Optionen",
+      "edit": "WLAN ändern",
+      "trouble": {
+        "notHere": "Wir konnten nicht erkennen, dass du in dieser Halle bist. Verbinde dich mit einem ihrer Boards und versuch es noch mal, oder frag an der Theke.",
+        "unavailable": "WLAN-Passwörter sind gerade nicht verfügbar. Versuch es später noch mal oder frag an der Theke.",
+        "unreadable": "Das gespeicherte Passwort lässt sich nicht mehr lesen. Speichere es noch mal.",
+        "failed": "Das Passwort ließ sich nicht abrufen. Versuch es noch mal.",
+        "offline": "Für das Passwort brauchst du Empfang. Frag an der Theke danach.",
+        "limit": "Du hast viele WLAN-Passwörter abgefragt. Versuch es später noch mal.",
+        "limitMinutes": "Du hast viele WLAN-Passwörter abgefragt. Versuch es in {{minutes}} Min. noch mal.",
+        "limitHours": "Du hast viele WLAN-Passwörter abgefragt. Versuch es in {{hours}} Std. noch mal.",
+        "limitDate": "Du hast viele WLAN-Passwörter abgefragt. Versuch es am {{date}} noch mal."
+      },
+      "offer": {
+        "failedTitle": "Du bist noch nicht im WLAN der Halle",
+        "unsupportedTitle": "Dieses Handy kann sich von hier nicht verbinden",
+        "stepsIos": "Kopiere das Passwort, dann öffnen sich die Einstellungen. Geh dort zurück zur Hauptliste, tipp auf WLAN und wähl das Netz der Halle.",
+        "stepsAndroid": "Kopiere das Passwort und wähl dann in deinen WLAN-Einstellungen das Netz der Halle.",
+        "openStepsIos": "Geh in den Einstellungen zurück zur Hauptliste, tipp auf WLAN und wähl das Netz der Halle. Es hat kein Passwort.",
+        "openStepsAndroid": "Wähl in deinen WLAN-Einstellungen das Netz der Halle. Es hat kein Passwort.",
+        "copy": "Passwort kopieren",
+        "settings": "Einstellungen öffnen"
+      },
+      "remove": {
+        "action": "WLAN entfernen",
+        "title": "Das WLAN der Halle entfernen?",
+        "body": "Dann sieht es sofort niemand mehr. Handys, die schon verbunden sind, bleiben im Netz.",
+        "confirm": "Entfernen",
+        "failed": "Das WLAN ließ sich nicht entfernen. Versuch es noch mal."
+      },
+      "form": {
+        "title": "Gäste-WLAN",
+        "save": "Speichern",
+        "guestOnly": {
+          "title": "Nur das Gästenetz",
+          "body": "Nie das WLAN für euer Team"
+        },
+        "name": "Name des Gäste-WLANs",
+        "share": "Gäste-Passwort teilen",
+        "shareBody": "Alle verbinden sich, ohne zu fragen",
+        "open": "Das Netz hat kein Passwort",
+        "openBody": "Wer in der Nähe ist, kann sich verbinden",
+        "askBody": "Alle sehen den Namen und fragen an der Theke nach dem Passwort.",
+        "password": "Gäste-Passwort",
+        "hideTyped": "Passwort verbergen",
+        "showTyped": "Passwort anzeigen",
+        "typeAgain": "Gib das Passwort noch mal ein, um etwas anderes zu ändern.",
+        "showSaved": "Gespeichertes Passwort anzeigen",
+        "whoSees": "Wer in deiner Halle klettert, sieht es. Behandle es wie ein Passwort an der Wand.",
+        "preview": "Das sehen Kletter*innen",
+        "saved": "Gäste-WLAN gespeichert.",
+        "closed": {
+          "title": "Du kannst hier kein WLAN teilen",
+          "body": "Das kann nur das Team der Halle, wenn es sie auf Boardsesh betreibt. Wenn du eine Halle beansprucht hast, kann es 14 Tage dauern."
+        },
+        "problem": {
+          "nameLong": "Der Name ist zu lang für ein WLAN. Umlaute und Emojis brauchen mehr Platz.",
+          "nameUnusable": "Der Name geht so nicht. Schreib ihn so, wie dein Handy ihn zeigt.",
+          "password": "Ein WLAN-Passwort hat 8 bis 63 Zeichen: Buchstaben ohne Umlaute, Zahlen, Sonderzeichen und Leerzeichen."
+        },
+        "trouble": {
+          "noStaff": "Nur eine Halle, die ihr eigenes Team auf Boardsesh betreibt, kann ihr WLAN teilen.",
+          "probation": "Du kannst das WLAN 14 Tage, nachdem du die Halle beansprucht hast, teilen.",
+          "notStaff": "Nur das Team der Halle kann ihr WLAN teilen.",
+          "off": "WLAN teilen ist gerade ausgeschaltet. Versuch es später noch mal.",
+          "busy": "Du hast es mehrmals hintereinander gespeichert. Warte eine Minute und versuch es dann noch mal.",
+          "unavailable": "Wir können Passwörter gerade nicht sicher speichern, deshalb wurde nichts gespeichert. Versuch es später noch mal.",
+          "failed": "Wir wissen nicht, ob das gespeichert wurde. Schau auf die Seite deiner Halle und versuch es dann noch mal.",
+          "offline": "Du bist offline. Speichere es, wenn du Empfang hast."
+        }
+      }
     }
   },
   "boardEntity": {
