@@ -5,11 +5,9 @@ import { GraphQLError, Kind, getOperationAST, locatedError, type ExecutionArgs, 
 import type { OperationResult, SubscribePayload } from 'graphql-ws';
 import * as Sentry from '@sentry/node';
 import { wordsOf, type ErrorWords } from '@boardsesh/db/client/redact-log-values';
-import { sanitizeAddressLookupError } from '../graphql/address-lookup-privacy';
-import { sanitizeAppleAdsGraphqlError } from '../graphql/apple-ads-token-privacy';
-import { sanitizeBoardShareGraphqlError } from '../graphql/board-share-token-privacy';
 import { isDatabaseLeakError, maskSocketDatabaseError, shouldMaskDatabaseErrors } from '../graphql/mask-error';
 import { isCodeMistake, isOperationFailure } from '../graphql/operation-failure';
+import { sanitizePrivateDocumentError } from '../graphql/private-documents';
 import { OperationTooLongError, parseOperation } from '../graphql/query-validation';
 import { logger } from '../utils/logger';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
@@ -86,7 +84,7 @@ function answerError(error: GraphQLError, { query }: SubscribePayload, operation
   if (shouldMaskDatabaseErrors() && isDatabaseLeakError(error)) {
     return maskSocketDatabaseError(error, operationField);
   }
-  return sanitizeAddressLookupError(sanitizeBoardShareGraphqlError(sanitizeAppleAdsGraphqlError(error), query), query);
+  return sanitizePrivateDocumentError(error, query);
 }
 
 /** HTTP answers each error of an AggregateError that a nullable field throws, so the socket does too. */

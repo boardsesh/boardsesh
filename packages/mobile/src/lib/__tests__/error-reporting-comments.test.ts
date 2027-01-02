@@ -1,6 +1,7 @@
 import { ClientError } from 'graphql-request';
 import { ADD_COMMENT, UPDATE_COMMENT } from '@boardsesh/graphql/operations';
 import { REPORT_COMMENT } from '@boardsesh/graphql/operations/comment-reports';
+import { SAVE_GYM_GUEST_WIFI } from '@boardsesh/graphql/operations/gym-guest-wifi';
 import { POST_GYM_NOTICE } from '@boardsesh/graphql/operations/gym-notices';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reportHandledError } from '../error-reporting';
@@ -37,6 +38,7 @@ describe('a comment that was not sent', () => {
     ['a changed comment', failed(UPDATE_COMMENT, { input: { body: WORDS } })],
     ['the note of a report', failed(REPORT_COMMENT, { commentUuid: 'c', reason: 'OTHER', note: WORDS })],
     ["a gym's notice", failed(POST_GYM_NOTICE, { gymUuid: 'g', body: WORDS })],
+    ["a gym's Wi-Fi password", failed(SAVE_GYM_GUEST_WIFI, { input: { gymUuid: 'g', ssid: 'Gym', password: WORDS } })],
     ['words the server refused', written(refusal('COMMENT_WORDS_REFUSED'))],
     ['comments that are off', written(refusal('CLIMB_VIDEO_COMMENTS_OFF'))],
     ['somebody who was stopped', written(refusal('CLIMB_VIDEO_POSTING_STOPPED'))],

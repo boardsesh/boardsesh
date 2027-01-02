@@ -42,6 +42,7 @@ a production rollout or a physical-device result.
 | [Gym claims: auto-approval, probation, revert and expiry](gym-claims.md) | `gym-claims.md` |
 | [Gym comps: tables, roles, flag and setup](gym-comps.md) | `gym-comps.md` |
 | [Gym notices](gym-notices.md) | `gym-notices.md` |
+| [Gym guest Wi-Fi](gym-guest-wifi.md) | `gym-guest-wifi.md` |
 | [Sharing highlights to Instagram Stories and Reels](instagram-stories-sharing.md) | `instagram-stories-sharing.md` |
 | [Account, activity, session and home-board privacy](privacy.md) | `privacy.md` |
 | [Referrals and creator deals](referrals.md) | `referrals.md` |

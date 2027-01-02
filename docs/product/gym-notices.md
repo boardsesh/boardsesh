@@ -41,7 +41,8 @@ team): the owner, admins and editors. The post, the count of posts and the check
 Whoever can edit the gym (`requireGymEditAccess`) can take the notice down, whoever wrote it.
 
 **A notice doesn't move to the next owner.** It comes down in the same transaction when a claim or an admin's handover gives
-the gym to somebody else, and when a claim is reverted.
+the gym to somebody else, and when a claim is reverted (`clearStaffContent`, which deletes the gym's
+[guest Wi-Fi](gym-guest-wifi.md) as well).
 
 The app asks `Gym.viewerCanPostGymNotice` whether to show the composer. It is false while the flag is off.
 
