@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useSetActiveBoard } from '../graphql/use-active-board';
+import { usePickActiveBoard } from './use-pick-active-board';
 import { useAdoptFoundBoard, useWillFollowFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { useToast } from '../../providers/toast-provider';
 import { hapticSelection } from '../haptics';
@@ -150,6 +151,11 @@ export type ActivateBoardOptions = {
    * and adoption never follows a private board (`shouldFollowBoard`).
    */
   adopt?: boolean;
+  /**
+   * False where the app worked the board out and the climber did not choose it:
+   * gym arrival may still move them to the board they are standing at.
+   */
+  isPick?: boolean;
 };
 
 /**
@@ -167,11 +173,14 @@ export function useActivateBoard({
   haptic = true,
   recognizesHeldBox = true,
   adopt = true,
+  isPick = true,
 }: ActivateBoardOptions) {
   const router = useRouter();
   const { t } = useTranslation('boards');
   const { showToast } = useToast();
-  const setActiveBoard = useSetActiveBoard();
+  const pickActiveBoard = usePickActiveBoard();
+  const bindActiveBoard = useSetActiveBoard();
+  const setActiveBoard = isPick ? pickActiveBoard : bindActiveBoard;
   // No "Download X?" on the onboarding bind: the onboarding step makes its own
   // offer in `onBound`, and a second dialog on Climbs would be the first thing a
   // newcomer sees after picking their board. The follow still happens.

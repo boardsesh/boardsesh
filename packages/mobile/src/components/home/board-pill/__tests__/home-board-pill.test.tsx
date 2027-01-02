@@ -93,7 +93,7 @@ it('opens the board sheet on the board it shows', () => {
   expect(pill().textContent).toBe('{"name":"Kilter 12×12","place":"Blochaus","angle":"40°"}');
   expect(pill().dataset.drawn).toBe('true');
   fireEvent.click(pill());
-  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER });
+  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER, question: null });
   expect(pill().getAttribute('aria-expanded')).toBe('true');
   expect(taps.push).not.toHaveBeenCalled();
   expect(taps.haptic).toHaveBeenCalledOnce();
@@ -104,7 +104,7 @@ it('opens it on a board Home worked out by itself too', () => {
   phone.activeBoard = null;
   show();
   fireEvent.click(pill());
-  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER });
+  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER, question: null });
   expect(taps.push).not.toHaveBeenCalled();
 });
 

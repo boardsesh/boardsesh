@@ -996,6 +996,17 @@
       "updateError": "Impossible de modifier « Aider à entraîner la détection des prises ». Réessaie.",
       "loadError": "Impossible de charger « Aider à entraîner la détection des prises ». Ferme cet écran et rouvre-le."
     },
+    "gymArrival": {
+      "youAreAt": "Tu es ici",
+      "youAreAtPlace": "Tu es ici : {{place}}",
+      "whichBoard": "Quelle board ?",
+      "switch": "Changer",
+      "switchTo": "Passer à {{board}}",
+      "dismiss": "Rester sur ma board",
+      "switched": "Te voilà sur {{board}}",
+      "switchedAt": "Te voilà sur {{board}}, {{gym}}",
+      "undoTo": "Annuler et revenir à {{board}}"
+    },
     "friendBoards": {
       "shelfTitle": "Boards d'amis",
       "seeAll": "Tout voir",

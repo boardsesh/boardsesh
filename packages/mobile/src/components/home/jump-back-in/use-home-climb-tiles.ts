@@ -9,10 +9,12 @@ import { useIsOffline } from '../../../hooks/use-is-offline';
 import { track } from '../../../lib/analytics';
 import { useActivateBoard } from '../../../lib/boards/use-activate-board';
 import { reportError } from '../../../lib/error-reporting';
+import { actOnArrival } from '../../../lib/gym-arrival/arrival-actions';
 import { useSessionSummary } from '../../../lib/graphql/hooks';
 import { useFollowedLiveSessions } from '../../../lib/graphql/hooks/use-live-sessions';
 import { useQueueLiveStats, useQueueSessionControls } from '../../../providers/queue-provider';
 import { useToast } from '../../../providers/toast-provider';
+import { useHomeArrival } from '../../gym-arrival/use-home-arrival';
 import { useHomeBoardState } from '../board-pill/use-home-board-state';
 import { climbingHere, type HomeClimbTilesState } from './home-climb-tiles-model';
 import type { HomeClimbTilesViewProps } from './HomeClimbTilesView';
@@ -68,6 +70,7 @@ export function useHomeClimbTiles(crewIsAsked: boolean): HomeClimbTilesViewProps
     }, []),
     writeFailure: 'rethrow',
     adopt: false,
+    isPick: false,
     haptic: false,
     recognizesHeldBox: false,
   });
@@ -97,14 +100,37 @@ export function useHomeClimbTiles(crewIsAsked: boolean): HomeClimbTilesViewProps
     [bindBoard, board, isPicked, showToast, t],
   );
 
-  const onClimb = useCallback(
-    () =>
-      void withPickedBoard(({ boardType }) => {
-        track(SHARED_EVENTS.HomeClimbTapped, { board_name: boardType, has_session: hasSession });
-        router.navigate('/(tabs)/climbs');
-      }),
-    [hasSession, router, withPickedBoard],
+  const openClimbs = useCallback(
+    ({ boardType }: UserBoard) => {
+      track(SHARED_EVENTS.HomeClimbTapped, { board_name: boardType, has_session: hasSession });
+      router.navigate('/(tabs)/climbs');
+    },
+    [hasSession, router],
   );
+  // At another gym (docs/product/gym-arrival.md) the board changes first, so the old one's climbs never show.
+  const isActing = useRef(false);
+  const onClimb = useCallback(() => {
+    if (isActing.current) {
+      return;
+    }
+    const acting = actOnArrival('home');
+    if (acting === null) {
+      void withPickedBoard(openClimbs);
+      return;
+    }
+    isActing.current = true;
+    void acting
+      .then((acted) => {
+        if (acted.kind === 'switched') {
+          openClimbs(acted.board);
+        } else if (acted.kind === 'nothing') {
+          void withPickedBoard(openClimbs);
+        }
+      })
+      .finally(() => {
+        isActing.current = false;
+      });
+  }, [openClimbs, withPickedBoard]);
 
   // Building a workout and inviting the crew live on the Session tab.
   const onStartSession = useCallback(
@@ -129,5 +155,6 @@ export function useHomeClimbTiles(crewIsAsked: boolean): HomeClimbTilesViewProps
     onStartSession,
     onOpenSession,
     onRetry: retryBoard,
+    isClimbTonal: useHomeArrival() !== null,
   };
 }

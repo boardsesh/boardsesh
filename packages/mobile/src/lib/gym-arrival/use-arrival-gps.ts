@@ -68,12 +68,18 @@ export function useArrivalGps({
     }
     let isWanted = true;
     const nowMs = Date.now();
-    void requestIfAllowed().then(() => {
+    const readIsOver = () => {
       if (isWanted) {
+        isWanted = false;
         setRead({ key, askedAtMs: nowMs });
       }
-    });
+    };
+    // The read has its own limit, and asking the system whether location is allowed
+    // has none. Both of them together get this long.
+    const timer = setTimeout(readIsOver, POSITION_TIMEOUT_MS);
+    void requestIfAllowed().then(readIsOver);
     return () => {
+      clearTimeout(timer);
       isWanted = false;
       // Called off and then asked again, it reads the position again.
       setRead(null);

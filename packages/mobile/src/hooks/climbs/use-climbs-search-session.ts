@@ -28,6 +28,7 @@ import {
 import { boardGeometryKey } from '../../lib/climb-filter-session-reducer';
 import { recentFiltersForBoard } from '../../lib/recent-filters-for-board';
 import { getFilterSummary } from '../../lib/filter-summary';
+import { noteClimbsTouched } from '../../lib/gym-arrival/arrival-climbs-visit';
 import { filtersForBoard, statusForAuth } from '../../lib/climb-filter-types';
 import { track } from '../../lib/analytics';
 import type { BoardSearchConfig } from '@boardsesh/climb-filters';
@@ -189,7 +190,7 @@ export function useClimbsSearchSession(
   const {
     usesPopover: gradeUsesPopover,
     popoverOpen: gradePopoverOpen,
-    open: handleOpenGrade,
+    open: openGrade,
     close: handleCloseGrade,
     dismissPopover: handleDismissGradePopover,
   } = useGradeDisclosure({
@@ -197,6 +198,10 @@ export function useClimbsSearchSession(
     onRowShownChange: changeGradeRowShown,
     beforeOpenPopover: hideFilters,
   });
+  const handleOpenGrade = useCallback(() => {
+    noteClimbsTouched();
+    openGrade();
+  }, [openGrade]);
   const handleSheetNameChange = useCallback(
     (text: string) => runWhileOpen(() => searchName.schedule(text)),
     [runWhileOpen, searchName],
@@ -204,7 +209,13 @@ export function useClimbsSearchSession(
   const handleClearName = searchName.clear;
   // The bar's own search field (`useClimbsTabBarSearchField`): the same debounced
   // name as Filters' row, without Filters having to be open.
-  const handleBarNameChange = searchName.schedule;
+  const handleBarNameChange = useCallback(
+    (text: string) => {
+      noteClimbsTouched();
+      searchName.schedule(text);
+    },
+    [searchName],
+  );
   const handleBarNameSubmit = searchName.flush;
   const readPendingName = searchName.read;
   const handleSheetClearName = useCallback(() => runWhileOpen(handleClearName), [runWhileOpen, handleClearName]);
@@ -219,6 +230,8 @@ export function useClimbsSearchSession(
       if (!openFilters()) {
         return;
       }
+      // The bar's own buttons are UIKit's, so the list's view never sees the tap.
+      noteClimbsTouched();
       filtersOpenSourceRef.current = source;
       track(SHARED_EVENTS.ClimbFiltersOpened, {
         source,

@@ -20,7 +20,9 @@ import {
   getArrival,
   getArrivalVisit,
   getUndoneSwitches,
+  isBoundByArrival,
   hasPickedThisOpening,
+  noteArrivalSwitched,
   noteArrivalUndone,
   noteExplicitBoardPick,
   noteStillAtVisit,
@@ -318,6 +320,40 @@ describe('a switch undone', () => {
     const kept = getUndoneSwitches(ME).map(({ boardUuid }) => boardUuid);
     expect(kept).toHaveLength(MAX_UNDONE_PAIRS);
     expect([kept[0], kept.at(-1)]).toEqual(['b5', `b${MAX_UNDONE_PAIRS + 4}`]);
+  });
+});
+
+describe('the board a switch put them on', () => {
+  const isBound = (uuid: string | null, userId: string | null = ME) => isBoundByArrival(userId, uuid);
+
+  it('is not their own pick, across launches, until they pick one', () => {
+    publish(switchToB, START);
+    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    expect(getArrival(ME, START)).toBeNull();
+    expect([isBound('b1'), isBound('a1'), isBound(null), isBound('b1', null)]).toEqual([true, false, false, false]);
+    // The visit goes on: only ✕, Undo and a pick silence it.
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+    coldStart();
+    expect(isBound('b1')).toBe(true);
+    noteExplicitBoardPick(boardAtB, START);
+    coldStart();
+    expect(isBound('b1')).toBe(false);
+  });
+
+  it('is the one they go back to by Undo, when a switch had put them on that too', () => {
+    noteArrivalSwitched({ userId: ME, board: boardAtA });
+    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    noteArrivalUndone({ userId: ME, place: switchToB.place, board: boardAtB, boundBefore: 'a1' }, START);
+    expect([isBound('a1'), isBound('b1')]).toEqual([true, false]);
+  });
+
+  it('is nobody else’s, and nothing after sign-out', () => {
+    noteArrivalSwitched({ userId: 'somebody-else', board: boardAtB });
+    expect(isBound('b1', 'somebody-else')).toBe(false);
+    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    clearArrival();
+    noteArrivalSwitched({ userId: ME, board: boardAtB });
+    expect(isBound('b1')).toBe(false);
   });
 });
 

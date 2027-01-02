@@ -29,6 +29,7 @@ function makeInput(overrides: Partial<BoardLookModelInput> = {}): BoardLookModel
     sprayWalls: null,
     moonboardGridLabels: null,
     gpuAcceleration: null,
+    gymArrival: null,
     lightingSections: LIGHTING_SECTIONS,
     ...overrides,
   };
@@ -205,6 +206,30 @@ describe('buildBoardLookModel — GPU acceleration', () => {
     expect(row.label).toBe('mobile.settings.boardLook.gpuAcceleration.title');
     expect(row.subtitle).toBe('mobile.settings.boardLook.gpuAcceleration.description');
     expect(row.value).toBe(true);
+    row.onValueChange(false);
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('buildBoardLookModel — switching boards at another gym', () => {
+  it('has no row where gym arrival is off', () => {
+    expect(sectionKeys(makeInput())).not.toContain('gymArrival');
+  });
+
+  it('sits before the lighting, says what off leaves, and flips the setting', () => {
+    const onChange = vi.fn();
+    const input = makeInput({
+      gpuAcceleration: { enabled: true, onChange: vi.fn() },
+      gymArrival: { enabled: true, onChange },
+    });
+    expect(sectionKeys(input).slice(-4)).toEqual(['gpuAcceleration', 'gymArrival', 'lighting', 'bluetooth']);
+    const section = buildBoardLookModel(input).sections.find(({ key }) => key === 'gymArrival');
+    expect(section?.footer).toBe('mobile.settings.boardLook.gymArrival.footer');
+    const row = section?.rows[0];
+    if (row?.kind !== 'toggle') {
+      throw new Error('no gym arrival toggle');
+    }
+    expect(row).toMatchObject({ key: 'switchBoardsAtGyms', value: true });
     row.onValueChange(false);
     expect(onChange).toHaveBeenCalledWith(false);
   });

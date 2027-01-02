@@ -1147,6 +1147,17 @@
       "updateError": "无法更改“帮助训练岩点识别”，请重试。",
       "loadError": "无法加载“帮助训练岩点识别”，请关闭此页面后重新打开。"
     },
+    "gymArrival": {
+      "youAreAt": "你在",
+      "youAreAtPlace": "你在 {{place}}",
+      "whichBoard": "哪块训练板？",
+      "switch": "切换",
+      "switchTo": "切换到 {{board}}",
+      "dismiss": "继续用我的训练板",
+      "switched": "已切换到 {{board}}",
+      "switchedAt": "已切换到 {{gym}} 的 {{board}}",
+      "undoTo": "撤销并回到 {{board}}"
+    },
     "friendBoards": {
       "shelfTitle": "朋友的训练板",
       "seeAll": "查看全部",

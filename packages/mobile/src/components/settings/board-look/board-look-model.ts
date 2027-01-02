@@ -57,6 +57,11 @@ export type BoardLookModelInput = {
    * nothing).
    */
   gpuAcceleration: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
+  /**
+   * "Switch boards when I'm at another gym", or `null` to leave it out (gym
+   * arrival is switched off, so the row would do nothing).
+   */
+  gymArrival: { enabled: boolean; onChange: (enabled: boolean) => void } | null;
   /** What lights the board and when the phone lets go of it (`useBoardLightingSections`), last on the page. */
   lightingSections: readonly MoreSection[];
   /**
@@ -226,6 +231,23 @@ export function buildBoardLookModel(input: BoardLookModelInput): MoreFormModel {
           onValueChange: onChange,
         },
       ],
+    });
+  }
+
+  if (input.gymArrival) {
+    const { enabled, onChange } = input.gymArrival;
+    sections.push({
+      key: 'gymArrival',
+      rows: [
+        {
+          kind: 'toggle',
+          key: 'switchBoardsAtGyms',
+          label: t('mobile.settings.boardLook.gymArrival.title'),
+          value: enabled,
+          onValueChange: onChange,
+        },
+      ],
+      footer: t('mobile.settings.boardLook.gymArrival.footer'),
     });
   }
 

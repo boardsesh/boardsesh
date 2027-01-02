@@ -74,8 +74,42 @@ vi.mock('../../graphql/hooks', async () => {
   };
 });
 vi.mock('../../graphql/use-active-board', async () => {
+  const { boards, world } = await import('./arrival-runtime-harness');
+  return {
+    useActiveBoard: () => ({ data: world.activeBoard }),
+    useSetActiveBoard: () => boards.set,
+    hasPendingActiveBoardWrites: () => world.hasPendingWrite,
+    getActiveBoardWriteGeneration: () => world.writeGeneration,
+  };
+});
+vi.mock('../../boards/board-angle-store', async () => {
+  const { boards } = await import('./arrival-runtime-harness');
+  return { resolveBoardAngle: boards.angleOf };
+});
+vi.mock('../../see-through-screen', async () => {
   const { world } = await import('./arrival-runtime-harness');
-  return { useActiveBoard: () => ({ data: world.activeBoard }) };
+  return { useSegmentsInSight: () => world.segments };
+});
+vi.mock('../../../settings', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { getSetting: () => world.switchesByItself, useSetting: () => [world.switchesByItself, () => undefined] };
+});
+vi.mock('../../../hooks/use-screen-reader-enabled', async () => {
+  const { world } = await import('./arrival-runtime-harness');
+  return { useScreenReaderEnabled: () => world.screenReader };
+});
+vi.mock('../../../components/home/board-switcher/home-board-switcher-store', async () => {
+  const { boards } = await import('./arrival-runtime-harness');
+  return { openHomeBoardSwitcher: boards.openSheet };
+});
+vi.mock('../../../components/gym-arrival/ArrivalUndoBar', async () => {
+  const { boards } = await import('./arrival-runtime-harness');
+  return {
+    ArrivalUndoBar: ({ onUndo }: { onUndo: () => Promise<boolean> }) => {
+      boards.undo = onUndo;
+      return null;
+    },
+  };
 });
 vi.mock('../../../hooks/use-climber-boards', async () => {
   const { world } = await import('./arrival-runtime-harness');

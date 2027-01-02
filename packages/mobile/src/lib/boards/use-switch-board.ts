@@ -15,7 +15,8 @@ import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { getActiveBoardWriteGeneration, useSetActiveBoard } from '../graphql/use-active-board';
+import { getActiveBoardWriteGeneration } from '../graphql/use-active-board';
+import { usePickActiveBoard } from './use-pick-active-board';
 import { useAdoptFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { resolveBoardAngle } from './board-angle-store';
 import { boardUuidOrNull } from './board-identity';
@@ -109,7 +110,7 @@ export function useSwitchBoard({
   hasBleLink = false,
   inSession = false,
 }: SwitchBoardOptions) {
-  const setActiveBoard = useSetActiveBoard();
+  const setActiveBoard = usePickActiveBoard();
   // Follow the wall, but never ask "Download X?" here. This runs from the play
   // drawer, often mid-session, and since #5654 every wall someone else built
   // counts as new to the climber, so the dialog would land on nearly every hop.

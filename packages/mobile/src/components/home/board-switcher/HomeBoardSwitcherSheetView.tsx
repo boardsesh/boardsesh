@@ -30,6 +30,8 @@ export type HomeBoardSwitcherSheetViewProps = {
   boards: SwitcherBoards;
   isLoadingOwn: boolean;
   note: SwitcherNote | null;
+  /** The app opened it, to ask which board the climber is at. */
+  isAsking?: boolean;
   /** A switch that failed. */
   error: string | null;
   onSelect: (board: UserBoard) => void;
@@ -48,6 +50,7 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
   boards,
   isLoadingOwn,
   note,
+  isAsking = false,
   error,
   onSelect,
   onClose,
@@ -97,7 +100,7 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
   const header = (
     <>
       <SheetTopBar
-        title={t('mobile.home.boardSwitcher.title')}
+        title={isAsking ? tBoards('mobile.gymArrival.whichBoard') : t('mobile.home.boardSwitcher.title')}
         leading={{ kind: 'close', onPress: onClose }}
         trailingAccessory={<FindAndAdd onOpenPicker={onOpenPicker} />}
       />

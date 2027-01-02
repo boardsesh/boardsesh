@@ -1518,7 +1518,7 @@ describe('ClimbList rows scrolling under the pinned filter chips', () => {
 
   // Material, Android, the old floating chrome, and the iOS paths that keep a
   // painted band (before iOS 26, Reduce Transparency, Increase Contrast): no
-  // blur mounts. Only the stable native-offset tracker is needed for clearance.
+  // blur mounts. The stable native-offset tracker is needed for clearance, and one call per drag.
   it.each([true, false])(
     'tracks native offsets without extra gesture listeners before a blur mounts (UIKit header: %s)',
     async (nativeRootHeader) => {
@@ -1527,7 +1527,7 @@ describe('ClimbList rows scrolling under the pinned filter chips', () => {
       await findByText('Moonage');
 
       expect(mocks.listScrollProps.onScroll).toBeTypeOf('function');
-      for (const listener of SCROLL_LISTENERS.filter((listener) => listener !== 'onScroll')) {
+      for (const listener of SCROLL_LISTENERS.slice(2)) {
         expect(mocks.listScrollProps[listener]).toBeUndefined();
       }
     },
@@ -1536,10 +1536,10 @@ describe('ClimbList rows scrolling under the pinned filter chips', () => {
   it("forwards scrolling and retains the store's gesture listeners once a blur mounts", async () => {
     const { store } = await renderUnderFloatingChips();
 
-    expect(mocks.listScrollProps.onScroll).toBeTypeOf('function');
-    for (const listener of SCROLL_LISTENERS.filter((listener) => listener !== 'onScroll')) {
+    for (const listener of SCROLL_LISTENERS.slice(2)) {
       expect(mocks.listScrollProps[listener]).toBe(store.listProps[listener]);
     }
+    expect(mocks.listScrollProps.onScroll).toBeTypeOf('function');
   });
 
   it('tells the blur once rows are under the chips, and again when the list is back at rest', async () => {

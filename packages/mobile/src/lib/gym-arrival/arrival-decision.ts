@@ -94,8 +94,6 @@ export type ArrivalInputs = {
   undone: readonly UndonePair[];
   /** The climber picked a board themselves since the app opened. */
   pickedThisOpening: boolean;
-  /** Climbs is open and the climber has scrolled or tapped it. */
-  climbsListTouched: boolean;
 };
 
 export type ArrivalNoneReason =
@@ -332,8 +330,9 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
   // does it (someone may live next to a gym), and neither does a wall at no gym.
   // A box with no serial has to be the only board it can be, and a position still
   // in reach of the active board leaves the climber on it.
-  // A list already in use keeps its board, and a switch undone once at this gym
-  // is never made again, nor asked about.
+  // A switch undone once at this gym is never made again, nor asked about. A list
+  // already in use keeps its board too: that is checked at the moment of acting
+  // (use-arrival-on-climbs.ts).
   const mayAct =
     activeBoard !== null &&
     activePlace !== null &&
@@ -342,7 +341,6 @@ export function decideArrival(inputs: ArrivalInputs): ArrivalDecision {
     !isNearActive &&
     (found.evidence !== 'box_and_gps' || isEveryBoxAccountedFor(evidence)) &&
     place.gymUuid !== null &&
-    !inputs.climbsListTouched &&
     !found.boards.some((board) => isUndone(inputs.undone, place, board));
   if (!mayAct) {
     return { outcome: 'card', ...found };

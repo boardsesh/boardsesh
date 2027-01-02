@@ -14,6 +14,7 @@ const fake = vi.hoisted(() => ({
   yearRecap: { status: 'hidden' } as { status: string; notice?: unknown },
   support: { status: 'hidden' } as { status: string; notice?: unknown },
   mounted: [] as string[],
+  hasArrivalCard: false,
 }));
 
 function card(name: string) {
@@ -33,8 +34,11 @@ vi.mock('../HomeSupportCard', () => ({
   useHomeSupportNotice: () => fake.support,
   HomeSupportCard: card('support'),
 }));
+vi.mock('../../gym-arrival/use-home-arrival', () => ({ useHomeArrival: () => (fake.hasArrivalCard ? {} : null) }));
 // Its own component, with its own gate; not one of the one-at-a-time notices.
-vi.mock('../../task-progress/HomeRunningNow', () => ({ HomeRunningNow: () => null }));
+vi.mock('../../task-progress/HomeRunningNow', () => ({
+  HomeRunningNow: () => createElement('div', { 'data-testid': 'running-now' }),
+}));
 vi.mock('../../AppStorePrompt', () => ({ AppStorePrompt: card('store-prompt') }));
 
 import { HomeNotices } from '../HomeNotices';
@@ -53,6 +57,7 @@ beforeEach(() => {
   fake.yearRecap = { status: 'hidden' };
   fake.support = { status: 'hidden' };
   fake.mounted = [];
+  fake.hasArrivalCard = false;
 });
 
 afterEach(() => {
@@ -97,5 +102,12 @@ describe('HomeNotices', () => {
     fake.logbookImport = { status: 'waiting' } satisfies Decision;
     fake.yearRecap = YEAR;
     expect(drawn()).toEqual([]);
+  });
+
+  it('waits under the gym arrival card, which asks something too, and keeps work in progress', () => {
+    fake.logbookImport = COPYING;
+    fake.hasArrivalCard = true;
+    expect(drawn()).toEqual([]);
+    expect(screen.getByTestId('running-now')).toBeTruthy();
   });
 });

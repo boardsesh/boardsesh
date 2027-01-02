@@ -33,7 +33,7 @@ import { useClimb } from '../graphql/hooks';
 import { fetchBoardBySlug, useCreateBoard } from '../graphql/hooks';
 import { fetchAllMyOwnedBoards } from '../graphql/hooks/fetch-all-my-owned-boards';
 import { createBoardOrAdoptDuplicate } from '../graphql/create-board-or-adopt-duplicate';
-import { useSetActiveBoard } from '../graphql/use-active-board';
+import { usePickActiveBoard } from '../boards/use-pick-active-board';
 import { getStoredActiveBoard } from '../active-board-store';
 import { getOfflineBoards } from '../../settings/offline-boards';
 import { useAuth } from '../../providers/auth-provider';
@@ -215,7 +215,7 @@ function useRouteBoard(
   const configVisibilityRef = useRef(isBoardConfigVisible);
   configVisibilityRef.current = isBoardConfigVisible;
   const createBoard = useCreateBoard();
-  const setActiveBoard = useSetActiveBoard();
+  const setActiveBoard = usePickActiveBoard();
   const queryClient = useQueryClient();
 
   const [routeBoard, setRouteBoard] = useState<RouteBoardState | null>(null);

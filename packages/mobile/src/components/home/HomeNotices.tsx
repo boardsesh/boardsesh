@@ -6,6 +6,7 @@ import { HomeRunningNow } from '../task-progress/HomeRunningNow';
 import { HomeLogbookImportCard, useHomeLogbookImportNotice } from '../logbook-arrival/HomeLogbookImportCard';
 import { HomeSupportCard, useHomeSupportNotice, type HomeSupportNotice } from './HomeSupportCard';
 import { HomeYearRecapCard } from './HomeYearRecapCard';
+import { useHomeArrival } from '../gym-arrival/use-home-arrival';
 import { useHomeYearRecapNotice, type HomeYearRecapNotice } from './use-home-year-recap-notice';
 
 /**
@@ -19,11 +20,15 @@ export function HomeNotices() {
   const logbookImport = useHomeLogbookImportNotice();
   const yearRecap = useHomeYearRecapNotice();
   const support = useHomeSupportNotice();
+  const arrival = useHomeArrival();
   return (
     <>
       {/* Above the one-at-a-time notices: work in progress never waits its turn. */}
       <HomeRunningNow />
-      <HomeNoticesView logbookImport={logbookImport} yearRecap={yearRecap} support={support} />
+      {/* The gym arrival card stands above these (HomeArrivalCard). One ask at a time, so they wait under it. */}
+      {arrival === null ? (
+        <HomeNoticesView logbookImport={logbookImport} yearRecap={yearRecap} support={support} />
+      ) : null}
     </>
   );
 }

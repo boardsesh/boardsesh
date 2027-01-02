@@ -30,13 +30,15 @@ export type SwitcherBoardsInput = {
   ownBoards: readonly UserBoard[];
   /** What each board was last set to on this phone. */
   rememberedAngles: Readonly<Record<string, number>>;
+  /** Boards the climber may be standing at, at another gym, the best fit first. `gymBoards` is that gym's then. */
+  matches?: { gymName: string | null; boards: readonly UserBoard[] } | null;
 };
 
 const hasText = (text: string | null | undefined): text is string => !!text?.trim();
 
-/** The anchor first, then the others in the order they came, each once. */
-function withAnchorFirst(anchor: UserBoard, boards: readonly UserBoard[]): UserBoard[] {
-  const byUuid = new Map([[anchor.uuid, anchor]]);
+/** In the order they came, each once. The first copy of a board is the one that stays. */
+function eachOnce(boards: readonly UserBoard[]): UserBoard[] {
+  const byUuid = new Map<string, UserBoard>();
   for (const board of boards) {
     if (!byUuid.has(board.uuid)) {
       byUuid.set(board.uuid, board);
@@ -58,6 +60,41 @@ function tellApart(boards: SwitcherBoard[]): SwitcherBoard[] {
   });
 }
 
+type Current = { uuid: string; angle: number | null };
+
+function describe(
+  board: UserBoard,
+  {
+    current,
+    rememberedAngles,
+    isInGymRow,
+  }: { current: Current | null; rememberedAngles: Readonly<Record<string, number>>; isInGymRow: boolean },
+): SwitcherBoard {
+  const isCurrent = board.uuid === current?.uuid;
+  const resolveAngle = () => {
+    if (isCurrent) {
+      return current?.angle ?? board.angle;
+    }
+    // A wall that can't move has nothing to remember, as in `resolveBoardAngle`.
+    return board.isAngleAdjustable === false ? board.angle : (rememberedAngles[board.uuid] ?? board.angle);
+  };
+  const { name, place, angle } = homeBoardSummary({ ...board, angle: resolveAngle() });
+  const resolvePlace = () => {
+    if (isInGymRow) {
+      return null;
+    }
+    return !hasText(board.gymName) && hasText(board.locationName) ? board.locationName.trim() : place;
+  };
+  return { board, name, place: resolvePlace(), angle, isCurrent };
+}
+
+/** Boards at one gym under its name, at what a switch sets them to. None of them is the one they're on. */
+export const describeGymBoards = (
+  boards: readonly UserBoard[],
+  rememberedAngles: Readonly<Record<string, number>>,
+): SwitcherBoard[] =>
+  tellApart(boards.map((board) => describe(board, { current: null, rememberedAngles, isInGymRow: true })));
+
 /** What the sheet lists: this gym's boards, then the climber's other ones. */
 export function homeSwitcherBoards({
   anchor,
@@ -67,38 +104,26 @@ export function homeSwitcherBoards({
   isGymLoading,
   ownBoards,
   rememberedAngles,
+  matches = null,
 }: SwitcherBoardsInput): SwitcherBoards {
-  const describe = (board: UserBoard, isInGymRow: boolean): SwitcherBoard => {
-    const isCurrent = board.uuid === currentUuid;
-    const resolveAngle = () => {
-      if (isCurrent) {
-        return currentAngle ?? board.angle;
-      }
-      // A wall that can't move has nothing to remember, as in `resolveBoardAngle`.
-      return board.isAngleAdjustable === false ? board.angle : (rememberedAngles[board.uuid] ?? board.angle);
-    };
-    const { name, place, angle } = homeBoardSummary({ ...board, angle: resolveAngle() });
-    const resolvePlace = () => {
-      if (isInGymRow) {
-        return null;
-      }
-      return !hasText(board.gymName) && hasText(board.locationName) ? board.locationName.trim() : place;
-    };
-    return { board, name, place: resolvePlace(), angle, isCurrent };
-  };
-
-  const atGym = withAnchorFirst(anchor, gymBoards ?? []);
-  const hasGymRow = isGymLoading || atGym.length > 1;
+  const current = { uuid: currentUuid, angle: currentAngle };
+  // Found at another gym: that gym leads, and what fits leads it. The board they're on heads the others.
+  const atGym = matches
+    ? eachOnce([...matches.boards, ...(gymBoards ?? [])])
+    : eachOnce([anchor, ...(gymBoards ?? [])]);
+  const hasGymRow = matches !== null || isGymLoading || atGym.length > 1;
   const inGymRow = new Set(hasGymRow ? atGym.map(({ uuid }) => uuid) : []);
-  const own = hasGymRow ? ownBoards.filter(({ uuid }) => !inGymRow.has(uuid)) : withAnchorFirst(anchor, ownBoards);
+  const isAnchorListed = hasGymRow && inGymRow.has(anchor.uuid);
+  const own = eachOnce(isAnchorListed ? ownBoards : [anchor, ...ownBoards]).filter(({ uuid }) => !inGymRow.has(uuid));
+  const gymName = matches?.gymName ?? atGym.find((board) => hasText(board.gymName))?.gymName?.trim() ?? null;
   return {
     gym: hasGymRow
       ? {
-          name: atGym.find(({ gymName }) => hasText(gymName))?.gymName?.trim() ?? null,
-          boards: tellApart(atGym.map((board) => describe(board, true))),
+          name: gymName,
+          boards: tellApart(atGym.map((board) => describe(board, { current, rememberedAngles, isInGymRow: true }))),
           isLoading: isGymLoading,
         }
       : null,
-    own: tellApart(own.map((board) => describe(board, false))),
+    own: tellApart(own.map((board) => describe(board, { current, rememberedAngles, isInGymRow: false }))),
   };
 }

@@ -159,6 +159,14 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('asks which board when the app opened it, and has its own heading otherwise', () => {
+  show({ isAsking: true });
+  expect(document.querySelector('header')?.textContent).toContain('mobile.gymArrival.whichBoard');
+  cleanup();
+  show();
+  expect(document.querySelector('header')?.textContent).toContain('mobile.home.boardSwitcher.title');
+});
+
 it('has the close leading, and search and add trailing', () => {
   show();
   const bar = within(document.querySelector('header') as HTMLElement);

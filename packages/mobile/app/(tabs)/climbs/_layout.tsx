@@ -1,6 +1,7 @@
 import { useNativeRootHeader } from '../../../src/hooks/use-native-root-header';
 import { NativeTabletContent } from '../../../src/components/navigation/NativeTabletContent';
 import { HIDDEN_HEADER_TITLE_STYLE } from '../../../src/components/chrome/hidden-header-title';
+import { HomeBoardSwitcher } from '../../../src/components/home/board-switcher/HomeBoardSwitcher';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useStackScreenOptions } from '../../../src/hooks/use-stack-screen-options';
@@ -17,6 +18,8 @@ export default function ClimbsLayout() {
   return (
     <BoardArtVisibilityProvider tab="climbs">
       <NativeTabContentInsetProbe />
+      {/* "Which board?", for a climber who opens Climbs at a gym where several fit. */}
+      <HomeBoardSwitcher host="climbs" />
       <NativeTabletContent>
         <Stack screenOptions={screenOptions}>
           <Stack.Screen

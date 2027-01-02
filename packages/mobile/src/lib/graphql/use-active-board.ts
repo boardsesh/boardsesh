@@ -67,6 +67,11 @@ export function getActiveBoardWriteGeneration(): number {
   return activeBoardWriteGeneration;
 }
 
+/** A board write is on its way to storage: a pick, a session join. What it writes is the newer choice. */
+export function hasPendingActiveBoardWrites(): boolean {
+  return activeBoardWritesPending > 0;
+}
+
 function beginActiveBoardWrite(): number {
   activeBoardWriteGeneration += 1;
   return activeBoardWriteGeneration;

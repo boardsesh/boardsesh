@@ -996,6 +996,17 @@
       "updateError": "No se pudo cambiar «Ayuda a entrenar la detección de presas». Inténtalo de nuevo.",
       "loadError": "No se pudo cargar «Ayuda a entrenar la detección de presas». Cierra esta pantalla y vuelve a abrirla."
     },
+    "gymArrival": {
+      "youAreAt": "Estás en",
+      "youAreAtPlace": "Estás en {{place}}",
+      "whichBoard": "¿Qué plafón?",
+      "switch": "Cambiar",
+      "switchTo": "Cambiar a {{board}}",
+      "dismiss": "Seguir con mi plafón",
+      "switched": "Has cambiado a {{board}}",
+      "switchedAt": "Has cambiado a {{board}} en {{gym}}",
+      "undoTo": "Deshacer y volver a {{board}}"
+    },
     "friendBoards": {
       "shelfTitle": "Plafones de amigos",
       "seeAll": "Ver todos",

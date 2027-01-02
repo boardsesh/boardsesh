@@ -9,6 +9,7 @@ import { FirstConnectCard } from '../onboarding/FirstConnectCard';
 import { OnboardingTipBanner } from '../onboarding/OnboardingTipBanner';
 import { SprayWallArchivedBanner } from '../spray-wall/SprayWallArchivedBanner';
 import { spacing } from '../../theme/tokens';
+import { ClimbsArrivalCard } from '../gym-arrival/ClimbsArrivalCard';
 import { ClimbsClimbLaterShelf } from './ClimbsClimbLaterShelf';
 import { ClimbsGymPicksShelf } from './ClimbsGymPicksShelf';
 
@@ -22,7 +23,8 @@ export type ClimbsListHeaderCardsProps = {
 };
 
 /**
- * The cards above the climb list, top to bottom: the Climb later shelf and the
+ * The cards above the climb list, top to bottom: the gym arrival card, when they
+ * are at another gym than this list's board, then the Climb later shelf and the
  * gym's "New here?" shelf, or else the first-connect card, the archived spray
  * wall banner, then the one-shot tips. `useClimbsOnboarding` decides which tips
  * are due. Both shelves may show; while either does, the card and tips wait.
@@ -72,6 +74,7 @@ export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
   }
   return (
     <>
+      <ClimbsArrivalCard isListAtTop={onboarding.isListAtTop} />
       {climbLaterShelf}
       {leadCard}
       <SprayWallArchivedBanner

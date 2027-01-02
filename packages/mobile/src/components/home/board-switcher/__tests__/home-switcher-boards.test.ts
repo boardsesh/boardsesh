@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { homeSwitcherBoards, type SwitcherBoards, type SwitcherBoardsInput } from '../home-switcher-boards';
+import {
+  describeGymBoards,
+  homeSwitcherBoards,
+  type SwitcherBoards,
+  type SwitcherBoardsInput,
+} from '../home-switcher-boards';
 import { homeSwitcherItems } from '../home-switcher-items';
 
 const AT_GYM = { gymUuid: 'gym-1', gymName: 'Blochaus' };
@@ -147,6 +152,39 @@ describe('the rows', () => {
       'ownHeading',
       'skeleton-1',
       'skeleton-2',
+    ]);
+  });
+});
+
+describe('boards the climber may be standing at, at another gym', () => {
+  const AT_FAR = { gymUuid: 'gym-2', gymName: 'Klättercentret' };
+  const NEXT = board('next', 'Klättercentret - MoonBoard 2024', { ...AT_FAR, boardType: 'moonboard', layoutId: 3 });
+  const matches = { gymName: 'Klättercentret', boards: [NEXT, FAR] };
+
+  it('leads with that gym and what fits, then its other boards, and heads the rest with the one they’re on', () => {
+    const third = board('third', 'Spray', AT_FAR);
+    const { gym, own } = build({ matches, gymBoards: [third, FAR], ownBoards: [FAR, GARAGE, KILTER] });
+    expect(gym?.name).toBe('Klättercentret');
+    expect(uuids(gym?.boards)).toEqual(['next', 'far', 'third']);
+    expect(gym?.boards.some(({ isCurrent }) => isCurrent)).toBe(false);
+    expect(own.map(({ board: { uuid }, isCurrent }) => [uuid, isCurrent])).toEqual([
+      ['kilter', true],
+      ['garage', false],
+    ]);
+  });
+
+  it('has them before that gym’s list is there, and with no gym at all', () => {
+    expect(uuids(build({ matches, gymBoards: undefined, isGymLoading: true }).gym?.boards)).toEqual(['next', 'far']);
+    const { gym } = build({ matches: { gymName: null, boards: [GARAGE] }, gymBoards: undefined });
+    expect(gym).toMatchObject({ name: null });
+    expect(uuids(gym?.boards)).toEqual(['garage']);
+  });
+
+  it('describes them for the card as the sheet does, at the angle a switch sets', () => {
+    const described = describeGymBoards([NEXT, FAR], { far: 55 });
+    expect(described.map(({ name, place, angle, isCurrent }) => [name, place, angle, isCurrent])).toEqual([
+      ['MoonBoard 2024', null, '40°', false],
+      ['The far one', null, '55°', false],
     ]);
   });
 });

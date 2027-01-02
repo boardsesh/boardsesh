@@ -275,7 +275,6 @@ export function useArrivalScan(userId: string): void {
       visit: getArrivalVisit(userId, nowMs),
       undone: getUndoneSwitches(userId),
       pickedThisOpening: hasPickedThisOpening(),
-      climbsListTouched: false,
     });
     if (decision.outcome === 'none' && decision.reason === 'nothing_found') {
       // Silence says the climber has moved on only after a proper listen, and a

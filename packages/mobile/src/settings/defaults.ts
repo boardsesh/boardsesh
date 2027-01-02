@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   autoOfflineBoards: false,
   offlineMode: false,
   autoConnectBle: true,
+  switchBoardsAtGyms: true,
   moonboardLightAdjacentHolds: false,
   spraywallLightAdjacentHolds: false,
   moonboardGridLabels: true,

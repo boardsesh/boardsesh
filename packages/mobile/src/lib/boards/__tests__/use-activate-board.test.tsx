@@ -62,6 +62,7 @@ const consumePendingRecognitionMock = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../pending-board-recognition', () => ({ consumePendingBoardRecognition: consumePendingRecognitionMock }));
 
 import { useActivateBoard, type ActivateBoardOptions } from '../use-activate-board';
+import { hasPickedThisOpening, resetArrivalStoreForTests } from '../../gym-arrival/arrival-store';
 
 const BOARD = { uuid: 'board-1', name: 'Klimmuur', boardType: 'kilter' } as unknown as UserBoard;
 
@@ -90,6 +91,19 @@ describe('useActivateBoard', () => {
     willFollowFoundBoardMock.mockReturnValue(true);
     markOnboardingSeenMock.mockResolvedValue(undefined);
     setBoardRevealTipPendingMock.mockResolvedValue(undefined);
+  });
+
+  it.each([
+    ['the climber chose', undefined, true],
+    ['the app worked out', false, false],
+  ])('tells gym arrival of a board %s: isPick %s', async (_who, isPick, isTold) => {
+    resetArrivalStoreForTests(null);
+    const result = activate({ isPick });
+    await act(async () => {
+      await result.current(BOARD);
+    });
+    expect(setActiveBoardMock).toHaveBeenCalledOnce();
+    expect(hasPickedThisOpening()).toBe(isTold);
   });
 
   it('persists the board, then navigates, then adopts', async () => {

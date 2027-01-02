@@ -12,6 +12,8 @@ const screen = vi.hoisted(() => ({
   activeBoardType: 'moonboard' as string | null,
   platform: 'ios',
   gpuOffered: true,
+  gymArrivalOn: true,
+  hasRadio: true,
   showPreview: false,
   applyPreset: vi.fn(),
   lastModel: null as MoreFormModel | null,
@@ -96,6 +98,8 @@ vi.mock('../../../../lib/spray-wall-look-preference', () => ({
 vi.mock('../../../../providers/feature-flags-provider', () => ({
   useGpuAccelerationSettingOffered: () => screen.gpuOffered,
 }));
+vi.mock('../../../../lib/gym-arrival/gym-arrival-flags', () => ({ useGymArrivalEnabled: () => screen.gymArrivalOn }));
+vi.mock('../../../../lib/ble/read-silent-scan-permission', () => ({ canScanForBoards: () => screen.hasRadio }));
 vi.mock('../../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../../../lib/settings-analytics', () => ({ withSettingTracking: (model: MoreFormModel) => model }));
 vi.mock('../../board-lighting/use-board-lighting-sections', () => ({
@@ -120,12 +124,39 @@ afterEach(() => {
   screen.activeBoardType = 'moonboard';
   screen.platform = 'ios';
   screen.gpuOffered = true;
+  screen.gymArrivalOn = true;
+  screen.hasRadio = true;
+  setSetting('switchBoardsAtGyms', DEFAULT_SETTINGS.switchBoardsAtGyms);
   screen.showPreview = false;
   screen.applyPreset.mockClear();
   screen.lastModel = null;
   screen.lightingSections = [];
   setSetting('moonboardGridLabels', DEFAULT_SETTINGS.moonboardGridLabels);
   setSetting('gpuAcceleration', DEFAULT_SETTINGS.gpuAcceleration);
+});
+
+describe('BoardLookScreen switching boards at another gym', () => {
+  const gymToggle = () => {
+    const row = screen.lastModel?.sections.find(({ key }) => key === 'gymArrival')?.rows[0];
+    return row?.kind === 'toggle' ? row : undefined;
+  };
+
+  it('is on until they turn it off', () => {
+    render(<BoardLookScreen />);
+    expect(gymToggle()?.value).toBe(true);
+    act(() => gymToggle()?.onValueChange(false));
+    expect(getSetting('switchBoardsAtGyms')).toBe(false);
+    expect(gymToggle()?.value).toBe(false);
+  });
+
+  it.each([
+    ['gym arrival is switched off', () => (screen.gymArrivalOn = false)],
+    ['this device has no radio for boards', () => (screen.hasRadio = false)],
+  ])('is not offered when %s', (_why, change) => {
+    change();
+    render(<BoardLookScreen />);
+    expect(gymToggle()).toBeUndefined();
+  });
 });
 
 describe('BoardLookScreen MoonBoard grid labels', () => {

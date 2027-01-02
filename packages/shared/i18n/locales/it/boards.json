@@ -996,6 +996,17 @@
       "updateError": "Impossibile cambiare “Aiuta ad addestrare il riconoscimento delle prese”. Riprova.",
       "loadError": "Impossibile caricare “Aiuta ad addestrare il riconoscimento delle prese”. Chiudi questa schermata e riaprila."
     },
+    "gymArrival": {
+      "youAreAt": "Sei qui",
+      "youAreAtPlace": "Sei qui: {{place}}",
+      "whichBoard": "Quale pannello?",
+      "switch": "Cambia",
+      "switchTo": "Passa a {{board}}",
+      "dismiss": "Resta sul mio pannello",
+      "switched": "Ora sei su {{board}}",
+      "switchedAt": "Ora sei su {{board}}, {{gym}}",
+      "undoTo": "Annulla e torna a {{board}}"
+    },
     "friendBoards": {
       "shelfTitle": "Pannelli degli amici",
       "seeAll": "Vedi tutti",

@@ -28,6 +28,8 @@ export type HomeActionTileProps = {
   isLive?: boolean;
   /** The one filled button on Home. */
   filled?: boolean;
+  /** Still the way to climb, but something above it is filled now. */
+  tonal?: boolean;
   accessibilityLabel: string;
   accessibilityHint?: string;
   onPress: () => void;
@@ -44,6 +46,7 @@ export const HomeActionTile = memo(function HomeActionTile({
   detail,
   isLive = false,
   filled = false,
+  tonal = false,
   accessibilityLabel,
   accessibilityHint,
   onPress,
@@ -58,7 +61,16 @@ export const HomeActionTile = memo(function HomeActionTile({
     footnote: sizeOf('footnote'),
   });
   const detailWidth = Math.max(0, textWidth - (isLive ? DOT_SIZE + spacing[1] : 0));
-  const color = filled ? brandColors.onPrimary : systemColors.label;
+  const wash = withAlpha(brandColors.primaryFill, WASH);
+  const resolveColors = () => {
+    if (filled) {
+      return { label: brandColors.onPrimary, tile: brandColors.primaryFill };
+    }
+    return tonal
+      ? { label: brandColors.primaryStrong, tile: wash }
+      : { label: systemColors.label, tile: systemColors.secondaryBackground };
+  };
+  const { label: color, tile: tileColor } = resolveColors();
   const handlePress = useCallback(() => {
     hapticLight();
     onPress();
@@ -70,15 +82,10 @@ export const HomeActionTile = memo(function HomeActionTile({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
-      style={[styles.tile, { backgroundColor: filled ? brandColors.primaryFill : systemColors.secondaryBackground }]}
+      style={[styles.tile, { backgroundColor: tileColor }]}
       testID={testID}
     >
-      <View
-        style={[
-          styles.art,
-          { width: artWidth, backgroundColor: filled ? DARKER_FILL : withAlpha(brandColors.primaryFill, WASH) },
-        ]}
-      >
+      <View style={[styles.art, { width: artWidth, backgroundColor: filled ? DARKER_FILL : wash }]}>
         <Icon
           name={icon}
           size={24}

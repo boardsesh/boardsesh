@@ -17,6 +17,7 @@ vi.mock('../../../../src/components/navigation/NativeTabletContent', () => ({
   NativeTabletContent: ({ children }: { children?: ReactNode }) => children,
 }));
 
+vi.mock('../../../../src/components/home/board-switcher/HomeBoardSwitcher', () => ({ HomeBoardSwitcher: () => null }));
 vi.mock('../../../../src/hooks/use-native-root-header', () => ({ useNativeRootHeader: () => false }));
 vi.mock('react-native', () => ({
   Platform: {

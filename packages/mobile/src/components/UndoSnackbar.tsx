@@ -23,6 +23,8 @@ export type UndoSnackbarProps = {
   onDismiss: () => void;
   onUndo: () => void;
   duration: number;
+  /** How many lines the glass message may take. Paper's wraps as it needs. */
+  messageLines?: number;
   /** Distance from the bottom of the snackbar's container. */
   bottom: number;
   /**
@@ -141,6 +143,7 @@ function UndoSnackbarGlass({
   onDismiss,
   onUndo,
   duration,
+  messageLines = 1,
   bottom,
   undoRef,
 }: UndoSnackbarBodyProps) {
@@ -164,7 +167,7 @@ function UndoSnackbarGlass({
           style={[styles.snackbar, { bottom, backgroundColor: systemColors.secondaryBackground }]}
           accessibilityRole="alert"
         >
-          <Text variant="subheadline" color={systemColors.label} style={styles.message} numberOfLines={1}>
+          <Text variant="subheadline" color={systemColors.label} style={styles.message} numberOfLines={messageLines}>
             {message}
           </Text>
           <PressableSurface

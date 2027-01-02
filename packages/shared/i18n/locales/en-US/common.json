@@ -279,6 +279,10 @@
           "gridLabels": "Grid letters and numbers",
           "footer": "Shows A to K and the row numbers around the board, so you can call holds like F5."
         },
+        "gymArrival": {
+          "title": "Switch boards when I'm at another gym",
+          "footer": "Opening Climbs puts you on that gym's board. Off, Home only tells you where you are."
+        },
         "gpuAcceleration": {
           "title": "GPU acceleration",
           "description": "Draws lit holds with your phone's graphics chip. Turn off if the board flickers or stutters."

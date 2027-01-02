@@ -1,16 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { gymArrivalDismissed, gymArrivalSwitched } from '@boardsesh/analytics';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useIsBoardConfigVisible } from '../../../hooks/use-board-visibility';
-import { getStoredBoardAngles } from '../../../lib/boards/board-angle-store';
+import { track } from '../../../lib/analytics';
 import { deriveLocalOnly, pickerNoticeKey, type PickerNoticeKey } from '../../../lib/boards/local-only';
 import { useBoardShortcutNavigation } from '../../../lib/boards/use-board-shortcut-navigation';
 import { useSwitchBoard } from '../../../lib/boards/use-switch-board';
 import { useConnectivity } from '../../../lib/connectivity/use-connectivity';
-import { reportError } from '../../../lib/error-reporting';
 import { useGymBoards } from '../../../lib/graphql/hooks/use-gym-boards';
 import { useMyBoards } from '../../../lib/graphql/hooks/use-my-boards';
+import { dismissArrival, noteExplicitBoardPick } from '../../../lib/gym-arrival/arrival-store';
 import { hapticSelection } from '../../../lib/haptics';
 import { openSignIn } from '../../../lib/routing/open-sign-in';
 import { useDownloadedScopeKeys } from '../../../offline/use-downloaded-scope-keys';
@@ -20,8 +21,14 @@ import { useQueueSessionControls } from '../../../providers/queue-provider';
 import { useToast } from '../../../providers/toast-provider';
 import { useOfflineBoards } from '../../../settings/offline-boards';
 import { offlineBoardRows } from '../../board-discovery/offline-board-items';
-import { closeHomeBoardSwitcher, getHomeBoardSwitcher, settleHomeBoardSwitcher } from './home-board-switcher-store';
+import {
+  closeHomeBoardSwitcher,
+  getHomeBoardSwitcher,
+  settleHomeBoardSwitcher,
+  type SwitcherQuestion,
+} from './home-board-switcher-store';
 import { homeSwitcherBoards } from './home-switcher-boards';
+import { useRememberedAngles } from './use-remembered-angles';
 
 /** What the sheet says under the boards, when they are not all of it. */
 export type SwitcherNote =
@@ -30,23 +37,6 @@ export type SwitcherNote =
   | { kind: 'downloaded'; notice: PickerNoticeKey };
 
 const NO_BOARDS: readonly UserBoard[] = [];
-const NO_ANGLES: Readonly<Record<string, number>> = {};
-
-function useRememberedAngles(): Readonly<Record<string, number>> {
-  const [angles, setAngles] = useState(NO_ANGLES);
-  useEffect(() => {
-    let isMounted = true;
-    getStoredBoardAngles().then((stored) => {
-      if (isMounted) {
-        setAngles(stored);
-      }
-    }, reportError);
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-  return angles;
-}
 
 /** The climber's own boards, or the ones on this phone when the list can't be had. */
 function useOwnBoards() {
@@ -86,12 +76,18 @@ function useOwnBoards() {
   };
 }
 
-/** The boards in the sheet under Home's pill, and what each tap does. */
-export function useHomeBoardSwitcher(anchor: UserBoard) {
+/**
+ * The boards in the sheet under Home's pill, and what each tap does. With a `question` the climber was on the
+ * way to Climbs, so a pick goes on there, and closing the sheet without one is a no for the visit.
+ */
+export function useHomeBoardSwitcher(anchor: UserBoard, question: SwitcherQuestion | null = null) {
   const router = useRouter();
   const { t } = useTranslation('session');
   const { showToast } = useToast();
-  const { boardQuery, openBoardSwitcher: openPicker } = useBoardShortcutNavigation('/(tabs)/home', true);
+  const { boardQuery, openBoardSwitcher: openPicker } = useBoardShortcutNavigation(
+    question ? '/(tabs)/climbs' : '/(tabs)/home',
+    true,
+  );
   const pickedBoard = boardQuery.data ?? null;
   const own = useOwnBoards();
   const rememberedAngles = useRememberedAngles();
@@ -99,7 +95,9 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
   const bluetooth = useOptionalBluetoothContext();
 
   // A cold start can read a trimmed copy of the board, without its gym.
-  const gymUuid = anchor.gymUuid ?? own.boards.find(({ uuid }) => uuid === anchor.uuid)?.gymUuid ?? null;
+  const anchorGymUuid = anchor.gymUuid ?? own.boards.find(({ uuid }) => uuid === anchor.uuid)?.gymUuid ?? null;
+  const found = question?.arrival ?? null;
+  const gymUuid = found ? found.place.gymUuid : anchorGymUuid;
   const { data: gymBoards, isLoading: isGymLoading } = useGymBoards(gymUuid);
 
   // Home can work the board out before they picked one. Then it is the one they're on, and a tap picks it.
@@ -115,8 +113,9 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
         isGymLoading,
         ownBoards: own.boards,
         rememberedAngles,
+        matches: found && { gymName: found.place.gymName, boards: found.boards },
       }),
-    [anchor, currentUuid, currentAngle, gymBoards, isGymLoading, own.boards, rememberedAngles],
+    [anchor, currentUuid, currentAngle, gymBoards, isGymLoading, own.boards, rememberedAngles, found],
   );
 
   const resolveNote = (): SwitcherNote | null => {
@@ -149,6 +148,29 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
       [showToast, t],
     ),
   });
+
+  // A screen that opens over a closing sheet can hang iOS, so it waits until the sheet is gone.
+  const afterClose = useRef<(() => void) | null>(null);
+  const closeThen = useCallback((go: () => void) => {
+    afterClose.current = go;
+    closeHomeBoardSwitcher();
+  }, []);
+  const closeAfterPick = useCallback(
+    (board: UserBoard) => {
+      if (found === null) {
+        closeHomeBoardSwitcher();
+        return;
+      }
+      if (found.boards.some(({ uuid }) => uuid === board.uuid)) {
+        const event = gymArrivalSwitched({ evidence: found.evidence, surface: 'sheet' });
+        track(event.name, event.properties);
+      }
+      // Where they were going. From the sheet on Climbs itself this changes nothing.
+      closeThen(() => router.navigate('/(tabs)/climbs'));
+    },
+    [found, closeThen, router],
+  );
+
   const isSwitching = useRef(false);
   const selectBoard = useCallback(
     async (board: UserBoard) => {
@@ -157,28 +179,33 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
       }
       if (pickedBoard?.uuid === board.uuid) {
         hapticSelection();
-        closeHomeBoardSwitcher();
+        // Staying on it is a pick too: no more card and no switch at this gym.
+        noteExplicitBoardPick(board);
+        closeAfterPick(board);
         return;
       }
       isSwitching.current = true;
       setFailedBoardName(null);
       try {
         if ((await switchBoard(board, pickedBoard)) === 'switched') {
-          closeHomeBoardSwitcher();
+          closeAfterPick(board);
         }
       } finally {
         isSwitching.current = false;
       }
     },
-    [pickedBoard, switchBoard],
+    [pickedBoard, switchBoard, closeAfterPick],
   );
 
-  // A screen that opens over a closing sheet can hang iOS, so it waits until the sheet is gone.
-  const afterClose = useRef<(() => void) | null>(null);
-  const closeThen = useCallback((go: () => void) => {
-    afterClose.current = go;
+  const onClose = useCallback(() => {
+    // The sheet also says so as a pick or the way to all boards closes it.
+    if (found !== null && getHomeBoardSwitcher().phase === 'open') {
+      dismissArrival();
+      const event = gymArrivalDismissed({ evidence: found.evidence, surface: 'sheet' });
+      track(event.name, event.properties);
+    }
     closeHomeBoardSwitcher();
-  }, []);
+  }, [found]);
   const onFullyDismissed = useCallback(() => {
     const go = afterClose.current;
     afterClose.current = null;
@@ -194,7 +221,8 @@ export function useHomeBoardSwitcher(anchor: UserBoard) {
     note: resolveNote(),
     error: failedBoardName && t('mobile.boardPresence.gymWalls.switchFailed', { board: failedBoardName }),
     onSelect: useCallback((board: UserBoard) => void selectBoard(board), [selectBoard]),
-    onClose: closeHomeBoardSwitcher,
+    isAsking: found !== null,
+    onClose,
     onOpenPicker: useCallback(() => closeThen(openPicker), [closeThen, openPicker]),
     onSignIn: useCallback(() => closeThen(() => openSignIn(router, 'root')), [closeThen, router]),
     onRetry: useCallback(() => void refetch(), [refetch]),

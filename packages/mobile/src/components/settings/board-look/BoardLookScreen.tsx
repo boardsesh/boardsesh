@@ -28,6 +28,8 @@ import {
 } from '../../../lib/board-render/board-look-suggestion-dismissals';
 import { buildBoardLookModel } from './board-look-model';
 import { useSprayWallsUseOwnLookSetting } from '../../../lib/spray-wall-look-preference';
+import { canScanForBoards } from '../../../lib/ble/read-silent-scan-permission';
+import { useGymArrivalEnabled } from '../../../lib/gym-arrival/gym-arrival-flags';
 import { hapticSelection } from '../../../lib/haptics';
 import { withSettingTracking } from '../../../lib/settings-analytics';
 import { useBoardLightingSections } from '../board-lighting/use-board-lighting-sections';
@@ -110,6 +112,23 @@ export function BoardLookScreen({ leadWithLighting = false }: { leadWithLighting
           }
         : null,
     [gpuAccelerationOffered, gpuAccelerationEnabled, setGpuAccelerationEnabled],
+  );
+
+  // Hidden where nothing looks for boards: gym arrival is switched off, or there is no radio.
+  const gymArrivalOffered = useGymArrivalEnabled() && canScanForBoards();
+  const [switchesAtGyms, setSwitchesAtGyms] = useSetting('switchBoardsAtGyms');
+  const gymArrival = useMemo(
+    () =>
+      gymArrivalOffered
+        ? {
+            enabled: switchesAtGyms,
+            onChange: (enabled: boolean) => {
+              hapticSelection();
+              setSwitchesAtGyms(enabled);
+            },
+          }
+        : null,
+    [gymArrivalOffered, switchesAtGyms, setSwitchesAtGyms],
   );
 
   // Start fully dismissed, so a banner can never flash in during hydration and
@@ -213,6 +232,7 @@ export function BoardLookScreen({ leadWithLighting = false }: { leadWithLighting
           sprayWalls,
           moonboardGridLabels,
           gpuAcceleration,
+          gymArrival,
           lightingSections,
           leadWithLighting,
         }),
@@ -232,6 +252,7 @@ export function BoardLookScreen({ leadWithLighting = false }: { leadWithLighting
       sprayWalls,
       moonboardGridLabels,
       gpuAcceleration,
+      gymArrival,
       lightingSections,
       leadWithLighting,
     ],

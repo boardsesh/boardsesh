@@ -93,6 +93,20 @@ describe('a board heard by its serial', () => {
 });
 
 describe('a position that never comes', () => {
+  it('counts as none after 8 seconds too when the phone never says whether location is allowed', async () => {
+    slowPosition();
+    location.getForegroundPermissionsAsync.mockImplementation(() => new Promise(() => {}));
+    await open();
+    hearBox(MOONBOARD_BOX);
+    hear('222');
+    await wait(TO_FIRST_ANSWER_MS);
+    await wait(POSITION_TIMEOUT_MS - 1_000);
+    expect(found()).toMatchObject({ settled: false });
+    await wait(1_000);
+    expect(found()).toMatchObject({ outcome: 'switch', evidence: 'serial', settled: true });
+    expect(location.getCurrentPositionAsync).not.toHaveBeenCalled();
+  });
+
   it('counts as none after 8 seconds, and is ignored when it comes after all', async () => {
     const arrive = slowPosition();
     await open();

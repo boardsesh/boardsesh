@@ -1,8 +1,8 @@
 // What the app last found on opening, the visit it belongs to, and the switches
 // the climber undid. One writer: ArrivalRuntime (use-arrival-scan.ts). The card,
-// the switch and Undo read it and call `dismissArrival` or `noteArrivalUndone`,
-// and every screen where a climber picks a board calls `noteExplicitBoardPick`.
-// Nothing here changes a board.
+// the switch and Undo read it and call `dismissArrival`, `noteArrivalSwitched` or
+// `noteArrivalUndone`, and every screen where a climber picks a board calls
+// `noteExplicitBoardPick`. Nothing here changes a board (that is apply-arrival.ts).
 //
 // All of it belongs to one account. Whoever reads says for whom, and gets
 // nothing of anybody else's. A sign-out closes the store, since it can overtake a
@@ -66,6 +66,7 @@ let openFor: string | null = null;
 // The credential that sign-out left behind. Null while no sign-out holds the store closed.
 let closedAtCredential: number | null = null;
 let pickedThisOpening = false;
+let opening = 0;
 const listeners = new Set<() => void>();
 
 function getStorage(): ArrivalStorage | null {
@@ -94,7 +95,7 @@ function readRecord(): ArrivalRecord | null {
 /** This climber's record, or an empty one: another account's is never carried on. */
 function recordOf(userId: string): ArrivalRecord {
   const kept = readRecord();
-  return kept?.userId === userId ? kept : { userId, visit: null, undone: NOTHING_UNDONE };
+  return kept?.userId === userId ? kept : { userId, visit: null, undone: NOTHING_UNDONE, boundBoardUuid: null };
 }
 
 function writeRecord(next: ArrivalRecord | null): void {
@@ -170,13 +171,28 @@ export function getUndoneSwitches(userId: string | null): readonly UndonePair[] 
   return userId === null ? NOTHING_UNDONE : recordOf(userId).undone;
 }
 
+/** A switch here put this climber on this board, and they have not picked one since. */
+export function isBoundByArrival(userId: string | null, boardUuid: string | null): boolean {
+  return userId !== null && boardUuid !== null && recordOf(userId).boundBoardUuid === boardUuid;
+}
+
+/** Changes each time the app opens, for what is counted once an opening. */
+export const arrivalOpening = (): number => opening;
+
 /** The climber picked a board themselves since the app opened. */
 export function hasPickedThisOpening(): boolean {
   return pickedThisOpening;
 }
 
-const boardIdsOf = (found: Finding): string =>
-  (found.outcome === 'switch' ? [found.board] : found.boards).map((board) => board.uuid).join(',');
+/** The boards a finding is about, the likeliest first. */
+export const arrivalBoards = (found: Finding): readonly UserBoard[] =>
+  found.outcome === 'switch' ? [found.board] : found.boards;
+
+/** Which boards, as one key. */
+export const arrivalBoardIds = (found: Finding): string =>
+  arrivalBoards(found)
+    .map((board) => board.uuid)
+    .join(',');
 
 const isSameArrival = (first: Arrival, second: Arrival): boolean =>
   first.userId === second.userId &&
@@ -185,7 +201,7 @@ const isSameArrival = (first: Arrival, second: Arrival): boolean =>
   first.outcome === second.outcome &&
   first.evidence === second.evidence &&
   first.place.gymUuid === second.place.gymUuid &&
-  boardIdsOf(first) === boardIdsOf(second);
+  arrivalBoardIds(first) === arrivalBoardIds(second);
 
 /** ArrivalRuntime only, on mount: this climber is signed in, and what is found from now on is theirs. */
 export function openArrivalsFor(userId: string): void {
@@ -272,6 +288,7 @@ export function withdrawArrival(): void {
  * climber may have moved meanwhile.
  */
 export function beginArrivalOpening(nowMs: number = Date.now()): void {
+  opening += 1;
   pickedThisOpening = false;
   if (arrival !== null && !isFresh(arrival, nowMs)) {
     setArrival(null);
@@ -297,14 +314,29 @@ export function dismissArrival(nowMs: number = Date.now()): void {
   silenceVisit('dismissed', nowMs);
 }
 
+/** The board just changed to what was found. The finding has done its work, and the board is not their own pick. */
+export function noteArrivalSwitched({ userId, board }: { userId: string; board: Pick<UserBoard, 'uuid'> }): void {
+  if (openFor !== userId) {
+    return;
+  }
+  writeRecord({ ...recordOf(userId), boundBoardUuid: board.uuid });
+  setArrival(null);
+}
+
 /**
  * Undo after the app switched. Two things: this visit gets no more card and no
  * switch, and from the next one on this board at this gym gets a card at most,
  * until the climber picks it there themselves. Pass what the switch was made
- * from: by now the store has let the finding go.
+ * from: by now the store has let the finding go. `boundBefore` is the board they go
+ * back to, when a switch had put them on that one too.
  */
 export function noteArrivalUndone(
-  { userId, place, board }: { userId: string; place: ArrivalPlace; board: Pick<UserBoard, 'uuid'> },
+  {
+    userId,
+    place,
+    board,
+    boundBefore = null,
+  }: { userId: string; place: ArrivalPlace; board: Pick<UserBoard, 'uuid'>; boundBefore?: string | null },
   nowMs: number = Date.now(),
 ): void {
   if (openFor !== userId) {
@@ -316,6 +348,7 @@ export function noteArrivalUndone(
     visit: { ...visitAfterDetection(kept.visit, place, nowMs), silencedBy: 'dismissed' },
     undone:
       place.gymUuid === null ? kept.undone : withUndone(kept.undone, { gymUuid: place.gymUuid, boardUuid: board.uuid }),
+    boundBoardUuid: boundBefore,
   });
   setArrival(null);
 }
@@ -331,8 +364,8 @@ export function noteExplicitBoardPick(board: Pick<UserBoard, 'uuid' | 'gymUuid'>
   const kept = readRecord();
   if (kept !== null) {
     const undone = withoutPicked(kept.undone, board);
-    if (undone !== kept.undone) {
-      writeRecord({ ...kept, undone });
+    if (undone !== kept.undone || kept.boundBoardUuid !== null) {
+      writeRecord({ ...kept, undone, boundBoardUuid: null });
     }
   }
   silenceVisit('picked', nowMs);

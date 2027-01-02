@@ -18,7 +18,7 @@ import { borderRadius, spacing } from '../../theme/tokens';
 import { useSprayWallArchiveState } from '../../lib/spray/use-spray-wall-archive';
 import { formatSprayArchiveDate } from '../../lib/spray/spray-archive-date';
 import { useOpenSprayWall } from '../../lib/spray/use-open-spray-wall';
-import { useSetActiveBoard } from '../../lib/graphql/use-active-board';
+import { usePickActiveBoard } from '../../lib/boards/use-pick-active-board';
 
 type SprayWallArchivedBannerProps = {
   boardName: string | null | undefined;
@@ -53,7 +53,7 @@ const ArchivedNotice = memo(function ArchivedNotice({
 }) {
   const { t, i18n } = useTranslation('boards');
   const { systemColors } = useTheme();
-  const setActiveBoard = useSetActiveBoard();
+  const setActiveBoard = usePickActiveBoard();
   const openSprayWall = useOpenSprayWall(setActiveBoard);
   const switchToReplacement = useCallback(() => {
     if (replacedByWallUuid) {

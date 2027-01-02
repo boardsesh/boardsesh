@@ -27,6 +27,23 @@ export const world = {
   lookup: { boards: [], failed: false } as Lookup,
   /** Every set of serials asked about, with the options it was asked with. */
   lookups: [] as { serials: string[]; options: unknown }[],
+  /** The route in sight. Home, unless a test goes somewhere. */
+  segments: ['(tabs)'] as readonly string[],
+  screenReader: false,
+  switchesByItself: true,
+  /** A board pick or a session join on its way, and how many there have been. */
+  hasPendingWrite: false,
+  writeGeneration: 0,
+};
+
+/** The board write, as `useSetActiveBoard` does it: the guard is asked again before the change shows. */
+export const boards = {
+  set: vi.fn<(board: UserBoard, isStillAllowed: () => boolean) => Promise<boolean>>(),
+  /** What is kept of the climber's angles. Holds the switch open until it answers. */
+  angleOf: vi.fn<(board: UserBoard) => Promise<number>>(),
+  openSheet: vi.fn(),
+  /** What the Undo bar was last given. */
+  undo: async (): Promise<boolean> => false,
 };
 
 type Position = { coords: { latitude: number; longitude: number; accuracy: number | null }; timestamp: number };
@@ -78,8 +95,22 @@ export function resetWorld(overrides: Partial<typeof world>): void {
     recognizedDevices: [],
     lookup: { boards: [], failed: false },
     lookups: [],
+    segments: ['(tabs)'],
+    screenReader: false,
+    switchesByItself: true,
+    hasPendingWrite: false,
+    writeGeneration: 0,
     ...overrides,
   });
+  boards.set.mockReset().mockImplementation(async (board, isStillAllowed) => {
+    if (!isStillAllowed()) {
+      return false;
+    }
+    world.activeBoard = board;
+    return true;
+  });
+  boards.angleOf.mockReset().mockImplementation(async ({ angle }) => angle);
+  boards.openSheet.mockReset();
   appState.currentState = 'active';
   radio.state.mockReset().mockResolvedValue('PoweredOn');
   radio.startDeviceScan.mockReset();

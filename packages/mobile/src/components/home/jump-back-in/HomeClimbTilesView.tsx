@@ -16,6 +16,8 @@ export type HomeClimbTilesViewProps = {
   onStartSession: () => void;
   onOpenSession: () => void;
   onRetry: () => void;
+  /** The gym arrival card is up, and its Switch is the filled button. */
+  isClimbTonal?: boolean;
   /** The text size the columns follow. The system's, unless a story says otherwise. */
   fontScale?: number;
 };
@@ -31,6 +33,7 @@ export const HomeClimbTilesView = memo(function HomeClimbTilesView({
   onStartSession,
   onOpenSession,
   onRetry,
+  isClimbTonal = false,
   fontScale,
 }: HomeClimbTilesViewProps) {
   const { t } = useTranslation('feed');
@@ -50,7 +53,8 @@ export const HomeClimbTilesView = memo(function HomeClimbTilesView({
           key: 'climb',
           element: (
             <HomeActionTile
-              filled
+              filled={!isClimbTonal}
+              tonal={isClimbTonal}
               icon="play.fill"
               title={climbTitle}
               accessibilityLabel={climbTitle}
