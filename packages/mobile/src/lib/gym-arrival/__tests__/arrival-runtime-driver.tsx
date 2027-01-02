@@ -37,6 +37,15 @@ vi.mock('../../ble/ble-manager', async () => {
   return { getBleManager: () => radio };
 });
 vi.mock('../../../../modules/live-activity/src/index', () => ({ boardBleNative: null, sessionPresenceNative: null }));
+vi.mock('../../../../modules/wifi-join/src/guest', async () => {
+  const { wifiNetwork } = await import('./arrival-runtime-harness');
+  return {
+    currentNetworkAmong: async (ssids: readonly string[]) => {
+      wifiNetwork.read(ssids);
+      return ssids.find((ssid) => ssid === wifiNetwork.name) ?? null;
+    },
+  };
+});
 vi.mock('../../analytics', async () => {
   const { track } = await import('./arrival-runtime-harness');
   return { track, capture: track };
@@ -70,6 +79,14 @@ vi.mock('../../graphql/hooks', async () => {
         fetchStatus: 'idle',
         isLoading: boards === undefined && !failed,
       };
+    },
+    useGym: (gymUuid: string | null) => {
+      const answer = gymUuid === null ? undefined : world.gyms[gymUuid];
+      return { data: answer?.gym, isLoading: answer !== undefined && answer.gym === undefined };
+    },
+    useGymBoards: (gymUuid: string | null) => {
+      const answer = gymUuid === null ? undefined : world.gyms[gymUuid];
+      return { data: answer?.boards, isPlaceholderData: answer?.isPlaceholder === true };
     },
   };
 });
@@ -151,6 +168,7 @@ vi.mock('../../schedule-idle-task', () => ({
 
 import { ArrivalRuntime } from '../ArrivalRuntime';
 import { getArrival, resetArrivalStoreForTests } from '../arrival-store';
+import { resetGymWifiMemoryForTests } from '../gym-wifi-memory';
 import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, releaseBleScan } from '../../ble/ble-scan-slot';
@@ -222,6 +240,7 @@ export function setUpArrivalRuntimeWorld(): void {
     resetWorld({ activeBoard: mine, myBoards: [mine], lookup: { boards: [boardAtB], failed: false } });
     resetArrivalStoreForTests(null);
     queryClient = new QueryClient();
+    resetGymWifiMemoryForTests(null);
     resetRecentBoardScansForTests();
     const owner = currentBleScanOwner();
     if (owner) {

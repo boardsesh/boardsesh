@@ -1,0 +1,80 @@
+// Getting a climber onto their gym's guest Wi-Fi (docs/product/gym-arrival.md).
+// Shows nothing itself. The name and the password pass through and are never
+// logged, reported or sent.
+
+import * as Clipboard from 'expo-clipboard';
+import { Linking, Platform } from 'react-native';
+import {
+  canReadCurrentNetwork,
+  joinGuest,
+  type GuestJoinResult,
+  type GuestNetwork,
+} from '../../../modules/wifi-join/src/guest';
+import { rememberGymWifi } from '../gym-arrival/gym-wifi-memory';
+import { openAppSettings } from '../open-app-settings';
+import { getCredentialGeneration } from '../privacy/privacy-cache';
+
+export { canJoinGuest, type GuestJoinResult } from '../../../modules/wifi-join/src/guest';
+
+/**
+ * Joins a gym's guest Wi-Fi and, on an iPhone, remembers which gym it is at, so the
+ * app knows the gym by it next time. On `unsupported`, and on `failed`, offer
+ * `copyPasswordAndOpenWifiSettings`. Never rejects.
+ */
+export async function joinGymWifi({
+  userId,
+  gymUuid,
+  ssid,
+  passphrase,
+}: GuestNetwork & {
+  /** Who is signed in (`useViewerUserId()`). */
+  userId: string;
+  gymUuid: string;
+}): Promise<GuestJoinResult> {
+  const credentialGeneration = getCredentialGeneration();
+  const result = await joinGuest({ ssid, passphrase });
+  const isOnIt = (result.outcome === 'joined' || result.outcome === 'already-joined') && result.confirmed;
+  if (isOnIt && canReadCurrentNetwork()) {
+    rememberGymWifi({ userId, ssid, gymUuid }, credentialGeneration);
+  }
+  return result;
+}
+
+export type WifiSettingsHandOff = {
+  /** False when the clipboard refused, and when there is no password to copy. */
+  copied: boolean;
+  /**
+   * What opened. iOS has no way to its Wi-Fi page that an app may use, so the
+   * climber lands on Boardsesh's own page in Settings and goes back from there.
+   */
+  opened: 'wifi-settings' | 'app-settings' | null;
+};
+
+/**
+ * For a phone that can't join through the app: copies the password, then opens the
+ * settings. Android 13 and later keep a copy marked sensitive out of the clipboard
+ * preview, and an iPhone keeps it off the climber's other devices. An app build whose
+ * clipboard can do neither copies it all the same. Never rejects.
+ */
+export async function copyPasswordAndOpenWifiSettings(passphrase?: string): Promise<WifiSettingsHandOff> {
+  let copied = false;
+  if (passphrase) {
+    try {
+      copied = await Clipboard.setStringAsync(passphrase, {
+        android: { isSensitive: true },
+        ios: { localOnly: true },
+      });
+    } catch {
+      // The password is on screen too.
+    }
+  }
+  if (Platform.OS === 'android') {
+    try {
+      await Linking.sendIntent('android.settings.WIFI_SETTINGS');
+      return { copied, opened: 'wifi-settings' };
+    } catch {
+      // The app's own page is in the same Settings app.
+    }
+  }
+  return { copied, opened: (await openAppSettings()) ? 'app-settings' : null };
+}

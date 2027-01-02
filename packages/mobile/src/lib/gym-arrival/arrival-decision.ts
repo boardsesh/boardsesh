@@ -6,7 +6,7 @@
 // Climbs any other way, does when the card is ignored: change to the board, or
 // ask which one. `card` never leads to either.
 //
-// Wi-Fi evidence has a place here but nothing supplies it yet.
+// Wi-Fi is evidence on an iPhone only (gym-wifi-memory.ts).
 
 import type { GymArrivalEvidence } from '@boardsesh/analytics';
 import type { BoardName, UserBoard } from '@boardsesh/shared-schema';

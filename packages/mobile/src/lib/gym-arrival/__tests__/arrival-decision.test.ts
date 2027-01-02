@@ -304,6 +304,31 @@ describe('the gym’s Wi-Fi', () => {
       board: moonAtB,
     });
   });
+
+  it('gives way to a board heard at another gym', () => {
+    const boardAtC = testBoard('c1', { gymUuid: 'gym-c', gymName: 'Charlie', latitude: 51.53, longitude: -0.1 });
+    expect(decide({ wifi: gymB(boardAtB), heard: [heardBoard(boardAtC)] })).toMatchObject({
+      outcome: 'switch',
+      board: boardAtC,
+      evidence: 'serial',
+    });
+  });
+
+  it.each([
+    ['a duplicate listing of the active board’s gym', { wifi: { ...GYM_A_DUPLICATE, boards: [boardAtB] } }],
+    ['a switch undone there', { wifi: gymB(boardAtB), undone: [{ gymUuid: 'gym-b', boardUuid: 'b1' }] }],
+    ['a list already in use', { wifi: gymB(boardAtB), climbsListTouched: true }],
+  ] satisfies [string, Overrides][])('gives a card at most for %s', (_name, overrides) => {
+    expect(decide(overrides)).toMatchObject({ outcome: 'card', boards: [boardAtB], evidence: 'wifi' });
+  });
+
+  it('says only where the climber is, at a gym with no boards they may see', () => {
+    expect(decide({ wifi: gymB() })).toMatchObject({
+      outcome: 'none',
+      reason: 'nothing_found',
+      place: { gymUuid: 'gym-b' },
+    });
+  });
 });
 
 describe('a private board’s stub: nothing', () => {

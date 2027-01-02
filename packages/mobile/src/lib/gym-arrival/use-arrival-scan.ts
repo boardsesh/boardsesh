@@ -15,6 +15,8 @@
 //   - It ends as soon as it hears the climber's own board.
 //   - A box with no serial, or no board named at all, also reads the position once
 //     (use-arrival-gps.ts). A serial's answer never waits for it.
+//   - On an iPhone it also asks which known gym Wi-Fi the phone is on
+//     (use-arrival-wifi.ts). A serial's answer never waits for it.
 //   - What it finds early is a guess: `settled` says when the scan has listened for
 //     5 seconds and every box heard is looked up, and nothing may act before that.
 //   - Unmounting (sign-out, another account, a kill switch) takes the finding down.
@@ -56,6 +58,7 @@ import {
 import { useArrivalGps } from './use-arrival-gps';
 import { useAppOpening, useArrivalLink, useArrivalSession } from './use-arrival-gates';
 import { useArrivalLookup } from './use-arrival-lookup';
+import { useArrivalWifi } from './use-arrival-wifi';
 
 /** How long after the first box heard the scan waits for a closer or a better answer. */
 export const FIRST_ANSWER_HOLD_MS = 2_000;
@@ -184,10 +187,18 @@ export function useArrivalScan(userId: string): void {
     [isActiveBoardHeard, activeBoard, rows],
   );
 
-  const isListeningToBoxes = isCurrentRun && isScanning && devices.length > 0;
+  const { wifi, isUnknown: isWifiUnknown } = useArrivalWifi({
+    userId,
+    opening,
+    enabled: isCurrentRun && mayListen && !isActiveBoardHeard,
+    knownBoards,
+  });
+
+  // A gym known by its Wi-Fi counts as a first box: its boards may say no serial.
+  const hasFirstSign = isCurrentRun && isScanning && (devices.length > 0 || wifi !== null);
   const [holdIsOver, setHoldIsOver] = useState(false);
   useEffect(() => {
-    if (!isListeningToBoxes) {
+    if (!hasFirstSign) {
       return;
     }
     const timer = setTimeout(() => setHoldIsOver(true), FIRST_ANSWER_HOLD_MS);
@@ -195,7 +206,7 @@ export function useArrivalScan(userId: string): void {
       clearTimeout(timer);
       setHoldIsOver(false);
     };
-  }, [isListeningToBoxes]);
+  }, [hasFirstSign]);
 
   const listenedMs = run === null || run.endedAtMs === null ? 0 : run.endedAtMs - run.startedAtMs;
   // Not before the first answer is due: the climber's own board mostly speaks up
@@ -271,7 +282,7 @@ export function useArrivalScan(userId: string): void {
       link,
       activeBoard,
       activePlace: placeOfActiveBoard(activeBoard, myBoards),
-      evidence: { heard, gps, wifi: null },
+      evidence: { heard, gps, wifi },
       visit: getArrivalVisit(userId, nowMs),
       undone: getUndoneSwitches(userId),
       pickedThisOpening: hasPickedThisOpening(),
@@ -279,8 +290,9 @@ export function useArrivalScan(userId: string): void {
     });
     if (decision.outcome === 'none' && decision.reason === 'nothing_found') {
       // Silence says the climber has moved on only after a proper listen, and a
-      // lookup with no signal says nothing at all. A position may still say more.
-      if (isPositionPending || lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
+      // lookup with no signal says nothing at all. A position or the gym's Wi-Fi may
+      // still say more.
+      if (isPositionPending || isWifiUnknown || lookup === 'failed' || listenedMs < MIN_TRUSTED_LISTEN_MS) {
         return;
       }
     }
@@ -304,6 +316,8 @@ export function useArrivalScan(userId: string): void {
     heard,
     gps,
     isPositionPending,
+    wifi,
+    isWifiUnknown,
     isScanning,
     finish,
   ]);

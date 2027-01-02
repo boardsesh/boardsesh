@@ -431,10 +431,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
         'com.apple.security.application-groups': ['group.com.boardsesh.app'],
         'keychain-access-groups': ['$(AppIdentifierPrefix)group.com.boardsesh.app'],
         'aps-environment': 'production',
-        // Joining a WLED controller's own hotspot to install Bluetooth support
-        // (modules/wifi-join, #7553). The Hotspot Configuration capability must
-        // also be enabled on the com.boardsesh.app App ID in the Apple Developer
-        // portal (manual, one-time), or signing fails.
+        // Joining Wi-Fi: a WLED controller's hotspot (#7553), a gym's guest network
+        // (modules/wifi-join). The Hotspot Configuration capability must be on for
+        // the com.boardsesh.app App ID (manual, one-time), or signing fails.
         'com.apple.developer.networking.HotspotConfiguration': true,
       },
       infoPlist: {
@@ -787,6 +786,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // it sets its own distinct keys. Background cuts and pose reads each need their own iOS entitlement.
       './plugins/with-healthkit',
       ['./plugins/with-background-work', { gpu: true, inference: true }],
+      './plugins/with-wifi-info',
       // #5293 (BOARDSESH-8S): RN 0.88 removed the Scheduler invalidation flag.
       // Compile the source patch that preserves its enabled lifetime guard.
       './plugins/with-react-native-source-builds',

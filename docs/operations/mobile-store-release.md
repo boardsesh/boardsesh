@@ -115,6 +115,24 @@ regular patch check independently rejects loss or reordering of the guard.
 The Android PR gate also runs this fixture after its native unit tests, using
 the Kotlin compiler installed in the Ubuntu runner image. A missing compiler fails that step.
 
+## Access Wi-Fi Information, before the next iOS build
+
+`plugins/with-wifi-info.js` adds `com.apple.developer.networking.wifi-info` to every
+iOS build. **Signing fails until the provisioning profile has it**, so do this before
+merging the change that adds it:
+
+1. In the Apple Developer portal, open the `com.boardsesh.app` App ID and turn on
+   **Access Wi-Fi Information**. Leave **Hotspot Configuration** on.
+2. Regenerate its App Store distribution profile with the existing certificate.
+   Changing an App ID's capabilities makes its current profiles invalid.
+3. Put the new profile in the Production `IOS_APP_PROVISIONING_PROFILE_BASE64` secret.
+
+The widget and share extension profiles don't change. A device build signed on a Mac
+needs a development profile with the capability too; simulator builds need nothing.
+App Review can ask what it is for: the app joins a gym's guest Wi-Fi when the climber
+taps Join, checks that it worked, and knows the gym by it next time
+([gym arrival](../product/gym-arrival.md#the-gyms-wi-fi)).
+
 ## Embedded icon font patch
 
 The 2.8.1 patch embeds `MaterialDesignIcons.ttf` through `expo-font` on both

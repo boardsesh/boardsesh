@@ -18,6 +18,7 @@ public class WifiJoinModule: Module {
     private var subnet: UInt32?
     private var joined = false
     private let requests = HotspotRequestRegistry()
+    private let guestJoin = GuestNetworkJoin(system: HotspotGuestNetworkSystem())
 
     public func definition() -> ModuleDefinition {
         Name("WifiJoin")
@@ -113,7 +114,33 @@ public class WifiJoinModule: Module {
             return Self.hasWifiAddress(in: target)
         }
 
+        Function("canJoinGuest") { () -> Bool in true }
+
+        // A gym's guest Wi-Fi, which stays on the phone. Resolves { outcome, confirmed } and never rejects.
+        AsyncFunction("joinGuest") { (ssid: String, passphrase: String?, confirmWithinMs: Int, promise: Promise) in
+            // Adding a network takes the phone off a hotspot in use, in the middle of an install.
+            guard self.locked({ self.configuredSsid == nil }) else {
+                promise.resolve(["outcome": GuestJoinOutcome.failed.rawValue, "confirmed": false])
+                return
+            }
+            let seconds = Double(confirmWithinMs) / 1000
+            self.guestJoin.join(ssid: ssid, passphrase: passphrase, confirmWithin: seconds) { outcome in
+                promise.resolve([
+                    "outcome": outcome.rawValue,
+                    "confirmed": outcome == .joined || outcome == .alreadyJoined,
+                ])
+            }
+        }.runOnQueue(.main)
+
+        // Which of these networks the phone is on, or null. The name of any other network never reaches JS.
+        AsyncFunction("currentNetworkAmong") { (ssids: [String], promise: Promise) in
+            HotspotGuestNetworkSystem().currentNetwork { name in
+                promise.resolve(name.flatMap { ssids.contains($0) ? $0 : nil })
+            }
+        }.runOnQueue(.main)
+
         OnDestroy {
+            DispatchQueue.main.async { [guestJoin = self.guestJoin] in guestJoin.cancel() }
             self.forget(generation: nil, removeConfiguration: true)
         }
     }

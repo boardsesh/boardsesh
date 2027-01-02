@@ -116,6 +116,15 @@ jobs:
             -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
           vp exec "$RUNNER_TEMP/wifi-join-http-tests"
 
+      - name: Test guest Wi-Fi join
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/wifi-join-module-cache" \
+            packages/mobile/modules/wifi-join/ios/GuestNetworkJoin.swift \
+            packages/mobile/modules/wifi-join/ios/tests/GuestNetworkJoinTests.swift \
+            -o "$RUNNER_TEMP/wifi-join-guest-tests"
+          vp exec "$RUNNER_TEMP/wifi-join-guest-tests"
+
       - name: Test the check of how videos end
         # Compiles the scanner, the pose reading and their Swift checks (including PoseComputeTests) and runs them.
         run: vp test run --project scripts scripts/__tests__/attempt-ending-scanner.test.ts --reporter=agent
