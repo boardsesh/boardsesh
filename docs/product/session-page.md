@@ -1,0 +1,34 @@
+# The session page
+
+What `sessionDetail` adds for the page of one session in the app. Both are field resolvers in
+`packages/backend/src/graphql/resolvers/social/session-detail-page.ts`, so a client that doesn't ask pays no query.
+The app asks with `GET_SESSION_PAGE`.
+
+## Who sees which videos
+
+`SessionDetail.videos` has the newest 100 videos on the logs of the page, newest first. Each passes the same checks as
+on a session's card on Home: the audience of the log, blocks, reports and take-downs, and the switch for watching.
+
+A video says who climbed it. So there are none of a climber whom the page leaves unnamed.
+
+## Who sees the gym
+
+`SessionDetail.gymName` follows the rule for the board on somebody else's video. Everybody else sees the board and no
+gym. All of these have to hold:
+
+- The gym is public and listed. The board shows its place, and the viewer may see the board.
+- It is the board that the session is on (`board_sessions.board_id`), or the board of a `daily:board:` day. Never one
+  that came in with a log, because anybody can put a log on a session. Never one found by the name in the path,
+  because another board can have that name by now.
+- The page names its host and every climber. Next to the gym, an unnamed climber could be found.
+- No climber on it stays anonymous on boards they don't own, except the viewer. Crew members see those climbers by
+  name, and still don't get to read where it was.
+- No admin took the Spraywall down.
+
+The climbers of a session have no exception. A home wall in a private gym never names that gym, also not to its owner.
+
+A session that is over keeps its board: `updateSessionBoardPathIfChanged` changes nothing then. Otherwise a socket that
+is still open could put another gym on everybody's page.
+
+**Known and accepted:** a named climber's own video can still say where it was filmed, because that climber chose so.
+And a stranger who stays anonymous can put a log on a session, which takes the gym off its page.

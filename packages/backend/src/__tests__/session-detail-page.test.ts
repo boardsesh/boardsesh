@@ -12,6 +12,7 @@ import { db } from '../db/client';
 import { schema as executableSchema } from '../graphql/index';
 import { sessionDetailVideos } from '../graphql/resolvers/social/session-detail-page';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
+import { updateSessionBoardPathIfChanged } from '../services/room-manager/session-discovery';
 import { climbVideoLogs } from './helpers/climb-video-logs';
 import { climbVideoWorld, signedOut, switchVideosOn, viewer } from './helpers/climb-video-world';
 
@@ -276,14 +277,14 @@ describe('the gym on a session page', () => {
     await world.goUnnamed(world.people[person]);
     await expect(world.gymFor(session, signedOut())).resolves.toBeNull();
     await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
-    // Fellow members see them named, and then the gym as well.
+    // Fellow members see them named. Where they were is still for them alone to read, as on a video.
     await world.join(session, owner);
     await world.join(session, setter);
-    await expect(world.gymFor(session, viewer(stranger))).resolves.toBeNull();
     await world.join(session, member);
-    for (const mate of [insider, owner, setter, member]) {
-      await expect(world.gymFor(session, viewer(mate))).resolves.toBe(GYM);
+    for (const mate of [stranger, insider, member]) {
+      await expect(world.gymFor(session, viewer(mate))).resolves.toBeNull();
     }
+    await expect(world.gymFor(session, viewer(world.people[person]))).resolves.toBe(GYM);
   });
 
   it('is not on a page with an unnamed host', async () => {
@@ -365,11 +366,33 @@ describe('the gym on a session page', () => {
     await expect(world.gymFor(session, signedOut())).resolves.toBeNull();
   });
 
-  it('is there when the path of the session names the board', async () => {
+  it('does not come from the name in the path, which another board can have by now', async () => {
     const world = await pageWorld();
     const session = await world.addSession({ boardId: null, boardPath: `/b/${world.boardUuid}/40` });
     await world.addClip(session);
+    await expect(world.gymFor(session, signedOut())).resolves.toBeNull();
+  });
+
+  it('stays what it was once the session is over', async () => {
+    const world = await pageWorld();
+    const { owner, stranger } = world.people;
+    const session = await world.addSession({ status: 'ended', endedAt: new Date() });
+    await world.addClip(session);
+    await world.join(session, owner);
+    const [elsewhere] = await db
+      .insert(schema.gyms)
+      .values({ uuid: randomUUID(), ownerId: stranger, name: 'Elsewhere', isPublic: true, isListed: true })
+      .returning();
+    const uuid = randomUUID();
+    await db
+      .insert(schema.userBoards)
+      .values({ ...world.board, id: undefined, uuid, slug: uuid, ownerId: stranger, gymId: elsewhere.id });
+    await world.join(session, stranger);
+    await expect(updateSessionBoardPathIfChanged(session, `/b/${uuid}/40`, stranger)).resolves.toBeNull();
     await expect(world.gymFor(session, signedOut())).resolves.toBe(GYM);
+    await db.update(schema.boardSessions).set({ status: 'active' }).where(eq(schema.boardSessions.id, session));
+    await updateSessionBoardPathIfChanged(session, `/b/${uuid}/40`, stranger);
+    await expect(world.gymFor(session, signedOut())).resolves.toBe('Elsewhere');
   });
 
   it('is not there without a board that the session names', async () => {

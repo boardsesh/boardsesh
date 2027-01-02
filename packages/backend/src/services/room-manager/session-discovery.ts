@@ -106,12 +106,16 @@ export async function updateSessionBoardPathIfChanged(
     // Board-before-session matches tick writers. Recheck the snapshot after
     // taking the session lock so a concurrent wall move cannot supply access.
     const [existing] = await tx
-      .select({ boardPath: sessions.boardPath, boardId: sessions.boardId })
+      .select({ boardPath: sessions.boardPath, boardId: sessions.boardId, status: sessions.status })
       .from(sessions)
       .where(eq(sessions.id, sessionId))
       .for('update');
     if (!existing || existing.boardPath !== snapshot.boardPath || existing.boardId !== snapshot.boardId) {
       throw new GraphQLError('This session changed. Retry the session action.', { extensions: { code: 'CONFLICT' } });
+    }
+    // Its page says where it was. A socket can outlive the session, and doesn't get to move it.
+    if (existing.status === 'ended') {
+      return null;
     }
     if ((await resolveSessionBoardId(requestedPath, viewerId, sessionId)) !== requestedId) {
       throw new GraphQLError('Board not found', { extensions: { code: 'NOT_FOUND' } });
