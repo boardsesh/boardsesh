@@ -163,7 +163,7 @@ describe('on a board', () => {
   });
 
   it.each([
-    [99, ''],
+    [111, ''],
     [112, 'Kilter OriginalBlochaus\u00a0· 40°'],
   ])('is the picture and the caret where there is no room for words: %spt', (width, words) => {
     show(on('Blochaus'), width);

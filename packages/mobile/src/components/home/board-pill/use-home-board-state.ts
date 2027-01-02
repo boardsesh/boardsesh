@@ -13,7 +13,8 @@ export type HomeBoardStatus =
 
 /**
  * The board you're on, for the pill in the bar and the tiles under it. Both read
- * it here, so they never disagree. It is `useHomeBoard`, which every
+ * it here, so they agree, except while the pill keeps the last board until a
+ * closing screen has gone (`HomeBoardPill`). It is `useHomeBoard`, which every
  * board-bound section reads.
  */
 export function useHomeBoardState() {

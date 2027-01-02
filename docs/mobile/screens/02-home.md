@@ -83,7 +83,7 @@ The climber shows or hides each section and orders all but the feed, which stays
 - **After a pick:** in iOS 26's bar the pill keeps the last board until the picker has slid away (`useSettledHeaderValue`), because a title that changes under a closing screen can freeze the bar (#6619). The tiles change at once.
 - **Analytics:** `Home Board Pill Tapped { action: 'switch' | 'find' | 'retry', board_name }`.
 
-The pill and the tiles under it read the board from one hook, `useHomeBoardState`, so they never say two things.
+The pill and the tiles under it read the board from one hook, `useHomeBoardState`, so they agree, except for the moment the pill waits for a closing screen.
 
 ### Jump back in
 

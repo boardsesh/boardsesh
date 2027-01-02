@@ -154,6 +154,20 @@ describe('a pick while the board list slides away', () => {
     expect(pill().textContent).toContain('The steep one');
   });
 
+  it('waits for a board that turns up under the player too', () => {
+    Object.assign(phone, { homeBoard: null, activeBoard: null, isResolving: true });
+    showIn(true);
+    change({ isResolving: false });
+    expect(pill().textContent).toBe('"loading"');
+  });
+
+  it('names the board at once on a Home that loaded behind another tab', () => {
+    Object.assign(phone, { homeBoard: null, activeBoard: null, isResolving: true, isFocused: false });
+    showIn(true);
+    change({ isResolving: false, isFocused: true });
+    expect(pill().textContent).toContain('The steep one');
+  });
+
   it('shows at once in the other bars', () => {
     showIn(false);
     expect(pill().textContent).toContain('The steep one');
