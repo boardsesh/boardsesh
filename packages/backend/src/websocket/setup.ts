@@ -1,4 +1,4 @@
-import { isAddressLookupDocument, sanitizeAddressLookupError } from '../graphql/address-lookup-privacy';
+import { isPrivateDocument, sanitizePrivateDocumentError } from '../graphql/private-documents';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Server as HttpServer, IncomingMessage } from 'http';
 import { useServer, type Extra as WsExtra } from 'graphql-ws/use/ws';
@@ -47,7 +47,6 @@ import { CLIENT_IDENTITY_CONNECTION_PARAM, UNKNOWN_CLIENT } from '@boardsesh/sha
 import { recordContextOperation, resolveClientIdentity } from '../services/client-usage';
 import { logger } from '../utils/logger';
 import { recordUserActivity, resolveActivityPlatform, type ActivityPlatform } from '../services/user-activity';
-import { isBoardShareTokenDocument, sanitizeBoardShareGraphqlError } from '../graphql/board-share-token-privacy';
 import { clipThrownGraphqlError, operationAnswerHooks, withMaskedThrow } from './operation-errors';
 
 const DEBUG = process.env.NODE_ENV === 'development';
@@ -635,11 +634,8 @@ export function setupWebSocketServer(httpServer: HttpServer): {
             }
             // A thrown parse error escapes into graphql-ws' generic server
             // logger. Return a safe error before its token-bearing source does.
-            if (error instanceof GraphQLError && isAddressLookupDocument(payload.query)) {
-              return [sanitizeAddressLookupError(error, payload.query)];
-            }
-            if (error instanceof GraphQLError && isBoardShareTokenDocument(payload.query)) {
-              return [sanitizeBoardShareGraphqlError(error, payload.query)];
+            if (error instanceof GraphQLError && isPrivateDocument(payload.query)) {
+              return [sanitizePrivateDocumentError(error, payload.query)];
             }
             // graphql-ws prints a thrown error whole with console.error, and a
             // syntax error echoes client text. Rethrow it clipped: the socket still

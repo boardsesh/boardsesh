@@ -2927,6 +2927,13 @@
       "when": 1798688546086,
       "tag": "0417_climb_video_wall_size",
       "breakpoints": true
+    },
+    {
+      "idx": 418,
+      "version": "7",
+      "when": 1798857859281,
+      "tag": "0418_gym_guest_wifi",
+      "breakpoints": true
     }
   ]
 }
