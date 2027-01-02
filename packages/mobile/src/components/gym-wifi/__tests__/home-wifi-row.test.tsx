@@ -1,20 +1,30 @@
 // @vitest-environment jsdom
 import {
   arriveAt,
+  coverPage,
   draw,
   everythingSaid,
   NAME,
   NETWORK,
-  onScreen,
   PASSWORD,
   phone,
   reveals,
   server,
   shares,
+  uncoverPage,
 } from './wifi-harness';
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearArrival } from '../../../lib/gym-arrival/arrival-store';
+import type { ArrivalDecision } from '../../../lib/gym-arrival/arrival-decision';
+import { testBoard } from '../../../lib/gym-arrival/__tests__/arrival-test-boards';
+import { placeOfBoard } from '../../../lib/gym-arrival/arrival-place';
+import {
+  clearArrival,
+  dismissAskedArrival,
+  getArrival,
+  noteExplicitBoardPick,
+  publishArrival,
+} from '../../../lib/gym-arrival/arrival-store';
 import { VISIT_MAX_GAP_MS } from '../../../lib/gym-arrival/arrival-visit';
 import { forgetAnsweredWifiRows } from '../../../lib/guest-wifi/answered-wifi-rows';
 import { onItsWay, refused, text } from '../../moderation/__tests__/queue-on-screen';
@@ -78,15 +88,35 @@ describe('when it shows', () => {
     expect(text()).toBe('');
   });
 
-  it('waits for the "You’re at" card to go first', async () => {
-    phone.isCardUp = true;
-    const { rerender } = await open();
+  const CELLAR = { gymUuid: 'cellar', gymName: 'Rock Cellar', latitude: null, longitude: null };
+  const boards = ['b1', 'b2'].map((uuid) => testBoard(uuid, CELLAR));
+  const ASK: ArrivalDecision = { outcome: 'ask', evidence: 'serial', place: placeOfBoard(boards[0]), boards };
+  it.each([
+    ['a no', () => void dismissAskedArrival(getArrival('me')!)],
+    ['a pick', () => noteExplicitBoardPick(boards[1])],
+  ])('waits for the "You’re at" card, also under “Which board?”, and comes after %s', async (_what, answer) => {
+    publishArrival(ASK, { userId: 'me', detectedAt: Date.now(), settled: true });
+    phone.events = [];
+    await open();
+    coverPage();
+    await later(ROW_ARMS_AFTER_MS);
     expect(join()).toBeNull();
-    phone.isCardUp = false;
-    // The live card tells its readers by itself.
-    rerender(onScreen(<HomeWifiRow key="again" />));
-    await later();
+    act(answer);
+    await later(ROW_ARMS_AFTER_MS);
+    expect([join() !== null, phone.events]).toEqual([true, []]);
+    uncoverPage();
+    await later(ROW_ARMS_AFTER_MS);
+    expect(phone.events).toEqual([{ name: 'Gym Wi-Fi Row Shown' }]);
+  });
+
+  it('stays where it is under a picker they opened themselves, and counts once', async () => {
+    await open();
+    coverPage();
+    await later(ROW_ARMS_AFTER_MS);
     expect(join()).not.toBeNull();
+    uncoverPage();
+    await later(ROW_ARMS_AFTER_MS);
+    expect(phone.events).toEqual([{ name: 'Gym Wi-Fi Row Shown' }]);
   });
 
   it('goes 4 hours after the gym was last detected', async () => {

@@ -10,6 +10,7 @@ const KILTER = {
   uuid: 'board-1',
   name: 'Kilter 12×12',
   boardType: 'kilter',
+  gymUuid: 'gym-1',
   gymName: 'Blochaus',
   layoutId: 1,
   sizeId: 10,
@@ -35,7 +36,14 @@ vi.mock('expo-router', () => ({
     return phone.isFocused;
   },
 }));
-vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+  Dimensions: { get: () => ({ width: 393, height: 852 }) },
+}));
+vi.mock('../../../../hooks/use-native-glass', () => ({ useNativeGlass: () => true }));
+vi.mock('../../../../providers/theme-provider', () => ({
+  useTheme: () => ({ systemColors: { background: 'ground' } }),
+}));
 vi.mock('../../../../lib/analytics', () => ({ track: taps.track }));
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: taps.haptic }));
 vi.mock('../../../../hooks/use-board-visibility', () => ({ useIsBoardConfigVisible: () => () => true }));
@@ -51,23 +59,17 @@ vi.mock('../../../../lib/graphql/use-active-board', () => ({
   }),
 }));
 vi.mock('../HomeBoardPillView', () => ({
-  HomeBoardPillView: ({ state, board, isExpanded, onPress }: HomeBoardPillViewProps) =>
+  HomeBoardPillView: ({ state, board, onPress }: HomeBoardPillViewProps) =>
     createElement(
       'button',
-      { onClick: onPress, 'data-drawn': String(!!board), 'aria-expanded': isExpanded },
+      { onClick: onPress, 'data-drawn': String(!!board) },
       JSON.stringify(state.kind === 'board' ? state.summary : state.kind),
     ),
 }));
 
 import { NativeHeaderActionContext } from '../../../chrome/native-header-action-context';
 import { HEADER_SETTLE_MS } from '../../../chrome/use-settled-header-value';
-import {
-  closeHomeBoardSwitcher,
-  getHomeBoardSwitcher,
-  openHomeBoardSwitcher,
-  resetHomeBoardSwitcher,
-  settleHomeBoardSwitcher,
-} from '../../board-switcher/home-board-switcher-store';
+import { cancelHalfPicker } from '../../../../lib/boards/board-picker-sheet';
 import { HomeBoardPill } from '../HomeBoardPill';
 
 const pill = () => screen.getByRole('button');
@@ -84,18 +86,21 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
-  resetHomeBoardSwitcher();
+  cancelHalfPicker();
   vi.clearAllMocks();
 });
 
-it('opens the board sheet on the board it shows', () => {
+/** Back to Home after a pick, led by this board and the others at its gym. */
+const pickerWith = (rowGym: object) => [
+  [{ pathname: '/boards', params: { returnTo: '/(tabs)/home', ...rowGym, rowBoards: 'board-1' } }],
+];
+
+it('opens the picker with the board it shows and the others at its gym first', () => {
   show();
   expect(pill().textContent).toBe('{"name":"Kilter 12×12","place":"Blochaus","angle":"40°"}');
   expect(pill().dataset.drawn).toBe('true');
   fireEvent.click(pill());
-  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER, question: null });
-  expect(pill().getAttribute('aria-expanded')).toBe('true');
-  expect(taps.push).not.toHaveBeenCalled();
+  expect(taps.push.mock.calls).toEqual(pickerWith({ rowGym: 'gym-1' }));
   expect(taps.haptic).toHaveBeenCalledOnce();
   expect(taps.track.mock.calls).toEqual([['Home Board Pill Tapped', { action: 'switch', board_name: 'kilter' }]]);
 });
@@ -104,8 +109,21 @@ it('opens it on a board Home worked out by itself too', () => {
   phone.activeBoard = null;
   show();
   fireEvent.click(pill());
-  expect(getHomeBoardSwitcher()).toEqual({ phase: 'open', anchor: KILTER, question: null });
-  expect(taps.push).not.toHaveBeenCalled();
+  expect(taps.push.mock.calls).toEqual(pickerWith({ rowGym: 'gym-1' }));
+});
+
+it('opens it once for two quick taps', () => {
+  show();
+  fireEvent.click(pill());
+  fireEvent.click(pill());
+  expect(taps.push).toHaveBeenCalledOnce();
+});
+
+it('names only the board when it is at no gym', () => {
+  phone.homeBoard = { ...KILTER, gymUuid: null, gymName: null };
+  show();
+  fireEvent.click(pill());
+  expect(taps.push.mock.calls).toEqual(pickerWith({}));
 });
 
 it('goes on to Climbs after the very first pick', () => {
@@ -177,43 +195,6 @@ describe('a pick while the board list slides away', () => {
     showIn(true);
     change({ isResolving: false, isFocused: true });
     expect(pill().textContent).toContain('The steep one');
-  });
-
-  describe('in the sheet under the pill', () => {
-    const pickIn = (isNativeHeader: boolean) => {
-      render(
-        createElement(NativeHeaderActionContext.Provider, { value: isNativeHeader }, createElement(HomeBoardPill)),
-      );
-      act(() => openHomeBoardSwitcher(KILTER as never));
-      change({ homeBoard: PICKED, activeBoard: PICKED });
-      act(() => closeHomeBoardSwitcher());
-    };
-
-    it('waits in UIKit’s bar until the sheet is gone. The caret turns back at once', () => {
-      pickIn(true);
-      expect(pill().textContent).toContain('Kilter 12×12');
-      expect(pill().getAttribute('aria-expanded')).toBe('false');
-      act(() => void settleHomeBoardSwitcher());
-      expect(pill().textContent).toContain('The steep one');
-    });
-
-    it('shows at once in the other bars', () => {
-      pickIn(false);
-      expect(pill().textContent).toContain('The steep one');
-    });
-
-    it('waits too on a Home that had only just come up from behind another tab', () => {
-      Object.assign(phone, { homeBoard: null, activeBoard: null, isResolving: true, isFocused: false });
-      vi.useFakeTimers();
-      render(createElement(NativeHeaderActionContext.Provider, { value: true }, createElement(HomeBoardPill)));
-      change({ homeBoard: KILTER, activeBoard: KILTER, isResolving: false, isFocused: true });
-      act(() => openHomeBoardSwitcher(KILTER as never));
-      change({ homeBoard: PICKED, activeBoard: PICKED });
-      act(() => closeHomeBoardSwitcher());
-      expect(pill().textContent).toContain('Kilter 12×12');
-      act(() => void settleHomeBoardSwitcher());
-      expect(pill().textContent).toContain('The steep one');
-    });
   });
 
   it('shows at once in the other bars', () => {

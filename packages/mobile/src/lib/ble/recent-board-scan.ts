@@ -6,7 +6,11 @@
 // after an app-open scan it shows what that one heard (`reusableAppOpenScan`),
 // and when that heard nothing worth showing it scans as on any other open. It
 // must never open on an empty slot because of a scan the climber never saw.
+//
+// What the app-open scan heard is for the sign-in it listened under: the next
+// account never reads it. The cooldown counts for every account, it is the radio's.
 
+import { getCredentialGeneration } from '../privacy/privacy-cache';
 import type { QuickstartScanDevice } from './quickstart-scan-device';
 
 /** How long after a scan nobody asked for the next one waits. */
@@ -27,7 +31,8 @@ export type HeardBoardScan = {
 
 // Module state: the picker is a modal route, so every open is a new mount.
 let pickerScanEndedAt: number | null = null;
-let appOpenScan: HeardBoardScan | null = null;
+let appOpenScanEndedAt: number | null = null;
+let appOpenScan: { heard: HeardBoardScan; credential: number } | null = null;
 
 /** Whether a scan that ended at `endedAtMs` is under BOARD_SCAN_COOLDOWN_MS old. */
 export function isWithinBoardScanCooldown(endedAtMs: number | null, nowMs: number): boolean {
@@ -42,41 +47,52 @@ export function lastPickerScanEndedAt(): number | null {
   return pickerScanEndedAt;
 }
 
-export function noteAppOpenScanEnded(scan: HeardBoardScan): void {
-  appOpenScan = scan;
+/**
+ * `credential`: `getCredentialGeneration()` as the scan started. A sign-out can
+ * overtake a running scan, whose end then still counts for the cooldown, but what
+ * it heard is dropped.
+ */
+export function noteAppOpenScanEnded(heard: HeardBoardScan, credential: number): void {
+  appOpenScanEndedAt = heard.endedAtMs;
+  if (credential === getCredentialGeneration()) {
+    appOpenScan = { heard, credential };
+  }
 }
 
 /** When the last of either scan ended. */
 export function lastBoardScanEndedAt(): number | null {
-  if (pickerScanEndedAt === null || appOpenScan === null) {
-    return pickerScanEndedAt ?? appOpenScan?.endedAtMs ?? null;
+  if (pickerScanEndedAt === null || appOpenScanEndedAt === null) {
+    return pickerScanEndedAt ?? appOpenScanEndedAt;
   }
-  return Math.max(pickerScanEndedAt, appOpenScan.endedAtMs);
+  return Math.max(pickerScanEndedAt, appOpenScanEndedAt);
 }
 
 /**
  * The app-open scan, when the picker can show it instead of scanning again:
- * under 30 s old, it heard a board, and it listened long enough that a board it
+ * under 30 s old and from this sign-in, it heard a board, and it listened long enough that a board it
  * didn't hear is probably not there. It often ends early (the climber's own
  * board heard, a tap on the bulb), and those the picker scans again for.
  */
 export function reusableAppOpenScan(nowMs: number): HeardBoardScan | null {
-  if (
-    appOpenScan === null ||
-    !isWithinBoardScanCooldown(appOpenScan.endedAtMs, nowMs) ||
-    appOpenScan.devices.length === 0 ||
-    appOpenScan.endedAtMs - appOpenScan.startedAtMs < MIN_TRUSTED_LISTEN_MS
-  ) {
+  const heard = lastAppOpenScan();
+  if (heard === null) {
     return null;
   }
-  return appOpenScan;
+  const isReusable =
+    isWithinBoardScanCooldown(heard.endedAtMs, nowMs) &&
+    heard.devices.length > 0 &&
+    heard.endedAtMs - heard.startedAtMs >= MIN_TRUSTED_LISTEN_MS;
+  return isReusable ? heard : null;
 }
 
-/** The last app-open scan whatever its age, for a caller that says how old it may be. */
-export const lastAppOpenScan = (): HeardBoardScan | null => appOpenScan;
+/** This sign-in's last app-open scan whatever its age, for a caller that says how old it may be. */
+export function lastAppOpenScan(): HeardBoardScan | null {
+  return appOpenScan?.credential === getCredentialGeneration() ? appOpenScan.heard : null;
+}
 
 /** For tests. */
 export function resetRecentBoardScansForTests(): void {
   pickerScanEndedAt = null;
+  appOpenScanEndedAt = null;
   appOpenScan = null;
 }

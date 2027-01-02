@@ -45,6 +45,9 @@ function shelf(fitKey: string, overrides: Partial<NewBenchmarkShelf> = {}, climb
   } satisfies NewBenchmarkShelf;
 }
 
+/** One more than the shelf has cards. */
+const ELEVEN = Array.from('abcdefghijk');
+
 const neverSeen = () => null;
 const rowClimbs = (model: ReturnType<typeof buildNewBenchmarksShelf>) => model?.rows.map((row) => row.entry.climb.uuid);
 
@@ -55,16 +58,16 @@ describe('buildNewBenchmarksShelf', () => {
     expect(buildNewBenchmarksShelf([shelf('k', {}, [])], neverSeen)).toBeNull();
   });
 
-  it('shows three rows of one Kilter shelf under the Verified title, with its board for the caption', () => {
-    const model = buildNewBenchmarksShelf([shelf('k', { totalNew: 7 }, ['a', 'b', 'c', 'd'])], neverSeen);
+  it('shows ten climbs of one Kilter shelf under the Verified title, with its board for the caption', () => {
+    const model = buildNewBenchmarksShelf([shelf('k', { totalNew: 17 }, ELEVEN)], neverSeen);
     expect(model).toMatchObject({
       titleKind: 'verified',
-      totalNew: 7,
+      totalNew: 17,
       showSeeAll: true,
       fitKeys: ['k'],
     });
     expect(model?.captionBoard?.uuid).toBe('k-board');
-    expect(rowClimbs(model)).toEqual(['k-a', 'k-b', 'k-c']);
+    expect(rowClimbs(model)).toEqual(ELEVEN.slice(0, 10).map((uuid) => `k-${uuid}`));
   });
 
   it('uses "benchmarks" for other boards and "on your boards" for a mix', () => {
@@ -79,8 +82,8 @@ describe('buildNewBenchmarksShelf', () => {
     expect(mixed?.captionBoard).toBeNull();
     expect(mixed?.totalNew).toBe(4);
     // Boards take turns, the most recently used first.
-    expect(rowClimbs(mixed)).toEqual(['k-a', 'm-x', 'k-b']);
-    expect(mixed?.rows.map((row) => row.benchmarkTerm)).toEqual(['verified', 'benchmark', 'verified']);
+    expect(rowClimbs(mixed)).toEqual(['k-a', 'm-x', 'k-b', 'm-y']);
+    expect(mixed?.rows.map((row) => row.benchmarkTerm)).toEqual(['verified', 'benchmark', 'verified', 'benchmark']);
     expect(mixed?.fitKeys).toEqual(['k', 'm']);
   });
 
@@ -95,9 +98,9 @@ describe('buildNewBenchmarksShelf', () => {
     expect(rest).toMatchObject({ titleKind: 'benchmark', fitKeys: ['t'] });
   });
 
-  it('ends in See all past three climbs or with two shelves, and offers Mark as seen otherwise', () => {
-    expect(buildNewBenchmarksShelf([shelf('k')], neverSeen)?.showSeeAll).toBe(false);
-    expect(buildNewBenchmarksShelf([shelf('k', {}, ['a', 'b', 'c', 'd'])], neverSeen)?.showSeeAll).toBe(true);
+  it('ends in See all past ten climbs or with two shelves, and offers Mark as seen otherwise', () => {
+    expect(buildNewBenchmarksShelf([shelf('k', {}, ELEVEN.slice(0, 10))], neverSeen)?.showSeeAll).toBe(false);
+    expect(buildNewBenchmarksShelf([shelf('k', {}, ELEVEN)], neverSeen)?.showSeeAll).toBe(true);
     expect(buildNewBenchmarksShelf([shelf('k', {}, ['a']), shelf('t', {}, ['x'])], neverSeen)?.showSeeAll).toBe(true);
   });
 });

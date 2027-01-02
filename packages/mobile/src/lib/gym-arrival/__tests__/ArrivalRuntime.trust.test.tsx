@@ -17,10 +17,11 @@ import {
   setUpArrivalRuntimeWorld,
   wait,
 } from './arrival-runtime-driver';
+import { ARRIVAL_MAX_SERIALS } from '../arrival-rows';
 import { clearArrival, getArrival, getArrivalVisit } from '../arrival-store';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, noteBleScanStarted } from '../../ble/ble-scan-slot';
-import { MIN_TRUSTED_LISTEN_MS } from '../../ble/recent-board-scan';
+import { BOARD_SCAN_COOLDOWN_MS, MIN_TRUSTED_LISTEN_MS, reusableAppOpenScan } from '../../ble/recent-board-scan';
 import { invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import { normalizeBoardDeviceId } from '../../ble/recognized-board-devices-store';
 import { radio, world } from './arrival-runtime-harness';
@@ -110,6 +111,56 @@ describe('sign-out', () => {
     expect(getArrival('somebody-else')).toBeNull();
     expect(getArrivalVisit('somebody-else')).toBeNull();
   });
+
+  /** As AuthProvider does it: the credential first, then what this phone remembers, then the screen. */
+  async function signOut() {
+    act(() => {
+      invalidateCredentialSnapshots();
+      clearArrival();
+    });
+    await change({ isAuthenticated: false, viewerUserId: null });
+  }
+  async function signInAsSomebodyElse() {
+    act(() => invalidateCredentialSnapshots());
+    await change({ isAuthenticated: true, viewerUserId: 'somebody-else' });
+    await wait(100);
+  }
+
+  it.each([
+    ['had ended', SCAN_MS],
+    ['was still running, which ends it late', MIN_TRUSTED_LISTEN_MS + 1_000],
+  ])('hands the next account nothing of a scan that %s', async (_name, listenedMs) => {
+    await open();
+    hear('222');
+    await wait(listenedMs);
+    await signOut();
+    await signInAsSomebodyElse();
+    expect(getArrival('somebody-else')).toBeNull();
+    // The radio is the same one, so its cooldown still runs. Then the app listens for them.
+    expect(scans()).toBe(1);
+    await wait(BOARD_SCAN_COOLDOWN_MS + 100);
+    expect(scans()).toBe(2);
+    hear('222');
+    await wait(MIN_TRUSTED_LISTEN_MS);
+    expect(getArrival('somebody-else')).toMatchObject({ outcome: 'switch', settled: true });
+  });
+
+  it('hands them nothing either when the scan ends only after they signed in', async () => {
+    await open();
+    hear('222');
+    await wait(MIN_TRUSTED_LISTEN_MS + 1_000);
+    act(() => {
+      invalidateCredentialSnapshots();
+      clearArrival();
+    });
+    // The runtime is still up for the account that left.
+    expect(radio.stopDeviceScan).not.toHaveBeenCalled();
+    await signInAsSomebodyElse();
+    expect(radio.stopDeviceScan).toHaveBeenCalledOnce();
+    expect(reusableAppOpenScan(Date.now())).toBeNull();
+    expect(getArrival('somebody-else')).toBeNull();
+    expect(scans()).toBe(1);
+  });
 });
 
 describe('settled', () => {
@@ -159,6 +210,35 @@ describe('settled', () => {
     hear('333');
     await wait(SCAN_MS);
     expect(found()).toMatchObject({ outcome: 'switch', evidence: 'known_box', settled: false });
+  });
+
+  describe('with more boxes in range than one lookup asks about', () => {
+    const LEFT_OUT = '900';
+    async function hearTooMany() {
+      await open();
+      hear('222');
+      for (let serial = 401; serial < 401 + ARRIVAL_MAX_SERIALS - 1; serial += 1) {
+        hear(String(serial));
+      }
+      hear(LEFT_OUT);
+      await wait(SCAN_MS);
+      expect(world.lookups.at(-1)?.serials).toHaveLength(ARRIVAL_MAX_SERIALS);
+      expect(world.lookups.at(-1)?.serials).not.toContain(LEFT_OUT);
+    }
+
+    it('not while nobody knows the one left out', async () => {
+      await hearTooMany();
+      expect(found()).toMatchObject({ outcome: 'switch', settled: false });
+    });
+
+    it('once this phone knows the one left out, which then counts as heard', async () => {
+      world.myBoards = [mine, secondAtB];
+      world.recognizedDevices = [
+        { deviceId: normalizeBoardDeviceId(`box-${LEFT_OUT}`), boardUuid: 'b2', boardType: 'kilter', savedAt: 1 },
+      ];
+      await hearTooMany();
+      expect(found()).toMatchObject({ outcome: 'ask', boards: [boardAtB, secondAtB], settled: true });
+    });
   });
 
   it('not on the next opening until its own scan has listened', async () => {

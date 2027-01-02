@@ -133,7 +133,7 @@ keeps only its name (`packages/backend/src/lib/redact-redis-spans.ts`).
 | "Gym Wi-Fi", with the name, Join and the password | The gym's page, above Boards | The gym has saved a network |
 | The form | Gym page, **Run your gym**, "Guest Wi-Fi", or ⋯ in the section | `viewerCanShareGuestWifi` |
 
-**The row on Home** (`HomeWifiRow`) waits until the "You're at" card has been answered, so the board goes first. It comes and goes
+**The row on Home** (`HomeWifiRow`) waits until the "You're at" card has been answered, so the board goes first. Closing "Which board?" is an answer too, a pick or not. It comes and goes
 with no finger on the screen, and its buttons do nothing for its first 500 ms, as the card's. It stays away once the climber
 joined or tapped ✕, until staff save the network again. The phone keeps the last 50 of those
 (`answered-wifi-rows.ts`): which gym, and when staff had saved its network. With the password at the desk there is no row,
@@ -167,7 +167,7 @@ network that the phone hasn't seen.
 
 **What the app says about where it is** (`ask-wifi-password.ts`), only on a tap:
 
-1. The board it is connected to and those it heard in the last scan on opening, up to 4 hours old, nearest first, 10 at most.
+1. The board it is connected to and those it heard in the last scan on opening, under this sign-in and up to 4 hours old, nearest first, 10 at most.
 2. Its position, when the boards weren't enough and location is allowed already. It never asks for location.
 3. With neither, it asks without anything, which costs the climber nothing and still answers staff.
 

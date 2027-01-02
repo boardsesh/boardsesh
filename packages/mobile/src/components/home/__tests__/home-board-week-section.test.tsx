@@ -87,7 +87,9 @@ vi.mock('../../TextAction', () => ({
   TextAction: ({ onPress, testID }: { onPress: () => void; testID: string }) =>
     createElement('button', { onClick: onPress, 'data-testid': testID }),
 }));
-vi.mock('../HomeClimbCards', () => import('./home-climb-cards-stub'));
+vi.mock('../cards/HomeCardShelf', () => import('./home-card-stubs'));
+vi.mock('../cards/ClimbTile', () => import('./home-card-stubs'));
+vi.mock('../cards/GradeCoverCard', () => import('./home-card-stubs'));
 
 import { HomeBoardWeekSection } from '../board-week/HomeBoardWeekSection';
 
@@ -132,18 +134,19 @@ describe('This week on your board', () => {
     expect(screen.getByTestId('home-board-week-climb-n1')).toBeTruthy();
     expect(mocks.request).toHaveBeenCalledTimes(1);
     expect(mocks.request.mock.calls[0][1]).toEqual({
-      input: { boardUuid: 'board-1', sizeId: 10, angle: 40, limit: 3 },
+      input: { boardUuid: 'board-1', sizeId: 10, angle: 40, limit: 10 },
     });
   });
 
-  it('draws three climbs a list at most', async () => {
-    answer(
-      ['a', 'b', 'c', 'd'].map((uuid) => weekRow(uuid)),
-      [],
-    );
+  it('draws Trending as covers in one row and New as tiles in two', async () => {
+    answer([weekRow('t1', { topAngle: 30 })], [weekRow('n1', { isNew: true }), weekRow('n2', { isNew: true })]);
     render(section());
-    await screen.findByTestId('home-section-board-week');
-    expect(screen.queryByTestId('home-board-week-climb-d')).toBeNull();
+    const cover = await screen.findByTestId('home-board-week-climb-t1');
+    expect(cover.getAttribute('data-card')).toBe('grade-cover');
+    expect(cover.parentElement?.getAttribute('data-rows')).toBe('1');
+    const tile = screen.getByTestId('home-board-week-climb-n1');
+    expect(tile.getAttribute('data-card')).toBe('tile');
+    expect(tile.parentElement?.getAttribute('data-rows')).toBe('2');
   });
 
   it('shows New alone while Trending is empty', async () => {
@@ -267,7 +270,10 @@ describe('This week on your board', () => {
     const row = weekRow('t1', { topAngle });
     answer([{ ...row, climb: { ...row.climb, statsAngle } }], []);
     render(section());
-    const text = (await screen.findByTestId('home-board-week-climb-t1')).getAttribute('aria-label');
+    const card = await screen.findByTestId('home-board-week-climb-t1');
+    // A cover always says the angle its grade is from.
+    expect(card.textContent).toContain(`| V5 | ${statsAngle}° |`);
+    const text = card.getAttribute('aria-label');
     expect(text).toContain(`${grade}, mobile.home.sections.boardWeek.`);
     if (grade === 'V5') {
       expect(text).not.toContain('setAngleMarker');

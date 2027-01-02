@@ -50,6 +50,9 @@ const NEW = [
   row(3, { isNew: true, countKind: 'ASCENTS', count: 12, usualCount: null }),
   row(4, { isNew: true, countKind: 'ASCENTS', count: 0, usualCount: null, isSetterFollowed: true, tag: null }),
   row(5, { isNew: true, countKind: 'ASCENTS', count: 4, usualCount: null, tag: 'AT_YOUR_BEST' }),
+  // From four climbs up, New is two rows.
+  row(6, { isNew: true, count: 3, usualCount: null, topAngle: board.angle - 15 }),
+  row(7, { isNew: true, count: 2, usualCount: null }),
 ];
 
 const listOf = (rows: Row[]) => ({
@@ -59,7 +62,8 @@ const listOf = (rows: Row[]) => ({
   climbs: rows,
 });
 
-function BoardWeekStory({ onReady, onError, trending }: StoryRenderControls & { trending: Row[] }) {
+type Props = StoryRenderControls & { trending: Row[]; fresh?: Row[] };
+function BoardWeekStory({ onReady, onError, trending, fresh = NEW }: Props) {
   const week = {
     board: {
       boardType: board.boardName,
@@ -70,10 +74,10 @@ function BoardWeekStory({ onReady, onError, trending }: StoryRenderControls & { 
     },
     level: null,
     trending: listOf(trending),
-    new: listOf(NEW),
+    new: listOf(fresh),
   } as unknown as BoardWeek;
   const onDisplayed = useStoryArtReadiness(
-    [...trending, ...NEW].map(({ climb }) => climb.uuid),
+    [...trending, ...fresh].map(({ climb }) => climb.uuid),
     onReady,
   );
   return (
@@ -102,6 +106,11 @@ const stories: StoryModule = {
       ...page,
       name: 'New alone',
       render: (controls) => <BoardWeekStory {...controls} trending={[]} />,
+    },
+    'one-each': {
+      ...page,
+      name: 'One climb a list',
+      render: (controls) => <BoardWeekStory {...controls} trending={TRENDING.slice(0, 1)} fresh={NEW.slice(0, 1)} />,
     },
   },
 };

@@ -3,7 +3,7 @@
 // the route and acts when the list is in front, so none of them has to know.
 //
 // A finding that was ready on the way in is acted on. One that lands later switches
-// only while the list is untouched, and never opens a sheet over it: the card above
+// only while the list is untouched, and never opens the picker over it: the card above
 // the list says it then. That also goes for anybody with a screen reader on, whose
 // reading of the list is no touch the app can see.
 //

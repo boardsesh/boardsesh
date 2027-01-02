@@ -18,9 +18,9 @@ import { useOfflineDownloadsEnabled } from '../../providers/feature-flags-provid
 import { climbKey, useClimbLaterFirstPage } from './use-climb-later-first-page';
 import { useShownProjects } from './use-shown-projects';
 
-const SHELF_ROWS = 3;
+const SHELF_ROWS = 10;
 /**
- * How many saves are looked at to fill the three rows, when some are on boards
+ * How many saves are looked at to fill the shelf, when some are on boards
  * this phone has no copy of. The list's own page is as long.
  */
 const CANDIDATES = 20;
@@ -35,7 +35,7 @@ export type ClimbLaterShelfRow = {
 };
 
 export type ClimbLaterShelf = {
-  /** At most three. None when the climbs are saved but neither the phone nor the server could name one. */
+  /** At most ten. None when the climbs are saved but neither the phone nor the server could name one. */
   rows: readonly ClimbLaterShelfRow[];
   /** How many climbs the list holds, the sent ones included: See all opens on all of them. */
   total: number;
@@ -76,14 +76,14 @@ type KeptClimbs = { viewerId: string; climbs: ReadonlyMap<string, Climb> };
 const NO_CLIMBS: ReadonlyMap<string, Climb> = new Map();
 
 /**
- * The three newest climbs on Climb later (#6002) that the climber has not sent,
+ * The ten newest climbs on Climb later (#6002) that the climber has not sent,
  * for Home. Null when there is nothing to draw: nothing saved or everything sent,
  * signed out, a server without the list, or a first read still running.
  *
  * Which climbs are saved comes from the store every save button reads, so a send
  * or a removal takes a row off at once. Their names and holds come from this
  * phone and from the list's cached pages. Only when neither has one of the first
- * three is the server asked, for the list's first page (`useClimbLaterFirstPage`).
+ * ten is the server asked, for the list's first page (`useClimbLaterFirstPage`).
  *
  * Both answers belong to the climber's board and its angle. When those change,
  * the rows on screen stay until the new answers are in.

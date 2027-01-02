@@ -11,13 +11,10 @@ import { Card } from '../Card';
 import { CardActionRow } from '../CardActionRow';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { BoardThumbnail } from '../boards/BoardThumbnail';
-import type { SwitcherBoard } from '../home/board-switcher/home-switcher-boards';
-import { SwitcherBoardDetail } from '../home/board-switcher/SwitcherBoardDetail';
-import { switcherBoardLabel } from '../home/board-switcher/switcher-board-label';
-import { SwitcherBoardRow } from '../home/board-switcher/SwitcherBoardRow';
-import { SwitcherCovers } from '../home/board-switcher/SwitcherCovers';
+import type { GymBoardCover } from '../board-discovery/gym-board-covers';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
+import { ArrivalBoardChoices } from './ArrivalBoardChoices';
 
 const ART_SIZE = 64;
 const GLYPH_SIZE = 16;
@@ -29,7 +26,7 @@ export type GymArrivalCardViewProps = {
   /** Null for a wall at no gym. Then the board's own name says where they are. */
   gymName: string | null;
   /** One, or the boards it can be. Never none. */
-  boards: SwitcherBoard[];
+  covers: readonly GymBoardCover[];
   evidence: GymArrivalEvidence;
   onSwitch: (board: UserBoard) => void;
   onDismiss: () => void;
@@ -42,7 +39,7 @@ export type GymArrivalCardViewProps = {
 /** "You're at Climbat La Foixarda": Switch for one board, or the boards themselves when it can be several. */
 export const GymArrivalCardView = memo(function GymArrivalCardView({
   gymName,
-  boards,
+  covers,
   evidence,
   onSwitch,
   onDismiss,
@@ -52,8 +49,8 @@ export const GymArrivalCardView = memo(function GymArrivalCardView({
   const { t } = useTranslation('boards');
   const window = useWindowDimensions();
   const isStacked = (fontScale ?? window.fontScale) > STACKED_FONT_SCALE || window.width < STACKED_WIDTH;
-  const [first] = boards;
-  const onlyBoard = boards.length === 1 ? first : undefined;
+  const [first] = covers;
+  const onlyBoard = covers.length === 1 ? first : undefined;
   const takeOnly = useCallback(() => {
     if (onlyBoard) {
       onSwitch(onlyBoard.board);
@@ -61,7 +58,7 @@ export const GymArrivalCardView = memo(function GymArrivalCardView({
   }, [onSwitch, onlyBoard]);
   // At a gym the board is the small line. At none its name is the heading already.
   const detail = useMemo(
-    () => (onlyBoard ? { ...onlyBoard, place: gymName === null ? null : onlyBoard.name } : null),
+    () => (onlyBoard ? { name: gymName === null ? null : onlyBoard.name, angle: onlyBoard.angle } : null),
     [onlyBoard, gymName],
   );
   if (!first) {
@@ -71,9 +68,7 @@ export const GymArrivalCardView = memo(function GymArrivalCardView({
   const heading = gymName ?? first.name;
   const spoken = [
     t('mobile.gymArrival.youAreAtPlace', { place: heading }),
-    detail
-      ? switcherBoardLabel({ ...detail, name: detail.place ?? '', place: null })
-      : t('mobile.gymArrival.whichBoard'),
+    detail ? [detail.name, detail.angle].filter(Boolean).join(', ') : t('mobile.gymArrival.whichBoard'),
   ]
     .filter(Boolean)
     .join('. ');
@@ -114,19 +109,16 @@ export const GymArrivalCardView = memo(function GymArrivalCardView({
         {onlyBoard && isStacked ? <CardActionRow primary={switchButton} style={styles.action} /> : null}
         {onlyBoard ? null : (
           <View style={styles.choices}>
-            {isStacked ? (
-              boards.map((board) => (
-                <SwitcherBoardRow key={board.board.uuid} board={board} isStacked onSelect={onSwitch} />
-              ))
-            ) : (
-              <SwitcherCovers boards={boards} isLoading={false} onSelect={onSwitch} />
-            )}
+            <ArrivalBoardChoices covers={covers} isStacked={isStacked} onSelect={onSwitch} />
           </View>
         )}
       </Card>
     </View>
   );
 });
+
+/** "Kilter Original · 40°". The name may be cut short, the angle never. */
+type BoardDetail = { name: string | null; angle: string | null };
 
 function Words({
   heading,
@@ -137,7 +129,7 @@ function Words({
   heading: string;
   spoken: string;
   evidence: GymArrivalEvidence;
-  detail: SwitcherBoard | null;
+  detail: BoardDetail | null;
 }) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
@@ -158,7 +150,26 @@ function Words({
       <Text variant="headline" emphasized numberOfLines={3}>
         {heading}
       </Text>
-      {detail ? <SwitcherBoardDetail board={detail} variant="subheadline" hasCheck={false} placeLines={2} /> : null}
+      {detail ? (
+        <View style={styles.detail}>
+          {detail.name ? (
+            <Text variant="subheadline" color={systemColors.secondaryLabel} numberOfLines={2} style={styles.detailName}>
+              {detail.name}
+            </Text>
+          ) : null}
+          {/* Its own text, so it never shortens. A browser drops a plain space at the start of one. */}
+          {detail.angle ? (
+            <Text
+              variant="subheadline"
+              color={systemColors.secondaryLabel}
+              numberOfLines={1}
+              style={styles.detailAngle}
+            >
+              {detail.name ? `\u00a0· ${detail.angle}` : detail.angle}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -181,6 +192,17 @@ const styles = StyleSheet.create({
   },
   kickerText: {
     flexShrink: 1,
+  },
+  detail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  detailName: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  detailAngle: {
+    flexShrink: 0,
   },
   action: {
     marginTop: spacing[3],

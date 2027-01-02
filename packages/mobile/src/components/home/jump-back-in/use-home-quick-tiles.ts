@@ -42,7 +42,7 @@ const tapped = (target: TileTarget) => track(SHARED_EVENTS.HomeSectionTapped, { 
  * When that does not have it, one query for the climber's latest attempts
  * (`homeProjectAttempts`) can go to the server: the same entry Back to your
  * projects uses. With that section hidden only the top project is looked up, so
- * the other two never cause the call.
+ * the others never cause the call.
  *
  * The project tile's "New beta" mark shares the request of New beta for your
  * projects, and nothing is asked while there is no project tile.

@@ -21,7 +21,7 @@ import { gymArrivalFound } from '@boardsesh/analytics';
 import { track } from '../analytics';
 import { getCredentialGeneration } from '../privacy/privacy-cache';
 import type { ArrivalDecision } from './arrival-decision';
-import type { ArrivalPlace } from './arrival-place';
+import { isSamePlace, type ArrivalPlace } from './arrival-place';
 import { clearArrivalUndo } from './arrival-undo';
 import {
   parseArrivalRecord,
@@ -352,6 +352,24 @@ function silenceVisit(silencedBy: 'dismissed' | 'picked', nowMs: number): void {
 /** The ✕ on the card: no more card and no switch for this visit. */
 export function dismissArrival(nowMs: number = Date.now()): void {
   silenceVisit('dismissed', nowMs);
+}
+
+/**
+ * "Which board?" closed without a pick, which is a no like the ✕, but to what it asked: some time can have passed.
+ * False, with nothing changed, once the climber is at another gym or has answered there in some other way.
+ */
+export function dismissAskedArrival(asked: Arrival, nowMs: number = Date.now()): boolean {
+  const visit = getArrivalVisit(asked.userId, nowMs);
+  const found = getArrival(asked.userId, nowMs);
+  if (found === null && (visit === null || visit.silencedBy !== null)) {
+    return false;
+  }
+  const place = (found ?? visit)?.place;
+  if (place === undefined || !isSamePlace(place, asked.place)) {
+    return false;
+  }
+  dismissArrival(nowMs);
+  return true;
 }
 
 /**

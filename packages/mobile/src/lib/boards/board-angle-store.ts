@@ -73,19 +73,21 @@ export async function setStoredBoardAngle(boardUuid: string, angle: number, now:
   return operation;
 }
 
+type BoardWithAngle = { uuid: string; angle: number; isAngleAdjustable?: boolean | null };
+
 /**
  * The angle to adopt when binding this board: what the climber last set it to,
  * falling back to the board record. A fixed-angle wall always takes the record —
  * there is nothing to remember, and a stale local value would misreport a wall
  * that physically cannot move.
  */
-export async function resolveBoardAngle(board: {
-  uuid: string;
-  angle: number;
-  isAngleAdjustable?: boolean | null;
-}): Promise<number> {
+export function boardAngleToAdopt(board: BoardWithAngle, rememberedAngle: number | null | undefined): number {
+  return board.isAngleAdjustable === false ? board.angle : (rememberedAngle ?? board.angle);
+}
+
+export async function resolveBoardAngle(board: BoardWithAngle): Promise<number> {
   if (board.isAngleAdjustable === false) {
     return board.angle;
   }
-  return (await getStoredBoardAngle(board.uuid)) ?? board.angle;
+  return boardAngleToAdopt(board, await getStoredBoardAngle(board.uuid));
 }

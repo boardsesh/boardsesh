@@ -40,7 +40,7 @@ vi.mock('../../../lib/gym-arrival/arrival-store', async (importOriginal) => ({
   dismissArrival: calls.dismiss,
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: calls.toast }) }));
-vi.mock('../../home/board-switcher/use-remembered-angles', () => ({ useRememberedAngles: () => ({ b1: 25 }) }));
+vi.mock('../../../lib/boards/use-remembered-board-angles', () => ({ useRememberedBoardAngles: () => ({ b1: 25 }) }));
 
 import type { Arrival } from '../../../lib/gym-arrival/arrival-store';
 import { ArrivalCard, CARD_ARMS_AFTER_MS } from '../ArrivalCard';
@@ -72,12 +72,12 @@ describe('what it shows', () => {
   it('has the gym, and the board at the angle Switch sets', () => {
     render(card());
     expect(shown()).toMatchObject({ gymName: 'Bravo', evidence: 'serial' });
-    expect(shown().boards.map(({ board, angle }) => [board.uuid, angle])).toEqual([['b1', '25°']]);
+    expect(shown().covers.map(({ board, angle }) => [board.uuid, angle])).toEqual([['b1', '25°']]);
   });
 
   it('has every board it can be', () => {
     render(card(ASK));
-    expect(shown().boards.map(({ board }) => board.uuid)).toEqual(['b1', 'b2']);
+    expect(shown().covers.map(({ board }) => board.uuid)).toEqual(['b1', 'b2']);
   });
 });
 

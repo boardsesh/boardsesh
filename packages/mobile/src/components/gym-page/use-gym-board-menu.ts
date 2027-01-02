@@ -27,7 +27,7 @@ import {
 } from '../board-discovery/board-card-menu';
 import type { ReportReviewAction } from '../report-problem/ReportReviewSheet';
 import { useBoardCardMenuLabels } from '../board-discovery/use-board-card-menu-labels';
-import { useActivateBoard } from '../../lib/boards/use-activate-board';
+import { usePickerActivation } from '../../lib/boards/use-picker-activation';
 import type { BoardReturnTo } from '../../lib/boards/board-return-to';
 import { isSystemBoardDeleteInsteadError } from '../../lib/graphql/extract-error-message';
 import { useDeleteBoard, useDetachBoardFromGym, useLinkBoardToGym, useUnfollowBoard } from '../../lib/graphql/hooks';
@@ -128,7 +128,8 @@ export function useGymBoardMenu({
   const linkBoardToGymAsync = useLinkBoardToGym().mutateAsync;
   const detachBoardFromGymAsync = useDetachBoardFromGym().mutateAsync;
   // The same bind every picker uses: write the board, then return to the tab.
-  const activateBoard = useActivateBoard({ returnTo });
+  // In the picker that Home opened, also what a move between two boards of one gym does.
+  const activateBoard = usePickerActivation({ activeBoard: activeBoard ?? null, knownBoards: boards, returnTo });
 
   const boardsByUuid = useMemo(() => new Map(boards.map((board) => [board.uuid, board])), [boards]);
   // A board being removed, deleted or unfollowed can't also be climbed on or acted on twice.

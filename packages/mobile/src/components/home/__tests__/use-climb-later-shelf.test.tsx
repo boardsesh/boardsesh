@@ -169,8 +169,10 @@ afterEach(() => {
   db.close();
 });
 
+const many = Array.from({ length: 60 }, (_, index) => ({ ...tension, uuid: `saved-${index}` }));
+const saved = (count: number) => many.slice(0, count).map(({ uuid }) => uuid);
+
 describe('what Home asks the server', () => {
-  const many = Array.from({ length: 60 }, (_, index) => ({ ...tension, uuid: `saved-${index}` }));
   /** The list, opened and scrolled to its third page, then left. */
   const scrollThroughList = async () => {
     const { result, unmount } = showList();
@@ -187,11 +189,11 @@ describe('what Home asks the server', () => {
     hold(...many);
     (await scrollThroughList())();
     const { rows } = show();
-    await waitFor(() => expect(rows()).toEqual(['saved-0', 'saved-1', 'saved-2']));
+    await waitFor(() => expect(rows()).toEqual(saved(10)));
     await markListStale();
     await settle();
     expect(askedPages()).toEqual([]);
-    expect(rows()).toEqual(['saved-0', 'saved-1', 'saved-2']);
+    expect(rows()).toEqual(saved(10));
   });
 
   it('is one page for a climb neither the phone nor three stale pages have', async () => {
@@ -199,11 +201,11 @@ describe('what Home asks the server', () => {
     hold(...many);
     (await scrollThroughList())();
     const { rows } = show();
-    await waitFor(() => expect(rows()).toHaveLength(3));
+    await waitFor(() => expect(rows()).toHaveLength(10));
     serverLists([moonboard, ...many]);
     hold(moonboard, ...many);
     await markListStale();
-    await waitFor(() => expect(rows()).toEqual(['moonboard', 'saved-0', 'saved-1']));
+    await waitFor(() => expect(rows()).toEqual(['moonboard', ...saved(9)]));
     await settle();
     expect(askedPages()).toEqual([0]);
   });
@@ -221,8 +223,7 @@ describe('what Home asks the server', () => {
     await settle();
     expect(askedPages()).toEqual([]);
     await markListStale();
-    await waitFor(() => expect(rows()).toEqual(['moonboard', 'saved-0', 'saved-1']));
-    // The three are the open list's own.
+    await waitFor(() => expect(rows()).toEqual(['moonboard', ...saved(9)]));
     expect(askedPages()).toEqual([0, 1, 2]);
   });
 
@@ -272,33 +273,33 @@ describe('what Home asks the server', () => {
 
 describe('while an answer is on its way', () => {
   it('the rows wait for a newer climb, and one from further down does not stand in for it', async () => {
-    await onPhone(homewall, otherHomewall, moonboard);
+    await onPhone(...many.slice(0, 10));
     const answer = later();
-    serverLists([tension], answer.wait);
-    hold(tension, homewall, otherHomewall, moonboard);
+    serverLists([moonboard], answer.wait);
+    hold(moonboard, ...many.slice(0, 10));
     const { rows } = show();
     await waitFor(() => expect(mocks.request).toHaveBeenCalled());
-    expect(rows()).toEqual(['homewall', 'other homewall']);
+    await waitFor(() => expect(rows()).toEqual(saved(9)));
     await answer.release();
-    await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
+    await waitFor(() => expect(rows()).toEqual(['moonboard', ...saved(9)]));
   });
 
   it('the rows wait for a list on another tab that is reading its pages again', async () => {
-    await onPhone(homewall, otherHomewall, moonboard);
-    const open = [homewall, otherHomewall, moonboard];
+    const open = many.slice(0, 10);
+    await onPhone(...open);
     serverLists(open);
     const { result } = showList();
-    await waitFor(() => expect(result.current.allClimbs).toHaveLength(3));
+    await waitFor(() => expect(result.current.allClimbs).toHaveLength(10));
     const answer = later();
-    serverLists([tension, ...open], answer.wait);
+    serverLists([moonboard, ...open], answer.wait);
     // Not awaited: the list is still reading.
     act(() => void client.invalidateQueries({ queryKey: ['smartPlaylist', 'CLIMB_LATER'] }));
-    hold(tension, ...open);
+    hold(moonboard, ...open);
     const { rows } = show();
     await settle();
-    expect(rows()).toEqual(['homewall', 'other homewall']);
+    expect(rows()).toEqual(saved(9));
     await answer.release();
-    await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
+    await waitFor(() => expect(rows()).toEqual(['moonboard', ...saved(9)]));
   });
 
   it.each([false, true])(
@@ -322,7 +323,7 @@ describe('while an answer is on its way', () => {
       }
       serverLists([tension]);
       act(() => onlineManager.setOnline(true));
-      await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall']));
+      await waitFor(() => expect(rows()).toEqual(['tension', 'homewall', 'other homewall', 'moonboard']));
     },
   );
 
@@ -331,21 +332,21 @@ describe('while an answer is on its way', () => {
     serverLists([tension]);
     hold(tension, homewall, otherHomewall, moonboard);
     const { rows, row, rerender } = show();
-    const three = ['tension', 'homewall', 'other homewall'];
-    await waitFor(() => expect(rows()).toEqual(three));
+    const four = ['tension', 'homewall', 'other homewall', 'moonboard'];
+    await waitFor(() => expect(rows()).toEqual(four));
 
     const answer = later();
     serverLists([tension], answer.wait);
     turnBoardTo(45);
     rerender();
-    expect(rows()).toEqual(three);
+    expect(rows()).toEqual(four);
     // On their own board: at its angle, with the grade marked as the old one's.
     expect(row(1)).toMatchObject({ board: { angle: 45 }, climb: { angle: 45 } });
     await settle();
-    expect(rows()).toEqual(three);
+    expect(rows()).toEqual(four);
     await answer.release();
     await settle();
-    expect(rows()).toEqual(three);
+    expect(rows()).toEqual(four);
   });
 
   it.each([

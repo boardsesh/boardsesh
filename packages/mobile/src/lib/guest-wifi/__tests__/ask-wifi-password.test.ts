@@ -21,6 +21,7 @@ vi.mock('react-native-mmkv', () => ({
 
 import type { QuickstartScanDevice } from '../../ble/quickstart-scan-device';
 import { noteAppOpenScanEnded, resetRecentBoardScansForTests } from '../../ble/recent-board-scan';
+import { getCredentialGeneration, invalidateCredentialSnapshots } from '../../privacy/privacy-cache';
 import { askWifiPassword, boardsInReach, MAX_HEARD_BOARDS } from '../ask-wifi-password';
 
 const PASSWORD = { ssid: 'Cellar_Guest', password: 'climbhard' };
@@ -31,7 +32,7 @@ const heard = (serial: string | null, rssi: number | null, boardType: string | n
   ({ serial, rssi, boardType }) as QuickstartScanDevice;
 const hear = (devices: QuickstartScanDevice[], agoMs = 0) => {
   const endedAtMs = Date.now() - agoMs;
-  noteAppOpenScanEnded({ devices, startedAtMs: endedAtMs - 6000, endedAtMs });
+  noteAppOpenScanEnded({ devices, startedAtMs: endedAtMs - 6000, endedAtMs }, getCredentialGeneration());
 };
 const ask = (changes: Partial<Parameters<typeof askWifiPassword>[0]> = {}) =>
   askWifiPassword({ gymUuid: 'cellar', isStaff: false, isConnected: false, ...changes });
@@ -72,6 +73,12 @@ describe('the boards it heard', () => {
     expect(await boardsInReach(false)).toEqual([]);
     hear([heard('1', -40)], 4 * HOUR - 60_000);
     expect(await boardsInReach(false)).toHaveLength(1);
+  });
+
+  it('are none of those the last account on this phone heard', async () => {
+    hear([heard('1', -40)]);
+    invalidateCredentialSnapshots();
+    expect(await boardsInReach(false)).toEqual([]);
   });
 });
 

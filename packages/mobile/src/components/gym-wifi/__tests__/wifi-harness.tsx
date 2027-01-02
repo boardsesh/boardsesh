@@ -12,7 +12,6 @@ type Dialog = { title: string; message?: string; confirmLabel: string };
 const phone = vi.hoisted(() => ({
   viewerId: 'me' as string | null,
   isOffline: false,
-  isCardUp: false,
   isSure: true,
   isFocused: true,
   onFocus: new Set<() => void>(),
@@ -42,12 +41,15 @@ const server = vi.hoisted(() => ({
 
 export { phone, server };
 
-/** Another page comes over this one, which stays where it is. */
-export const coverPage = () =>
+const focusPage = (isFocused: boolean) =>
   act(() => {
-    phone.isFocused = false;
+    phone.isFocused = isFocused;
     phone.onFocus.forEach((tell) => tell());
   });
+/** Another page comes over this one, which stays where it is. */
+export const coverPage = () => focusPage(false);
+/** And goes again. */
+export const uncoverPage = () => focusPage(true);
 
 /** What the stack does with a way out: asks the page first when it holds on. */
 export function goAway(how: string) {
@@ -164,7 +166,6 @@ vi.mock('../../../providers/theme-provider', () => ({
     surfaces: { grouped: {} },
   }),
 }));
-vi.mock('../../gym-arrival/use-home-arrival', () => ({ useHomeArrival: () => (phone.isCardUp ? {} : null) }));
 vi.mock('../../ActivityIndicator', () => ({
   ActivityIndicator: () => createElement('i', { role: 'progressbar' }),
 }));
@@ -323,8 +324,8 @@ export function arriveAt(gymUuid: string) {
 }
 
 export let client = new QueryClient();
-export const onScreen = (children: ReactNode) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-export const draw = (children: ReactNode) => render(onScreen(children));
+export const draw = (children: ReactNode) =>
+  render(<QueryClientProvider client={client}>{children}</QueryClientProvider>);
 
 /** Every place the name and the password could slip out of what replay masks, as one string. */
 export const everythingSaid = () =>
@@ -336,7 +337,6 @@ beforeEach(() => {
   Object.assign(phone, {
     viewerId: 'me',
     isOffline: false,
-    isCardUp: false,
     isSure: true,
     isFocused: true,
     account: 1,

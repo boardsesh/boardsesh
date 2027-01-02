@@ -24,6 +24,7 @@ import {
   useFirstConnectSelector,
   useFirstConnectSnapshot,
 } from '../../lib/onboarding/first-connect-store';
+import { useHasBeenFocused } from '../../hooks/use-has-been-focused';
 import { useSetting } from '../../settings';
 import { useFirstConnectCtaEnabled, useWallSwipeToDriveEnabled } from '../../providers/feature-flags-provider';
 import { useIsCrewSession } from '../../providers/queue-provider';
@@ -159,12 +160,14 @@ function FirstConnectCardBody({ boardName, boardHasLights, presentation = 'conne
   });
 
   // Counts this launch against the card's two. A launch it already appeared on
-  // keeps it, so recording never hides the card it was recorded for.
+  // keeps it, so recording never hides the card it was recorded for. The iOS tab
+  // bar draws Climbs behind Home at launch, so a card counts once Climbs opens.
+  const climbsOpened = useHasBeenFocused();
   useEffect(() => {
-    if (visible) {
+    if (visible && climbsOpened) {
       void recordFirstConnectCardLaunch(FIRST_CONNECT_LAUNCH_ID);
     }
-  }, [visible]);
+  }, [visible, climbsOpened]);
 
   const runConnect = useCallback(
     async (action: 'connect' | 'retry') => {

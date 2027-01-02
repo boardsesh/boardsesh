@@ -31,15 +31,13 @@ import { useToast } from '../../providers/toast-provider';
  * moved to that board first (#7001). `move_to_wall_callout`: the player's
  * Switch board, to a board at this gym (the name predates the button, and
  * dashboards read it). `switch_board_button`: the same button, to one of the
- * climber's own boards in another building (#8510). `home_switcher`: a board in
- * the sheet under Home's board pill.
+ * climber's own boards in another building (#8510).
  */
 export type BoardSwitchSource =
   | 'presence_sheet_sibling'
   | 'move_to_wall_callout'
   | 'connect_climb_board'
-  | 'switch_board_button'
-  | 'home_switcher';
+  | 'switch_board_button';
 
 export type SwitchBoardOutcome = 'switched' | 'noop' | 'failed';
 
@@ -60,11 +58,6 @@ export type SwitchBoardOptions = {
    * board the climber just left.
    */
   onSwitched?: (board: UserBoard) => void;
-  /**
-   * Says that the switch failed, in the place of the toast. For a sheet that
-   * stays open: a toast would be drawn behind it.
-   */
-  onFailed?: (board: UserBoard) => void;
   /**
    * Tell the party which wall we moved to. Injected rather than reached for:
    * the session mutation lives on the queue context, and a hook in `lib/` that
@@ -105,7 +98,6 @@ export function useSwitchBoard({
   source,
   isLocalOnly = false,
   onSwitched,
-  onFailed,
   broadcastBoardPath,
   hasBleLink = false,
   inSession = false,
@@ -164,11 +156,7 @@ export function useSwitchBoard({
         // — otherwise the tap reads as ignored and they tap again.
         const reportFailure = (reason: 'write_failed' | 'superseded'): SwitchBoardOutcome => {
           track(SHARED_EVENTS.BoardSwapFailed, { source: callSource, fromBoardUuid, toBoardUuid: target.uuid, reason });
-          if (onFailed) {
-            onFailed(target);
-          } else {
-            showToast(t('mobile.boardPresence.gymWalls.switchFailed', { board: target.name }), 'error');
-          }
+          showToast(t('mobile.boardPresence.gymWalls.switchFailed', { board: target.name }), 'error');
           return 'failed';
         };
 
@@ -232,7 +220,6 @@ export function useSwitchBoard({
       showToast,
       t,
       onSwitched,
-      onFailed,
       broadcastBoardPath,
       source,
       isLocalOnly,

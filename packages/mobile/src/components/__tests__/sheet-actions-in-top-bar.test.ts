@@ -125,7 +125,11 @@ function modalRouteFiles(): string[] {
     const code = stripComments(source);
     for (const tag of openingTags(code, ['Stack\\.Screen'])) {
       const name = /\sname="([^"]+)"/.exec(tag)?.[1];
-      if (!name || !/presentation:\s*'(modal|transparentModal|fullScreenModal|formSheet|containedModal)'/.test(tag)) {
+      const isModal =
+        /presentation:\s*'(modal|transparentModal|fullScreenModal|formSheet|containedModal)'/.test(tag) ||
+        // A modal or a form sheet, decided in src/lib/boards/board-picker-sheet.ts.
+        tag.includes('options={boardPickerRouteOptions}');
+      if (!name || !isModal) {
         continue;
       }
       const base = path === 'src/application-root.tsx' ? 'app' : dirname(path);

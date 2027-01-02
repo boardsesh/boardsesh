@@ -263,3 +263,21 @@ export const wallGlowSurfaces = {
   dark: { ...BOKEH_DARK_SURFACE, label: '#FFFFFF', border: 'rgba(255, 255, 255, 0.2)' },
   light: { ...BOKEH_LIGHT_SURFACE, label: '#16111F', border: 'rgba(0, 0, 0, 0.12)' },
 } as const;
+
+/**
+ * The light on Home's project cards: a climb's lit holds, blurred, on deep violet, the same in light
+ * and dark mode. White carries 4.5:1 on every one of them at full strength, as the card's text is
+ * drawn over them. `dusk` darkens the light behind the board, never over it.
+ */
+export const projectLightColors = {
+  ground: '#191731',
+  hand: '#007C95',
+  finish: '#AE44B2',
+  start: '#6A55E8',
+  dusk: {
+    centre: 'rgba(18, 4, 22, 0.5)',
+    middle: 'rgba(18, 4, 22, 0.42)',
+    outer: 'rgba(18, 4, 22, 0.18)',
+    edge: 'rgba(18, 4, 22, 0)',
+  },
+} as const;

@@ -9,6 +9,9 @@ Fresh launch, then four fixed phases on the Climbs tab:
   3. fast up   ten hard flicks back up through rows already seen.
   4. fast down ten hard flicks down again, then one more open.
 
+The app opens on Home by default. Before the run, set Settings › Home › Open the
+app on to Climbs on the test phone, or the gestures land on Home.
+
 --cold empties the hold-overlay cache at launch, so every thumbnail has to be
 rendered. Run cold for a comparison: a warm cache hides the render queue.
 

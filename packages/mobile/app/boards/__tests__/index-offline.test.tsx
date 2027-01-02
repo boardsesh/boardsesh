@@ -12,9 +12,8 @@ vi.mock('../../../src/components/PressableSurface', async () => {
       createElement(Pressable, { ...props, onPress: props.disabled ? undefined : props.onPress }),
   };
 });
-vi.mock('../../../src/providers/queue-provider', () => ({
-  useQueueActions: () => ({ clearSession: vi.fn(async () => {}) }),
-}));
+vi.mock('../../../src/providers/queue-provider', () => ({ useQueueActions: () => ({ clearSession: vi.fn() }) }));
+vi.mock('../../../src/lib/boards/use-home-picker', () => ({ useHomePicker: () => ({ isFromHome: false }) }));
 //
 // Regression cover for #3897: with no signal the board picker used to render its
 // "No boards yet — create one" empty state. `myBoards` is a plain network query and
@@ -78,18 +77,8 @@ const board = (overrides: Partial<UserBoard> & { uuid: string; name: string }): 
     ...overrides,
   }) as unknown as UserBoard;
 
-vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
-  View: ({ children }: Children) => createElement('div', null, children),
-  ScrollView: ({ children }: Children) => createElement('div', null, children),
-  Pressable: ({ children, onPress }: Children & { onPress?: () => void }) =>
-    createElement('button', { onClick: onPress, type: 'button' }, children),
-  StyleSheet: {
-    flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
-    create: (styles: Record<string, unknown>) => styles,
-    hairlineWidth: 1,
-  },
-}));
+vi.mock('react-native', async () => (await import('../../../test/picker-react-native')).pickerReactNative);
+vi.mock('../../../src/components/board-discovery/GymBoardCovers', () => ({ GymBoardCovers: () => null }));
 
 vi.mock('../../../src/lib/spray/use-spray-import-progress', () => ({
   useSprayImportProgress: (boards: unknown[]) => ({ boards, stale: false, unfinishedWallUuids: new Set<string>() }),

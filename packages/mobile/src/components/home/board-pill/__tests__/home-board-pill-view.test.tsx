@@ -59,7 +59,6 @@ vi.mock('../../../PressableSurface', () => ({
     onPress: () => void;
     accessibilityLabel: string;
     accessibilityHint?: string;
-    accessibilityState?: { expanded: boolean };
     testID: string;
   }) =>
     createElement(
@@ -68,7 +67,6 @@ vi.mock('../../../PressableSurface', () => ({
         onClick: props.onPress,
         'aria-label': props.accessibilityLabel,
         'aria-description': props.accessibilityHint,
-        'aria-expanded': props.accessibilityState?.expanded,
         'data-testid': props.testID,
       },
       props.children,
@@ -122,20 +120,6 @@ describe('on a board', () => {
     expect(pill().getAttribute('aria-description')).toBe('mobile.home.boardCard.switchHint');
     fireEvent.click(pill());
     expect(onPress).toHaveBeenCalledOnce();
-  });
-
-  it('points its caret up while the sheet is open, and says so', () => {
-    const { rerender } = render(pillOn('Blochaus'));
-    const turn = () => styleOf(document.querySelector('[data-icon="chevron.down"]')?.parentElement).transform;
-    expect(pill().getAttribute('aria-expanded')).toBe('false');
-    expect(turn()).toBeUndefined();
-    rerender(createElement(HomeBoardPillView, { state: on('Blochaus'), board: BOARD, isExpanded: true, onPress }));
-    expect(pill().getAttribute('aria-expanded')).toBe('true');
-    expect(turn()).toEqual([{ rotate: '180deg' }]);
-    cleanup();
-    // Without a board it opens a screen, which nothing folds back into the pill.
-    show({ kind: 'noBoard' });
-    expect(pill().getAttribute('aria-expanded')).toBeNull();
   });
 
   it('has its picture in the glass in UIKit’s bar, which shades the page under a picture of its own', () => {

@@ -113,7 +113,6 @@ export function HomeView({
             </>
           }
         />
-        {overlays}
       </View>
     );
   }

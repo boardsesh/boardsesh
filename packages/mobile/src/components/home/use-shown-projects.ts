@@ -3,8 +3,8 @@ import { deriveProjects, type ClimbProject } from '@boardsesh/profile-stats';
 import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
 import { useActivityTicksRead } from './use-activity-ticks';
 
-/** Three rows, then See all: the shelf is a way back to the wall, not the whole list. */
-const SHELF_ROWS = 3;
+/** Then See all: the shelf is a way back to the wall, not the whole list. */
+const SHELF_CLIMBS = 8;
 
 export const NO_PROJECTS: readonly ClimbProject<ActivityTick>[] = [];
 /** Two sections ask about the same logbook, so its projects are worked out once. */
@@ -26,7 +26,7 @@ function projectsOf(ticks: readonly ActivityTick[]): readonly ClimbProject<Activ
  * phone's logbook cannot answer.
  */
 export function useShownProjects(enabled: boolean): readonly ClimbProject<ActivityTick>[] | undefined {
-  return useLatestProjects(enabled, SHELF_ROWS);
+  return useLatestProjects(enabled, SHELF_CLIMBS);
 }
 
 /** The same, for a section that starts from more of them than Back to your projects shows. */

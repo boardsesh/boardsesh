@@ -17,16 +17,15 @@ import {
   beginArrivalOpening,
   clearArrival,
   dismissArrival,
+  dismissAskedArrival,
   getArrival,
   getArrivalVisit,
   getUndoneSwitches,
   isBoundByArrival,
   hasPickedThisOpening,
-  isShownToBeAt,
   markBoundByArrival,
   noteArrivalUndone,
   noteExplicitBoardPick,
-  notePresence,
   noteStillAtVisit,
   openArrivalsFor,
   publishArrival,
@@ -34,6 +33,7 @@ import {
   unsettleArrival,
   useArrival,
   withdrawArrival,
+  type Arrival,
 } from '../arrival-store';
 import { MAX_UNDONE_PAIRS } from '../arrival-record';
 import { VISIT_MAX_GAP_MS } from '../arrival-visit';
@@ -425,49 +425,40 @@ describe('the event', () => {
   });
 });
 
-describe('the proof that the climber is at a gym', () => {
-  const visitB = () => publish(switchToB, START);
-
-  it('needs more than a visit, outlives a restart, and is for that gym and climber only', () => {
-    visitB();
-    notePresence(ME, 'unknown', START);
-    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
-    notePresence(ME, 'here', START);
-    coldStart();
-    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(true);
-    expect(isShownToBeAt(ME, 'gym-a', START)).toBe(false);
-    expect(isShownToBeAt('somebody-else', 'gym-b', START)).toBe(false);
+describe('“Which board?” closed without a pick', () => {
+  const asked = (place: typeof GYM_B): Arrival => ({
+    outcome: 'ask',
+    evidence: 'serial',
+    place: placeOfBoard(testBoard('b1', place)),
+    boards: [testBoard('b1', place), testBoard('b2', place)],
+    userId: ME,
+    detectedAt: START,
+    settled: true,
   });
 
-  it('lasts 15 minutes from the proof, however long weaker signs carry the visit on', () => {
-    visitB();
-    notePresence(ME, 'here', START);
-    const later = START + 15 * 60_000;
-    publish(switchToB, later);
-    notePresence(ME, 'unknown', later);
-    expect(isShownToBeAt(ME, 'gym-b', later)).toBe(true);
-    expect(isShownToBeAt(ME, 'gym-b', later + 1)).toBe(false);
-    // The visit itself has its 4 hours, and a new proof its own 15 minutes.
-    expect(getArrivalVisit(ME, later + VISIT_MAX_GAP_MS - 1)).not.toBeNull();
-    notePresence(ME, 'here', later + 1);
-    expect(isShownToBeAt(ME, 'gym-b', later + 1)).toBe(true);
-    // The same scan read again later is no newer.
-    notePresence(ME, 'here', later + 60_000, later + 1);
-    expect(isShownToBeAt(ME, 'gym-b', later + 1 + 15 * 60_000)).toBe(true);
-    expect(isShownToBeAt(ME, 'gym-b', later + 2 + 15 * 60_000)).toBe(false);
+  it('is a no for the visit it was asked in, also once its finding is too old to act on', () => {
+    publish(switchToB, START);
+    const muchLater = START + ARRIVAL_MAX_AGE_MS + 1;
+    expect(dismissAskedArrival(asked(GYM_B), muchLater)).toBe(true);
+    expect(getArrivalVisit(ME, muchLater)).toMatchObject({ silencedBy: 'dismissed', place: { gymUuid: 'gym-b' } });
   });
 
-  it('goes when a position says elsewhere, when another gym is found, and at sign-out', () => {
-    for (const leave of [() => notePresence(ME, 'elsewhere', START), () => publish(stayedAtA, START), clearArrival]) {
-      openArrivalsFor(ME);
-      visitB();
-      notePresence(ME, 'here', START);
-      expect(isShownToBeAt(ME, 'gym-b', START)).toBe(true);
-      leave();
-      expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
-    }
-    visitB();
-    notePresence(ME, 'here', START);
-    expect(isShownToBeAt(ME, 'gym-b', START)).toBe(false);
+  it('leaves what was found at another gym since, and the visit there', () => {
+    publish(switchToB, START);
+    expect(dismissAskedArrival(asked(GYM_A), START)).toBe(false);
+    expect(getArrival(ME, START)).toMatchObject({ outcome: 'switch' });
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+    withdrawArrival();
+    expect(dismissAskedArrival(asked(GYM_A), START)).toBe(false);
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+  });
+
+  it('takes back no pick, and says nothing for another climber', () => {
+    publish(switchToB, START);
+    expect(dismissAskedArrival({ ...asked(GYM_B), userId: 'somebody-else' }, START)).toBe(false);
+    expect(getArrival(ME, START)).not.toBeNull();
+    noteExplicitBoardPick(boardAtB, START);
+    expect(dismissAskedArrival(asked(GYM_B), START)).toBe(false);
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: 'picked' });
   });
 });

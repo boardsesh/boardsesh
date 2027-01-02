@@ -87,17 +87,32 @@ describe('a tap on Climb at another gym', () => {
     expect(boards.set).toHaveBeenCalledOnce();
   });
 
-  it('asks in the sheet on that screen when several boards fit', async () => {
+  const findTwoAtB = async () => {
     world.lookup.boards = [boardAtB, secondAtB];
     await open();
     hear('222');
     hear('333');
     await wait(SCAN_MS + 1_000);
+  };
+
+  it('asks on that screen when several boards fit', async () => {
+    await findTwoAtB();
     const asked = found();
     expect(await tapClimb()).toEqual({ kind: 'asked' });
-    expect(boards.openSheet.mock.calls).toEqual([[mine, { arrival: asked, host: 'home' }]]);
+    expect(boards.ask.mock.calls).toEqual([['home', asked]]);
     expect(boards.set).not.toHaveBeenCalled();
     expect(events()).toEqual([['Gym Arrival Asked', { evidence: 'serial' }]]);
+  });
+
+  it('goes on without a question, and counts none, when the picker did not open', async () => {
+    await findTwoAtB();
+    boards.ask.mockReturnValue(false);
+    const tappedAt = Date.now();
+    expect(await tapClimb()).toEqual({ kind: 'nothing' });
+    // At once: the screen is there and says no, as it does without a signal.
+    expect(Date.now()).toBe(tappedAt);
+    expect(events()).toEqual([]);
+    expect(found()).toMatchObject({ outcome: 'ask' });
   });
 
   it('leaves the board, and the card, when the setting is off', async () => {

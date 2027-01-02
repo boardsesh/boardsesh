@@ -3,32 +3,25 @@ import { View } from 'react-native';
 import type { GymArrivalEvidence } from '@boardsesh/analytics';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { StoryHomeBoardPill } from '../../dev/fixtures/home-board-pill';
-import {
-  STORY_ARRIVAL_GYM,
-  STORY_ARRIVAL_KILTER,
-  STORY_ARRIVAL_MOONS,
-  STORY_SWITCHER_BIG_GYM,
-  STORY_SWITCHER_GARAGE,
-  STORY_SWITCHER_KILTER,
-  STORY_SWITCHER_OWN,
-} from '../../dev/fixtures/home-board-switcher';
+import { STORY_ARRIVAL_GARAGE, STORY_ARRIVAL_KILTER, STORY_ARRIVAL_MOONS } from '../../dev/fixtures/gym-arrival';
+import { STORY_COVERS_BIG_GYM, STORY_COVERS_THREE } from '../../dev/fixtures/gym-board-covers';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useStoryFixedFooterBottom } from '../../dev/stories/use-story-bottom-inset';
 import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
 import { spacing } from '../../theme/tokens';
 import { ClimbsStory } from '../climbs/Climbs.stories';
 import { homeBoardSummary } from '../home/board-pill/home-board-summary';
-import { describeGymBoards, homeSwitcherBoards } from '../home/board-switcher/home-switcher-boards';
-import { HomeBoardSwitcherSheetView } from '../home/board-switcher/HomeBoardSwitcherSheetView';
 import { HomeStory } from '../home/Home.stories';
 import { HomeClimbTilesView } from '../home/jump-back-in/HomeClimbTilesView';
 import { HomeQuickTilesView } from '../home/jump-back-in/HomeQuickTilesView';
 import { JumpBackInColumn } from '../home/jump-back-in/JumpBackInSection';
 import { ArrivalCardFrame } from './ArrivalCardFrame';
 import { ArrivalUndoBarView } from './ArrivalUndoBarView';
+import { arrivalCovers } from './arrival-covers';
 import { GymArrivalCardView } from './GymArrivalCardView';
 
 // The climber's board is the Kilter at Sharma Climbing Gavà, and they are at Climbat La Foixarda.
+// "Which board?" is the board picker: see Boards / Gym row.
 
 const noop = () => {};
 const NO_ANGLES = {};
@@ -39,7 +32,7 @@ const PILL_AFTER = <StoryHomeBoardPill state={{ kind: 'board', summary: homeBoar
 const STAYS_MS = 600_000;
 const OFFER = {
   board: STORY_ARRIVAL_KILTER,
-  previous: STORY_SWITCHER_KILTER,
+  previous: STORY_COVERS_THREE[0],
   place: { gymName: STORY_ARRIVAL_KILTER.gymName ?? null },
   nonce: 1,
 };
@@ -68,7 +61,7 @@ function StoryCard({
   return (
     <GymArrivalCardView
       gymName={gymName}
-      boards={describeGymBoards(boards, NO_ANGLES)}
+      covers={arrivalCovers(boards, NO_ANGLES)}
       evidence={evidence}
       onSwitch={noop}
       onDismiss={noop}
@@ -127,41 +120,6 @@ function WithUndo({ children }: { children: ReactNode }) {
   );
 }
 
-const ASKED = homeSwitcherBoards({
-  anchor: STORY_SWITCHER_KILTER,
-  currentUuid: STORY_SWITCHER_KILTER.uuid,
-  currentAngle: STORY_SWITCHER_KILTER.angle,
-  gymBoards: STORY_ARRIVAL_GYM,
-  isGymLoading: false,
-  ownBoards: STORY_SWITCHER_OWN,
-  rememberedAngles: NO_ANGLES,
-  matches: { gymName: STORY_ARRIVAL_KILTER.gymName ?? null, boards: STORY_ARRIVAL_MOONS },
-});
-
-function AskSheet({ onReady, onError }: StoryRenderControls) {
-  return (
-    <>
-      <HomeStory sections={climbTiles(true)} state="empty" onError={onError} />
-      <HomeBoardSwitcherSheetView
-        visible
-        isAsking
-        boards={ASKED}
-        isLoadingOwn={false}
-        hasMoreOwn={false}
-        note={null}
-        error={null}
-        onSelect={noop}
-        onClose={noop}
-        onOpenPicker={noop}
-        onSignIn={noop}
-        onRetry={noop}
-        onFullyDismissed={noop}
-        onPresented={onReady}
-      />
-    </>
-  );
-}
-
 const card = (name: string, shown: Shown = {}): ComponentStory => ({
   name,
   readiness: 'explicit',
@@ -189,7 +147,7 @@ const stories: StoryModule = {
     },
     card: card('Heard over Bluetooth'),
     cardGps: card('Found by position alone', { evidence: 'gps' }),
-    cardHomeWall: card('A wall at no gym', { boards: [STORY_SWITCHER_GARAGE], gymName: null }),
+    cardHomeWall: card('A wall at no gym', { boards: [STORY_ARRIVAL_GARAGE], gymName: null }),
     cardLongGym: card('A gym with a long name', { gymName: LONG_GYM }),
     cardLargeText: card('Large text: Switch under the words (set the simulator to AX1)', { fontScale: 1.786 }),
     cardSeveral: choice('Two boards fit', { boards: STORY_ARRIVAL_MOONS, evidence: 'box_and_gps' }),
@@ -198,7 +156,7 @@ const stories: StoryModule = {
       evidence: 'box_and_gps',
       fontScale: 1.786,
     }),
-    cardMany: choice('More boards than fit side by side', { boards: STORY_SWITCHER_BIG_GYM, evidence: 'gps' }),
+    cardMany: choice('More boards than fit side by side', { boards: STORY_COVERS_BIG_GYM, evidence: 'gps' }),
     climbs: {
       ...climbs,
       name: 'Above a climb list that is in use',
@@ -214,12 +172,6 @@ const stories: StoryModule = {
           onError={onError}
         />
       ),
-    },
-    askSheet: {
-      ...home,
-      name: 'Which board? The boards that fit lead the sheet',
-      readiness: 'explicit',
-      render: (controls) => <AskSheet {...controls} />,
     },
     undo: {
       ...climbs,

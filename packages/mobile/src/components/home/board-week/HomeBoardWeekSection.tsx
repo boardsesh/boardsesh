@@ -19,11 +19,12 @@ import type { ClimbArtThumbnail } from '../../ClimbArtCard';
 import { SHELF_HEADER_CONTENT_GAP, ShelfSection } from '../../ShelfHeader';
 import { Text } from '../../Text';
 import { TextAction } from '../../TextAction';
-import { HomeClimbCards, type HomeClimbCard } from '../HomeClimbCards';
+import { ClimbTile } from '../cards/ClimbTile';
+import { GradeCoverCard } from '../cards/GradeCoverCard';
+import type { HomeCardClimb } from '../cards/home-card-climb';
+import { HomeCardShelf } from '../cards/HomeCardShelf';
 import { boardWeekReason, boardWeekTagLabel } from './board-week-reason';
 import { useBoardWeek, type BoardWeek } from './use-board-week';
-
-const CARDS = 3;
 
 export type BoardWeekListKind = 'trending' | 'new';
 
@@ -34,7 +35,8 @@ const LISTS = {
 
 /**
  * "This week on your {board}" (#8257): what is rising and what is new on the board on Jump back
- * in's card, each a shelf of three climbs with why they are there. Draws nothing until there is a climb to show.
+ * in's card: Trending as covers in their grade's colour, New as two rows of tiles. Draws nothing until there is a
+ * climb to show.
  */
 export const HomeBoardWeekSection = memo(function HomeBoardWeekSection() {
   const week = useBoardWeek();
@@ -132,6 +134,20 @@ const BoardWeekList = memo(function BoardWeekList({ kind, list, board, onOpenCli
     },
     [list.climbs, onOpenClimb, kind],
   );
+  const renderCard = useCallback(
+    (
+      { climb, grade, gradeColor, angle, isOtherAngle, line, accessibilityLabel, testID }: BoardWeekCard,
+      position: number,
+    ) => {
+      const shared = { climb, grade, gradeColor, accessibilityLabel, testID, position, onOpen: openAt, Thumbnail };
+      return kind === 'trending' ? (
+        <GradeCoverCard {...shared} angle={angle} line={line} />
+      ) : (
+        <ClimbTile {...shared} angle={isOtherAngle ? angle : null} />
+      );
+    },
+    [kind, openAt, Thumbnail],
+  );
   return (
     <View style={styles.list} testID={`home-board-week-${kind}`}>
       <View style={styles.listHeader}>
@@ -147,36 +163,54 @@ const BoardWeekList = memo(function BoardWeekList({ kind, list, board, onOpenCli
           testID={`home-board-week-${kind}-all`}
         />
       </View>
-      <HomeClimbCards cards={cards} size="large" onOpen={openAt} Thumbnail={Thumbnail} />
+      <HomeCardShelf items={cards} keyOf={keyOfCard} renderCard={renderCard} rows={kind === 'new' ? 2 : 1} />
     </View>
   );
 });
 
-function useBoardWeekCards({ climbs, step }: WeekOnBoardListResult, board: UserBoard): HomeClimbCard[] {
+type BoardWeekCard = {
+  climb: HomeCardClimb;
+  grade: string | null;
+  gradeColor?: string;
+  /** The angle the grade is from. */
+  angle: string;
+  /** That is not the angle the climb opens at. */
+  isOtherAngle: boolean;
+  line: string;
+  accessibilityLabel: string;
+  testID: string;
+};
+const keyOfCard = ({ climb }: BoardWeekCard) => climb.climbUuid;
+
+function useBoardWeekCards({ climbs, step }: WeekOnBoardListResult, board: UserBoard): BoardWeekCard[] {
   const { t } = useTranslation('feed');
   const { t: tClimbs } = useTranslation('climbs');
   const { resolveGrade } = useDisplayGrade();
   return useMemo(() => {
     const { boardType, layoutId, sizeId, setIds, angle } = board;
     const boardName = toBoardName(boardType);
-    return climbs.slice(0, CARDS).map(({ climb, reason }) => {
+    return climbs.map(({ climb, reason }) => {
       const { label, color } = resolveGrade(climb, boardType);
       // The grade can come from another angle than the one the climb opens at: `statsAngle` says
       // which, and it is not `topAngle` when the climb has stats at another angle only.
       const gradeAngle = climb.statsAngle ?? reason.topAngle;
+      const isOtherAngle = gradeAngle !== angle;
       const gradeAt =
-        label && gradeAngle !== angle ? tClimbs('mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
-      const { short, spoken } = boardWeekReason(reason, step, t);
+        label && isOtherAngle ? tClimbs('mobile.climbRow.setAngleMarker', { angle: gradeAngle }) : undefined;
+      const { drawn, spoken } = boardWeekReason(reason, step, t);
       const tag = boardWeekTagLabel(reason.tag, t);
       return {
-        key: climb.uuid,
-        climbUuid: climb.uuid,
-        name: climb.name,
-        frames: climb.frames,
-        board: { boardName, layoutId, sizeId, setIds },
+        climb: {
+          climbUuid: climb.uuid,
+          name: climb.name,
+          frames: climb.frames,
+          board: { boardName, layoutId, sizeId, setIds },
+        },
         grade: label || null,
         gradeColor: color,
-        detail: [gradeAt, tag, short].filter((line): line is string => !!line),
+        angle: `${gradeAngle}°`,
+        isOtherAngle,
+        line: drawn,
         accessibilityLabel: [climb.name, label, gradeAt, ...spoken, tag].filter(Boolean).join(', '),
         testID: `home-board-week-climb-${climb.uuid}`,
       };

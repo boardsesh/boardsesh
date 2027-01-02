@@ -456,7 +456,7 @@ describe('AuthProvider anonymous read-only gate (web)', () => {
     renderGate();
 
     await waitFor(() => expect(redirectMock).toHaveBeenCalledWith(next));
-    expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/climbs');
+    expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/home');
   });
 
   // The register branch of the same flow: login forwards `next` to the sign-up
@@ -472,25 +472,25 @@ describe('AuthProvider anonymous read-only gate (web)', () => {
     renderGate();
 
     await waitFor(() => expect(redirectMock).toHaveBeenCalledWith(next));
-    expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/climbs');
+    expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/home');
   });
 
-  it('drops a hostile next= and falls back to the Climbs tab', async () => {
+  it('drops a hostile next= and falls back to the start-up tab', async () => {
     getAuthTokenMock.mockResolvedValue('jwt-token');
     routerState.segments = ['auth', 'login'];
     window.history.replaceState({}, '', '/auth/login?next=//evil.example');
 
     renderGate();
 
-    await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/climbs'));
+    await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/home'));
     expect(redirectMock).not.toHaveBeenCalledWith(expect.stringContaining('evil.example'));
   });
 
   // #6289: the start-up choice only fills in when sign-in has nowhere of its
   // own to go. The climb a visitor signed in to see still wins.
-  describe('with Home chosen as the start-up tab', () => {
-    beforeEach(() => setSetting('startupScreen', 'home'));
-    afterEach(() => setSetting('startupScreen', 'climbs'));
+  describe('with Climbs chosen as the start-up tab', () => {
+    beforeEach(() => setSetting('startupScreen', 'climbs'));
+    afterEach(() => setSetting('startupScreen', 'home'));
 
     it('still lands a freshly signed-in visitor on the climb their next= names', async () => {
       const next = '/b/the-gym/40/view/crimpy-thing-0A1B2C3D4E5F60718293A4B5C6D7E8F9';
@@ -501,18 +501,18 @@ describe('AuthProvider anonymous read-only gate (web)', () => {
       renderGate();
 
       await waitFor(() => expect(redirectMock).toHaveBeenCalledWith(next));
-      expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/home');
+      expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/climbs');
     });
 
-    it('lands an untargeted sign-in on Home', async () => {
+    it('lands an untargeted sign-in on Climbs', async () => {
       getAuthTokenMock.mockResolvedValue('jwt-token');
       routerState.segments = ['auth', 'login'];
       window.history.replaceState({}, '', '/auth/login');
 
       renderGate();
 
-      await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/home'));
-      expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/climbs');
+      await waitFor(() => expect(redirectMock).toHaveBeenCalledWith('/(tabs)/climbs'));
+      expect(redirectMock).not.toHaveBeenCalledWith('/(tabs)/home');
     });
   });
 });
