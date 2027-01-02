@@ -1,4 +1,5 @@
 // Install Sentry before PostHog and worklet error handlers wrap it.
+import { boardPickerRouteOptions } from './lib/boards/board-picker-sheet';
 import { wrapWithSentry } from './lib/sentry';
 // Configure Observe before the router reads isInitialized() on first mount.
 import './lib/observe-bootstrap';
@@ -468,10 +469,7 @@ function RootLayout() {
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="boards"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
+                                                                                options={boardPickerRouteOptions}
                                                                               />
                                                                               {/* The full-screen gym map (#8961), also over the picker's
                                                       sheet. transparentModal with the opaque backing

@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { homeBoardPillTapped, type HomeBoardPillAction } from '@boardsesh/analytics';
 import { track } from '../../../lib/analytics';
-import { openHomeBoardSwitcher } from '../board-switcher/home-board-switcher-store';
+import { openNextPickerHalf } from '../../../lib/boards/board-picker-sheet';
 import { homeBoardSummary } from './home-board-summary';
 import { useHomeBoardState, type HomeBoardStatus } from './use-home-board-state';
 import type { HomeBoardPillState } from './use-home-board-pill-copy';
@@ -33,9 +33,10 @@ export function useHomeBoardPill() {
     track(event.name, event.properties);
     if (action === 'retry') {
       retryBoard();
-    } else if (board) {
-      openHomeBoardSwitcher(board);
     } else {
+      if (board) {
+        openNextPickerHalf();
+      }
       openBoardSwitcher();
     }
   }, [action, board, openBoardSwitcher, retryBoard]);
