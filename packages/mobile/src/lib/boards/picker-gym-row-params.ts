@@ -9,7 +9,7 @@ export type PickerGymRowParams = {
   rowGym?: string;
   /** The boards that come first in the row, by uuid, with a comma between them. */
   rowBoards?: string;
-  /** '1' when the picker asks which of `rowBoards` the climber is at. */
+  /** The question's id, when the picker asks which of `rowBoards` the climber is at (`picker-question.ts`). */
   rowAsks?: string;
 };
 
@@ -19,15 +19,16 @@ export type PickerGymRowRequest = {
   /**
    * The app opened the picker, to ask which of these boards the climber is at: "Which board?". They all fit, so each
    * one shows, whatever gym it is listed at, and the row is there for a single board and at any text size too.
+   * The id is from `nextPickerQuestion`.
    */
-  asks?: boolean;
+  question?: string;
 };
 
-export function pickerGymRowParams({ gymUuid, leadUuids, asks }: PickerGymRowRequest): PickerGymRowParams {
+export function pickerGymRowParams({ gymUuid, leadUuids, question }: PickerGymRowRequest): PickerGymRowParams {
   return {
     ...(gymUuid ? { rowGym: gymUuid } : null),
     rowBoards: leadUuids.join(','),
-    ...(asks ? { rowAsks: '1' } : null),
+    ...(question ? { rowAsks: question } : null),
   };
 }
 
@@ -38,7 +39,7 @@ export function readPickerGymRow({ rowGym, rowBoards, rowAsks }: PickerGymRowPar
   if (!gymUuid && leadUuids.length === 0) {
     return null;
   }
-  return { gymUuid, leadUuids, ...(rowAsks === '1' ? { asks: true } : null) };
+  return { gymUuid, leadUuids, ...(typeof rowAsks === 'string' && rowAsks ? { question: rowAsks } : null) };
 }
 
 let loadedBoards: readonly UserBoard[] = [];

@@ -1,6 +1,7 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { notePickerQuestionShown } from '../../lib/boards/picker-question';
 import type { BoardPickSection, BoardPickSource } from '../../lib/boards/use-activate-board';
 import { ShelfSection } from '../ShelfHeader';
 import type {
@@ -26,7 +27,7 @@ const pickAt = (position: number): GymRowPick => ({ pickSource: 'gym_walls', sec
 
 /** The picker's first row: this gym's boards, side by side, or as rows with large text. */
 export function PickerGymRowSection({
-  row: { gymUuid, gymName, covers, isLoading, holdsHeight, isStacked },
+  row: { gymUuid, gymName, covers, isLoading, holdsHeight, isStacked, question },
   itemOptions,
   menuCapabilities,
   onPick,
@@ -55,6 +56,11 @@ export function PickerGymRowSection({
   onSeeGym: (gymUuid: string) => void;
 }) {
   const { t } = useTranslation('boards');
+  useEffect(() => {
+    if (question !== null) {
+      notePickerQuestionShown(question);
+    }
+  }, [question]);
   const boards = useMemo<GymRowBoard[]>(() => {
     const coversByUuid = new Map(covers.map((cover) => [cover.board.uuid, cover]));
     return pickerTopBoardsToItems(

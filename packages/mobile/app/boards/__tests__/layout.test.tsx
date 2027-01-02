@@ -155,7 +155,7 @@ it.each([
 it.each([
   ['Change board', { returnTo: '/(tabs)/home', rowGym: 'crux', rowBoards: 'kilter' }],
   ['Change board', undefined],
-  ['Which board?', { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'kilter,moon', rowAsks: '1' }],
+  ['Which board?', { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'kilter,moon', rowAsks: '7' }],
   ['Boards', { source: 'no_board' }],
   ['Boards', { source: 'onboarding', firstBoard: '1' }],
 ])('is called "%s" when opened with %o', (title, params) => {

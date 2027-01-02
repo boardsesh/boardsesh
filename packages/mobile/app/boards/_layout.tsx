@@ -32,7 +32,7 @@ function readPickerEntry(params: object | undefined): 'first_board' | 'no_board'
   if (isNoBoardEntry({ source: sourceParam })) {
     return 'no_board';
   }
-  return readPickerGymRow(params)?.asks ? 'which_board' : 'ordinary';
+  return readPickerGymRow(params)?.question ? 'which_board' : 'ordinary';
 }
 
 /**

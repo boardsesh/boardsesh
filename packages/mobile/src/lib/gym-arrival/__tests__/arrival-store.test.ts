@@ -17,6 +17,7 @@ import {
   beginArrivalOpening,
   clearArrival,
   dismissArrival,
+  dismissAskedArrival,
   getArrival,
   getArrivalVisit,
   getUndoneSwitches,
@@ -32,6 +33,7 @@ import {
   unsettleArrival,
   useArrival,
   withdrawArrival,
+  type Arrival,
 } from '../arrival-store';
 import { MAX_UNDONE_PAIRS } from '../arrival-record';
 import { VISIT_MAX_GAP_MS } from '../arrival-visit';
@@ -420,5 +422,43 @@ describe('the event', () => {
     publish(stayedAtA, START);
     publish(nothingFound, START);
     expect(analytics.track).not.toHaveBeenCalled();
+  });
+});
+
+describe('“Which board?” closed without a pick', () => {
+  const asked = (place: typeof GYM_B): Arrival => ({
+    outcome: 'ask',
+    evidence: 'serial',
+    place: placeOfBoard(testBoard('b1', place)),
+    boards: [testBoard('b1', place), testBoard('b2', place)],
+    userId: ME,
+    detectedAt: START,
+    settled: true,
+  });
+
+  it('is a no for the visit it was asked in, also once its finding is too old to act on', () => {
+    publish(switchToB, START);
+    const muchLater = START + ARRIVAL_MAX_AGE_MS + 1;
+    expect(dismissAskedArrival(asked(GYM_B), muchLater)).toBe(true);
+    expect(getArrivalVisit(ME, muchLater)).toMatchObject({ silencedBy: 'dismissed', place: { gymUuid: 'gym-b' } });
+  });
+
+  it('leaves what was found at another gym since, and the visit there', () => {
+    publish(switchToB, START);
+    expect(dismissAskedArrival(asked(GYM_A), START)).toBe(false);
+    expect(getArrival(ME, START)).toMatchObject({ outcome: 'switch' });
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+    withdrawArrival();
+    expect(dismissAskedArrival(asked(GYM_A), START)).toBe(false);
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: null });
+  });
+
+  it('takes back no pick, and says nothing for another climber', () => {
+    publish(switchToB, START);
+    expect(dismissAskedArrival({ ...asked(GYM_B), userId: 'somebody-else' }, START)).toBe(false);
+    expect(getArrival(ME, START)).not.toBeNull();
+    noteExplicitBoardPick(boardAtB, START);
+    expect(dismissAskedArrival(asked(GYM_B), START)).toBe(false);
+    expect(getArrivalVisit(ME, START)).toMatchObject({ silencedBy: 'picked' });
   });
 });

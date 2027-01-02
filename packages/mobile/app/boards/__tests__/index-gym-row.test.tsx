@@ -2,8 +2,8 @@
 // The picker as Home's pill opens it: this gym's boards in a row on top, each board shown once in the whole picker,
 // and a pick that goes back to Home.
 import { createElement, type ReactNode } from 'react';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { BoardCardMenu } from '../../../src/components/board-discovery/BoardDiscoveryCardView';
 import type { GymRowBoard } from '../../../src/components/board-discovery/GymBoardCovers';
@@ -25,11 +25,13 @@ const taps = vi.hoisted(() => ({
   track: vi.fn(),
   setActiveBoard: vi.fn(async () => {}),
   tellCrew: vi.fn(),
+  retry: vi.fn(),
   clearBoardOverride: vi.fn(),
 }));
 const state = vi.hoisted(() => ({
   params: {} as Record<string, string>,
   isOffline: false,
+  myBoardsAre: 'loaded' as 'loaded' | 'loading' | 'failed',
   activeBoard: null as unknown,
   myBoards: [] as unknown[],
   nearbyBoards: [] as unknown[],
@@ -112,12 +114,17 @@ vi.mock('../../../src/components/report-problem/use-report-problem', () => ({
 }));
 vi.mock('../../../src/components/ShelfHeader', () => ({
   SHELF_SECTION_GAP: 28,
-  ShelfSection: ({ title, children }: Children & { title: string }) =>
-    createElement('section', { 'aria-label': title }, children),
+  ShelfSection: ({ title, testID, children }: Children & { title: string; testID?: string }) =>
+    createElement('section', { 'aria-label': title, 'data-testid': testID }, children),
 }));
 vi.mock('../../../src/components/AccessibleTextInput', () => ({ AccessibleTextInput: () => null }));
-vi.mock('../../../src/components/ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../../src/components/Button', () => ({ Button: () => null }));
+vi.mock('../../../src/components/ActivityIndicator', () => ({
+  ActivityIndicator: () => createElement('progress'),
+}));
+vi.mock('../../../src/components/Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, title),
+}));
 vi.mock('../../../src/components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../../../src/components/Icon', () => ({ Icon: () => null }));
 vi.mock('../../../src/components/PressableSurface', () => ({ PressableSurface: () => null }));
@@ -149,11 +156,11 @@ vi.mock('../../../src/lib/graphql/hooks', () => {
       isFetching: false,
     }),
     useMyBoards: () => ({
-      data: state.isOffline ? undefined : { boards: state.myBoards },
-      isLoading: false,
-      isError: false,
+      data: state.isOffline || state.myBoardsAre !== 'loaded' ? undefined : { boards: state.myBoards },
+      isLoading: state.myBoardsAre === 'loading',
+      isError: state.myBoardsAre === 'failed',
       isRefetching: false,
-      refetch: vi.fn(),
+      refetch: taps.retry,
     }),
     useNearbyBoards: () => ({ data: { boards: state.nearbyBoards }, isLoading: false }),
     useProfile: () => ({ data: { id: 'me' } }),
@@ -245,6 +252,7 @@ vi.mock('../../../src/offline/use-offline-catalog-state', () => ({ useOfflineCat
 vi.mock('../../../src/offline/use-remember-downloaded-boards', () => ({ useRememberDownloadedBoards: vi.fn() }));
 
 const { default: BoardSelection } = await import('../index');
+const { notePickerQuestionShown, wasPickerQuestionShown } = await import('../../../src/lib/boards/picker-question');
 const { keepLoadedRowBoards } = await import('../../../src/lib/boards/picker-gym-row-params');
 
 const AT_CRUX = { gymUuid: 'crux', gymName: 'Crux' };
@@ -277,6 +285,7 @@ const show = () => render(createElement(BoardSelection));
 beforeEach(() => {
   state.params = { returnTo: '/(tabs)/home', rowGym: 'crux', rowBoards: 'kilter' };
   state.isOffline = false;
+  state.myBoardsAre = 'loaded';
   state.activeBoard = KILTER;
   state.myBoards = [GARAGE, KILTER, MOON];
   state.nearbyBoards = [TENSION, FAR];
@@ -362,7 +371,7 @@ it('has no row without a signal: that list is the boards on this phone', () => {
 });
 
 it('asks “Which board?” with the board that fits at a gym with one, and goes on to Climbs after a pick', async () => {
-  state.params = { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'tension', rowAsks: '1' };
+  state.params = { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'tension', rowAsks: '7' };
   state.activeBoard = FAR;
   state.myBoards = [GARAGE, FAR];
   state.gymBoards = undefined;
@@ -372,4 +381,59 @@ it('asks “Which board?” with the board that fits at a gym with one, and goes
   act(() => coversProps()?.onSelect(TENSION, 0));
   await waitFor(() => expect(taps.dismissTo.mock.calls).toEqual([['/(tabs)/climbs']]));
   expect(taps.setActiveBoard).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'tension' }));
+});
+
+describe('“Which board?” before the climber’s own boards are in', () => {
+  const YOUR_BOARDS = 'mobile.discovery.yourBoardsTitle';
+  beforeEach(() => {
+    notePickerQuestionShown('an earlier one');
+    state.params = { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'moon,tension', rowAsks: '7' };
+    state.activeBoard = FAR;
+    state.gymBoards = undefined;
+    keepLoadedRowBoards([TENSION, MOON]);
+  });
+
+  it('has the row at once, where only Your boards still loads, and the same row when they are in', () => {
+    state.myBoardsAre = 'loading';
+    const { rerender } = show();
+    expect(coverUuids()).toEqual(['moon', 'tension']);
+    expect(wasPickerQuestionShown('7')).toBe(true);
+    expect(screen.getByRole('region', { name: YOUR_BOARDS }).querySelectorAll('progress')).toHaveLength(1);
+    expect(screen.queryByTestId('your-boards')).toBeNull();
+    const row = screen.getByTestId('gym-row');
+    state.myBoardsAre = 'loaded';
+    rerender(createElement(BoardSelection));
+    expect(screen.getByTestId('gym-row')).toBe(row);
+    expect(document.querySelector('progress')).toBeNull();
+    expect(keys(drawn.rows)).toContain('garage');
+  });
+
+  it('keeps the row when they can’t be had, with Retry in their place, and a pick there still counts', async () => {
+    state.myBoardsAre = 'failed';
+    show();
+    expect(coverUuids()).toEqual(['moon', 'tension']);
+    expect(wasPickerQuestionShown('7')).toBe(true);
+    act(() =>
+      within(screen.getByRole('region', { name: YOUR_BOARDS }))
+        .getByText('mobile.errorRetry')
+        .click(),
+    );
+    expect(taps.retry).toHaveBeenCalledOnce();
+    act(() => coversProps()?.onSelect(MOON, 0));
+    await waitFor(() => expect(taps.setActiveBoard).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'moon' })));
+  });
+
+  it('is not on screen without a signal', () => {
+    state.isOffline = true;
+    show();
+    expect(coversProps()).toBeNull();
+    expect(wasPickerQuestionShown('7')).toBe(false);
+  });
+
+  it.each(['loading', 'failed'] as const)('leaves Home’s picker as it was: no row while they are %s', (myBoardsAre) => {
+    Object.assign(state, { myBoardsAre, params: { returnTo: '/(tabs)/home', rowGym: 'crux', rowBoards: 'moon' } });
+    show();
+    expect(coversProps()).toBeNull();
+    expect(screen.queryByTestId('picker-your-boards-pending')).toBeNull();
+  });
 });

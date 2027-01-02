@@ -69,12 +69,14 @@ Session or Discover has no row.
   touch, as when the gym was not known before, is left out of that visit.
 - **No row** at a gym with one board, on a board without a gym, offline, and above a
   text size of 1.4, where At {gym} lists the same boards as rows.
-- **"Which board?"** is the title when the app asks which board you're at (`asks`, in the
-  params as `rowAsks`), else it is "Change board". Every board it leads with fits then, so
+- **"Which board?"** is the title when the app asks which board you're at (`question`, its
+  id, in the params as `rowAsks`), else it is "Change board". Every board it leads with fits then, so
   each one shows, also one that is listed at the gym next door, and the row is there for a
   single board too. Above a text size of 1.4 it has the boards as rows. Its opener has these
   boards loaded and hands them over (`keepLoadedRowBoards`), so the row is there from the
-  first frame. Still no row offline, where nobody asks.
+  first frame, above a spinner or Retry in the place of Your boards while those load or when
+  they couldn't be (`PickerMyBoardsPending`). Every other opening waits for them behind its
+  spinner. Still no row offline, where nobody asks.
 - **A tap** is a pick as any other, with `pickSource: 'gym_walls'` and
   `section: 'gym_row'`. What a pick does in a picker with this row is in
   [Home](02-home.md#changing-the-board).

@@ -22,6 +22,8 @@ export type PickerGymRow = {
   holdsHeight: boolean;
   /** Under each other, for large text. */
   isStacked: boolean;
+  /** "Which board?", by its id, when this row has a board it is about. Null in every other opening. */
+  question: string | null;
   /** The rest of the picker leaves these out, so a board shows once. */
   boardUuids: ReadonlySet<string>;
 };
@@ -36,6 +38,7 @@ function gymNameOf(covers: readonly GymBoardCover[], gymUuid: string): string | 
  * The picker's first row, when what opened it asked for one (`picker-gym-row-params.ts`): the gym's boards side by
  * side. Null when nobody did, when the gym has one board, and where the picker can't ask the gym (`showsTop`). A picker
  * that asks "Which board?" has the row for one board and for large text too: there it is what the climber has to answer.
+ * Its opener has the boards, so it shows from the first frame, before the climber's own are in and when those can't be had.
  *
  * It sits above the scan's section, so nothing that answers late can move it. Its own late answer adds boards at the
  * end. When that answer is that there are no more, the row goes, but only while the picker is untouched: after a touch
@@ -44,15 +47,19 @@ function gymNameOf(covers: readonly GymBoardCover[], gymUuid: string): string | 
  */
 export function usePickerGymRow({
   showsTop,
+  canAsk,
   activeBoard,
   ownBoards,
   isMyBoardsLoading,
   touched,
 }: {
   showsTop: boolean;
+  /** As `showsTop`, for a picker that asks "Which board?": signed in, with a signal. */
+  canAsk: boolean;
   activeBoard: UserBoard | null;
   ownBoards: readonly UserBoard[];
-  /** Until the own boards loaded, or could not be, the picker shows a spinner and the order is not settled. */
+  /** Until the own boards loaded, or could not be, the picker shows a spinner and the order is not settled. One that
+   * asks "Which board?" shows its row meanwhile. */
   isMyBoardsLoading: boolean;
   touched: RefObject<boolean>;
 }): PickerGymRow | null {
@@ -60,9 +67,10 @@ export function usePickerGymRow({
   const fontScale = useWindowDimensions().fontScale;
   const request = useMemo(() => readPickerGymRow({ rowGym, rowBoards, rowAsks }), [rowGym, rowBoards, rowAsks]);
   const loadedBoards = useMemo(() => loadedRowBoards(request?.leadUuids ?? []), [request]);
-  const asks = request?.asks === true;
+  const question = request?.question;
+  const asks = question !== undefined;
   const isLargeText = fontScale > LARGEST_FONT_SCALE;
-  const isWanted = request !== null && showsTop && (asks || !isLargeText);
+  const isWanted = request !== null && (asks ? canAsk : showsTop && !isLargeText);
   const gymUuid = useMemo(() => {
     if (!isWanted) {
       return null;
@@ -114,11 +122,13 @@ export function usePickerGymRow({
       isLoading: isWaiting,
       holdsHeight,
       isStacked: isLargeText,
+      question: question && covers.some(({ board }) => request.leadUuids.includes(board.uuid)) ? question : null,
       boardUuids: new Set(covers.map(({ board }) => board.uuid)),
     };
   }, [
     gymUuid,
     request,
+    question,
     asks,
     isLargeText,
     activeBoard,
@@ -139,9 +149,9 @@ export function usePickerGymRow({
   }, [hasRow, touched]);
   const shownRow = isShown ? row : null;
   useLayoutEffect(() => {
-    if (shownRow && !isMyBoardsLoading) {
+    if (shownRow && (asks || !isMyBoardsLoading)) {
       shownUuids.current = shownRow.covers.map(({ board }) => board.uuid);
     }
-  }, [shownRow, isMyBoardsLoading]);
+  }, [shownRow, asks, isMyBoardsLoading]);
   return shownRow;
 }

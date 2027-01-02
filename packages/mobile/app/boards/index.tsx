@@ -38,6 +38,7 @@ import { DiscoveryBoardArt } from '../../src/components/board-discovery/Discover
 import { FirstBoardChoice } from '../../src/components/board-discovery/FirstBoardChoice';
 import { gymPageHref } from '../../src/components/gym-page/gym-page-route';
 import { PickerGymRowSection } from '../../src/components/board-discovery/PickerGymRowSection';
+import { PickerLoadError, PickerMyBoardsPending } from '../../src/components/board-discovery/PickerMyBoardsPending';
 import { PickerOfflineNotice } from '../../src/components/board-discovery/PickerOfflineNotice';
 import { InRangeSection } from '../../src/components/board-discovery/InRangeSection';
 import { nearbyListTitle } from '../../src/components/board-discovery/nearby-board-type-copy';
@@ -464,7 +465,9 @@ export default function BoardSelection() {
   const isFocused = useIsFocused();
   const showsTop = isAuthenticated && !isLocalOnly && !isError;
   const touched = useRef(false);
-  const gymRow = usePickerGymRow({ showsTop, activeBoard, isMyBoardsLoading, ownBoards: myBoards, touched });
+  const canAsk = isAuthenticated && !effectiveOffline;
+  const gymRow = usePickerGymRow({ showsTop, canAsk, activeBoard, isMyBoardsLoading, ownBoards: myBoards, touched });
+  const isAsking = !!gymRow?.question;
   const inRange = usePickerInRange({
     focused: isFocused,
     showsTop,
@@ -726,7 +729,7 @@ export default function BoardSelection() {
     knownBoards: myBoards,
     source: fromOnboarding ? 'onboarding' : undefined,
     returnTo: boardReturnTo,
-    isLocalOnly,
+    isLocalOnly: isLocalOnly && !isAsking,
     onBound: trackBoardSelection,
   });
 
@@ -1742,7 +1745,7 @@ export default function BoardSelection() {
 
   // The offline branch must not be swallowed by the loading spinner: the very first
   // offline render is still "fetching" before the retryer pauses.
-  if (isMyBoardsLoading && !isLocalOnly) {
+  if (isMyBoardsLoading && !isLocalOnly && !isAsking) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" />
@@ -1765,9 +1768,13 @@ export default function BoardSelection() {
     );
   }
 
+  const retryMyBoards = isError ? (
+    <Button title={t('mobile.errorRetry')} variant="outlined" loading={isRefetching} onPress={() => void refetch()} />
+  ) : undefined;
+
   // No usable network list: offer what this device downloaded instead of In
   // range, Near you and the ways to add a board, which all need a connection.
-  if (isLocalOnly) {
+  if (isLocalOnly && !isAsking) {
     return (
       <ScrollView
         onScroll={offlineViewport.onScroll}
@@ -1794,14 +1801,7 @@ export default function BoardSelection() {
             actions={
               // Only the lying-connection case gets a retry — offline it would just
               // pause, and the user already knows they have no signal.
-              isError ? (
-                <Button
-                  title={t('mobile.errorRetry')}
-                  variant="outlined"
-                  loading={isRefetching}
-                  onPress={() => void refetch()}
-                />
-              ) : undefined
+              retryMyBoards
             }
           />
         )}
@@ -1826,23 +1826,12 @@ export default function BoardSelection() {
     );
   }
 
-  if (isError) {
-    return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.centered}>
-        <Icon name="error" size={40} color={systemColors.error} />
-        <Text variant="headline" style={styles.stateTitle}>
-          {t('mobile.errorTitle')}
-        </Text>
-        <Button
-          title={t('mobile.errorRetry')}
-          variant="outlined"
-          loading={isRefetching}
-          onPress={() => void refetch()}
-          style={styles.stateButton}
-        />
-      </ScrollView>
-    );
+  if (isError && !isAsking) {
+    return <PickerLoadError retry={retryMyBoards} />;
   }
+  // "Which board?" has the boards it is about, so only Your boards waits.
+  const lacksMyBoards = !hasBoards && (isMyBoardsLoading || isError);
+  const myBoardsPending = isAsking && lacksMyBoards ? <PickerMyBoardsPending retry={retryMyBoards} /> : undefined;
 
   return (
     <BoardSelectorView
@@ -1866,11 +1855,11 @@ export default function BoardSelection() {
       showFirstBoardChoice={showFirstBoardChoice}
       fromOnboarding={fromOnboarding}
       inRangeSection={inRangeSection}
-      myBoardsSection={myBoardsSection}
+      myBoardsSection={myBoardsPending ?? myBoardsSection}
       friendsBoardsSection={friendsBoardsSection}
       nearbySection={nearbyPanel}
       locationBanner={locationBanner}
-      hasBoards={hasBoards}
+      hasBoards={hasBoards || myBoardsPending !== undefined}
       onEmptySetUpBoard={onEmptySetUpBoard}
       onEmptyAddSprayWall={onEmptyAddSprayWall}
       firstBoardChoice={

@@ -5,7 +5,7 @@ it.each([
   { gymUuid: 'crux', leadUuids: ['kilter'] },
   { gymUuid: 'crux', leadUuids: [] },
   { gymUuid: null, leadUuids: ['kilter', 'moon'] },
-  { gymUuid: 'crux', leadUuids: ['kilter', 'moon'], asks: true },
+  { gymUuid: 'crux', leadUuids: ['kilter', 'moon'], question: '7' },
 ])('reads back what the opener asked for: %o', (request) => {
   expect(readPickerGymRow(pickerGymRowParams(request))).toEqual(request);
 });

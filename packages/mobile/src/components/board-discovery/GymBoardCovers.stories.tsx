@@ -53,9 +53,10 @@ function CoversStory({ gymBoards, isLoading = false, asks = false, isStacked = f
       isLoading,
       holdsHeight: isLoading,
       isStacked,
+      question: asks ? 'story' : null,
       boardUuids: new Set(covers.map(({ board }) => board.uuid)),
     };
-  }, [activeBoard, gymBoards, isLoading, isStacked]);
+  }, [activeBoard, gymBoards, isLoading, asks, isStacked]);
   const itemOptions = useMemo(
     () => ({ climbersBoardKeys: new Set(gymBoards.slice(0, -1).map(({ uuid }) => uuid)), currentUserId: 'story' }),
     [gymBoards],

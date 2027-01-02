@@ -426,7 +426,8 @@ window and every other platform gets the modal.
   picker, from Session or Discover, into the sheet. Use the hook; don't push `/boards` next to
   `requestHalfPicker` yourself.
 - **Nothing tells the opener that the picker closed.** expo-router has no `beforeRemove`. An opener that
-  has to know reads which route is in front (`useSegmentsInSight`, as in `ArrivalPickerHost`).
+  has to know looks for its picker in the root stack (`useRootNavigationState` and `picker-question.ts`, as
+  in `ArrivalPickerHost`). Which route is in front doesn't say it: the gym map is a root route over the picker.
 - **One tap, one picker.** While a push waits for its picker a second tap does nothing, on every
   platform and for the modal too. A tap on the opener while the picker slides over it, when the opener
   no longer has focus, does nothing either.

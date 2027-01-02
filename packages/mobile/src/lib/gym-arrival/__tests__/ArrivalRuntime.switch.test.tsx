@@ -107,7 +107,10 @@ describe('a tap on Climb at another gym', () => {
   it('goes on without a question, and counts none, when the picker did not open', async () => {
     await findTwoAtB();
     boards.ask.mockReturnValue(false);
+    const tappedAt = Date.now();
     expect(await tapClimb()).toEqual({ kind: 'nothing' });
+    // At once: the screen is there and says no, as it does without a signal.
+    expect(Date.now()).toBe(tappedAt);
     expect(events()).toEqual([]);
     expect(found()).toMatchObject({ outcome: 'ask' });
   });

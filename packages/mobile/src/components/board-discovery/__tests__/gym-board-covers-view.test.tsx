@@ -108,6 +108,7 @@ vi.mock('../BoardRowList', () => ({
 }));
 
 import type { BoardRowList } from '../BoardRowList';
+import { wasPickerQuestionShown } from '../../../lib/boards/picker-question';
 import { coverWidthFor } from '../GymBoardCovers';
 import { PickerGymRowSection } from '../PickerGymRowSection';
 import type { PickerGymRow } from '../use-picker-gym-row';
@@ -126,6 +127,7 @@ const ROW: PickerGymRow = {
   isLoading: false,
   holdsHeight: false,
   isStacked: false,
+  question: null,
   boardUuids: new Set(['slab', 'cave']),
 };
 const onPick = vi.fn();
@@ -230,6 +232,13 @@ it('has the boards under each other when asked for rows, and a tap there picks a
   expect(rows.map(({ textContent }) => textContent)).toEqual(['The slab', 'The cave']);
   fireEvent.click(rows[1]);
   expect(onPick.mock.calls).toEqual([[CAVE, { pickSource: 'gym_walls', section: 'gym_row', position: 1 }]]);
+});
+
+it('says that a question was on screen, once it is', () => {
+  show();
+  expect(wasPickerQuestionShown('7')).toBe(false);
+  show({ question: '7' });
+  expect(wasPickerQuestionShown('7')).toBe(true);
 });
 
 it('names the gym, and leads to its page', () => {

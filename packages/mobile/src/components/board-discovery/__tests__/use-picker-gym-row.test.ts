@@ -52,6 +52,7 @@ const show = (more: Partial<Parameters<typeof usePickerGymRow>[0]> = {}) =>
   renderHook(() =>
     usePickerGymRow({
       showsTop: true,
+      canAsk: true,
       activeBoard: KILTER,
       ownBoards: [GARAGE, KILTER],
       isMyBoardsLoading: false,
@@ -153,6 +154,7 @@ const showWith = (initialProps: Partial<RowInput>) =>
     (props: Partial<RowInput>) =>
       usePickerGymRow({
         showsTop: true,
+        canAsk: true,
         activeBoard: KILTER,
         ownBoards: [],
         isMyBoardsLoading: false,
@@ -202,7 +204,7 @@ it('puts the climber’s own boards first also when the gym’s list was there b
 describe('a picker that asks “Which board?”', () => {
   const HOME = board('home', { gymUuid: 'far', gymName: 'Far gym' });
   const ask = (boards: UserBoard[]) => {
-    phone.params = { rowGym: 'crux', rowBoards: boards.map(({ uuid }) => uuid).join(','), rowAsks: '1' };
+    phone.params = { rowGym: 'crux', rowBoards: boards.map(({ uuid }) => uuid).join(','), rowAsks: '7' };
     keepLoadedRowBoards(boards);
   };
 
@@ -215,6 +217,30 @@ describe('a picker that asks “Which board?”', () => {
     phone.gymBoards = [MOON, KILTER, TENSION];
     rerender();
     expect(uuids(result.current)).toEqual(['tension', 'moon', 'kilter']);
+  });
+
+  it('has them while the climber’s own boards load, which then move none of them, and when those can’t be had', () => {
+    ask([TENSION, MOON]);
+    const now: Parameters<typeof show>[0] = { activeBoard: HOME, ownBoards: [], isMyBoardsLoading: true };
+    const { result, rerender } = show(now);
+    expect(result.current?.question).toBe('7');
+    expect(uuids(result.current)).toEqual(['tension', 'moon', 'kilter']);
+    Object.assign(now, { ownBoards: [HOME, board('a-new-one'), KILTER], isMyBoardsLoading: false });
+    rerender();
+    expect(uuids(result.current)).toEqual(['tension', 'moon', 'kilter', 'a-new-one']);
+    Object.assign(now, { ownBoards: [], showsTop: false });
+    rerender();
+    expect(uuids(result.current)?.slice(0, 2)).toEqual(['tension', 'moon']);
+  });
+
+  it('has no row where nobody can be asked: signed out, or without a signal', () => {
+    ask([TENSION, MOON]);
+    expect(show({ canAsk: false }).result.current).toBeNull();
+  });
+
+  it('asks nothing in a row without one of the boards it is about', () => {
+    ask([board('hidden')]);
+    expect(show({ activeBoard: HOME, ownBoards: [HOME] }).result.current?.question).toBeNull();
   });
 
   it('has the row for one board', () => {

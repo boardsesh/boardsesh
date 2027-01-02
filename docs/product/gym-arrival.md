@@ -42,10 +42,17 @@ them to tap instead of Switch.
 - "Which board?" is the ordinary board picker with another title, so it has every other board
   too, and any pick in it settles the visit. `ArrivalPickerHost` opens it. Home and Climbs each
   have one, as the picker opens from the screen in front.
-- Coming back to the screen that asked without a pick is a no for the visit, like ✕. Ending up
-  on any other screen, as when a link opens one, is no answer.
+- It is asked for as long as that picker is open, also under the gym map or under what a link
+  opened. A pick on the map over it is a pick like any other. Closed without one, and back on the
+  screen that asked, is a no for the visit, like ✕. Ending up on any other screen, as when a
+  link takes the picker's place, is no answer. Neither is a picker whose boards never came on
+  screen.
+- The no is to the gym it asked about (`dismissAskedArrival`). When another gym was found
+  meanwhile, that finding and its visit stay as they are, and no event goes.
+- Each question has an id, in the picker's params (`picker-question.ts`), so a question whose
+  picker never opened can't be answered by closing a later one.
 - Without a signal the picker lists only the boards on this phone, so it isn't opened: Climbs
-  opens as it is, with the card above the list. The card has its boards already.
+  opens at once, as it is, with the card above the list. The card has its boards already.
 - A climb link that opens the player, and a screen where they just picked a board, are
   left alone.
 
