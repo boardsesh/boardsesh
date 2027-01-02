@@ -45,14 +45,14 @@ afterEach(cleanup);
 it('has the rings, Climb and Session, and every tile as boxes, in the climber’s own order', () => {
   expect(places('jumpBackIn', 'rings', 'week')).toEqual([
     'climb and session',
-    'tiles topProject placeholder climbLater placeholder atLevel placeholder yourVideos placeholder',
+    'tiles lastPlaylist placeholder climbLater placeholder atLevel placeholder yourVideos placeholder',
     'rings 0 true',
   ]);
 });
 
 it('leaves out what was not there last time', () => {
   lastTime.hadRings = false;
-  lastTime.tiles = { topProject: false, yourVideos: false };
+  lastTime.tiles = { lastPlaylist: false, yourVideos: false };
   expect(places('rings', 'jumpBackIn')).toEqual([
     'climb and session',
     'tiles climbLater placeholder atLevel placeholder',

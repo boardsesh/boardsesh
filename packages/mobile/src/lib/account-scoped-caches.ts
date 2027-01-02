@@ -16,6 +16,7 @@ import { forgetClimbTilesHeight } from './home-climb-tiles-memory';
 import { forgetQuickTiles } from './home-quick-tiles-memory';
 import { showFreshBetaByDefault } from './home-sections';
 import { longTasks } from './long-tasks/registry';
+import { forgetLastPlaylist } from './playlists/last-playlist-memory';
 import { forgetProjectBetaSeen } from './project-beta-seen';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
@@ -56,6 +57,8 @@ export function clearAccountScopedCaches(): void {
   forgetCrewRings();
   // Which of Home's quick tiles this account had.
   forgetQuickTiles();
+  // The playlist this account opened last: a private one's name must not greet the next climber.
+  forgetLastPlaylist();
   // How tall this account's Climb and Session tiles were.
   forgetClimbTilesHeight();
   // Which videos this account watched and still had to send.

@@ -25,9 +25,10 @@ function ClimbTilesStory({ onError, state, fontScale }: StoryProps) {
       />
       <HomeQuickTilesView
         slots={SLOTS}
-        project={null}
+        playlist={null}
         climbLaterCount={null}
-        onOpenProject={noop}
+        onOpenPlaylist={noop}
+        onOpenLogbook={noop}
         onOpenClimbLater={noop}
         onOpenAtLevel={noop}
         onOpenVideos={noop}

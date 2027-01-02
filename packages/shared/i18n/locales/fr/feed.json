@@ -179,9 +179,7 @@
         "seen": "{{name}}, rien de nouveau, revoir ses vidéos"
       },
       "tiles": {
-        "topProject": "Projet du moment",
-        "newBeta": "Nouvelle beta",
-        "newBetaPill": "Nouvelle"
+        "lastOpened": "Dernière ouverte"
       }
     },
     "liveSessions": {

@@ -179,9 +179,7 @@
         "seen": "{{name}}，没有新视频，重看视频"
       },
       "tiles": {
-        "topProject": "首要磕线目标",
-        "newBeta": "新 Beta",
-        "newBetaPill": "新"
+        "lastOpened": "上次打开"
       }
     },
     "liveSessions": {

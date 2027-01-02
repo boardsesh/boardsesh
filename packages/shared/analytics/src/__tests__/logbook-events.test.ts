@@ -21,8 +21,8 @@ describe('logbook events', () => {
     expect(SHARED_EVENTS.LogbookOpened).toBe('Logbook Opened');
   });
 
-  it('names the four open sources, with other as the fallback', () => {
-    expect(LOGBOOK_OPEN_SOURCES).toEqual(['profile_card', 'profile_bar', 'deep_link', 'other']);
+  it('names the five open sources, with other as the fallback', () => {
+    expect(LOGBOOK_OPEN_SOURCES).toEqual(['profile_card', 'profile_bar', 'home_tile', 'deep_link', 'other']);
   });
 
   it('pairs Logbook Searched with the term length and whose logbook it was', () => {

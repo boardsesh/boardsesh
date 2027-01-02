@@ -134,7 +134,7 @@ vi.mock('../HomeSectionFrame', () => ({
 
 import { HomeProjectBetaSection } from '../HomeProjectBetaSection';
 import { forgetProjectBetaSeen } from '../../../lib/project-beta-seen';
-import { useProjectBeta, useProjectNewBeta } from '../use-project-beta';
+import { useProjectBeta } from '../use-project-beta';
 import { answer, project, video } from './project-beta-fixture';
 
 const EARLY = '2026-12-11T10:00:00.000Z';
@@ -256,26 +256,6 @@ describe('new beta for your projects', () => {
     serve(answer('one', videos, { count: 9, unwatchedCount: 7, newSinceCount: 9 }));
     render(section());
     await waitFor(() => expect(shown()?.textContent).toContain('newVideos 7Climber a, Climber b, Climber c'));
-  });
-
-  it('finds the new beta of one project, also a merged one, on its own board', async () => {
-    phone.projects = [project('one'), project('two'), project('old')];
-    const merged = [video('a', EARLY)];
-    serve(answer('one', merged), answer('two', []), answer('old', merged));
-    const Tile = ({ board, climb }: { board: string; climb: string }) => {
-      const asked = { ...project(climb), latest: { ...project(climb).latest, boardType: board } };
-      return createElement('i', null, `${board} ${climb} ${useProjectNewBeta(asked) !== null}`);
-    };
-    const tiles = ['kilter one', 'kilter two', 'kilter old', 'tension one'].map((key) => {
-      const [board, climb] = key.split(' ');
-      return createElement(Tile, { key, board, climb });
-    });
-    render(inClient(createElement('div', null, tiles)));
-    expect(await screen.findByText('kilter one true')).toBeTruthy();
-    expect(screen.getByText('kilter old true')).toBeTruthy();
-    expect(screen.getByText('kilter two false')).toBeTruthy();
-    expect(screen.getByText('tension one false')).toBeTruthy();
-    expect(phone.asked).toHaveLength(1);
   });
 });
 

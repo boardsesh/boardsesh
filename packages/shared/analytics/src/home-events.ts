@@ -7,9 +7,9 @@ export const HOME_EVENTS = {
   // screen views for the share of Home visits that act on a section. yearRecap is the
   // December/January notice: 'play' (then Recap Played) or 'close'. Retired 'Add to Queue'.
   // jumpBackIn sends 'start' (Start a session with crew, #9611)
-  // and 'open' (Open session). Its quick tiles send 'topProject', 'climbLater',
-  // 'atLevel' and 'yourVideos'. Its import card names the step it opens: 'importCheck',
-  // 'importWorking' or 'importDone'. Its buttons send 'post' (Post N sends), 'importRetry' (Try again) and
+  // and 'open' (Open session). Its quick tiles send 'lastPlaylist', or 'logbook'
+  // before they opened a playlist, 'climbLater', 'atLevel' and 'yourVideos' ('topProject' until 2027-01).
+  // Its import card names the step it opens: 'importCheck', 'importWorking' or 'importDone'. Its buttons send 'post' (Post N sends), 'importRetry' (Try again) and
   // 'importHide' (the ✕, until the next import).
   // projectBeta (New beta for your projects, #8250) sends 'watch' and 'climb'.
   // boardWeek (This week on your board, #8257) sends 'trendingClimb', 'newClimb', 'trendingAll' and 'newAll'.

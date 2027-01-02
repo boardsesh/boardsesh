@@ -62,21 +62,6 @@ export function useProjectBeta(enabled = true): readonly ProjectBeta[] {
 }
 
 /**
- * The new beta on one project, for the mark on its quick tile; null when there is none. Shares the request of the
- * section, and asks nothing without a project.
- */
-export function useProjectNewBeta(project: ProjectBeta['project'] | null): ProjectBeta | null {
-  const found = useFoundBeta(project !== null);
-  if (!project) {
-    return null;
-  }
-  const { boardType, climbUuid } = project.latest;
-  return (
-    found.find(({ project: { latest } }) => latest.boardType === boardType && latest.climbUuid === climbUuid) ?? null
-  );
-}
-
-/**
  * Takes "new" off once they watched. The server says so after it has the looks, so those go out as soon as Home is
  * back. Returns what to call with the project whose videos they open: without a watch history that is the only way
  * to know, and it is kept on this phone.

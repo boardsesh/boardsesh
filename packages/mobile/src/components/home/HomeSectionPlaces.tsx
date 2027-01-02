@@ -44,9 +44,10 @@ function JumpBackInPlaces() {
       <HomeClimbTilesPlace />
       <HomeQuickTilesView
         slots={slots}
-        project={null}
+        playlist={null}
         climbLaterCount={null}
-        onOpenProject={noop}
+        onOpenPlaylist={noop}
+        onOpenLogbook={noop}
         onOpenClimbLater={noop}
         onOpenAtLevel={noop}
         onOpenVideos={noop}

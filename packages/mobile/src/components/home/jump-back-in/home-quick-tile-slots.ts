@@ -6,7 +6,7 @@ import type { RememberedTiles } from '../../../lib/home-quick-tiles-memory';
  * One that turns up after that waits until Home or the app next comes to the front. One that is not coming closes up, once no
  * finger is on Home.
  */
-export const QUICK_TILE_KEYS = ['topProject', 'climbLater', 'atLevel', 'yourVideos'] as const;
+export const QUICK_TILE_KEYS = ['lastPlaylist', 'climbLater', 'atLevel', 'yourVideos'] as const;
 export type QuickTileKey = (typeof QUICK_TILE_KEYS)[number];
 
 /** What the data says about a tile now. */

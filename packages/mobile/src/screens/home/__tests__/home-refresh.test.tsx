@@ -34,7 +34,7 @@ describe('Home pull to refresh', () => {
   });
 
   it('keeps the spinner up while the cards refetch when the feed is hidden', async () => {
-    // The Session tile's sends and the project tile's mark.
+    // The Session tile's sends.
     const settles: Array<() => void> = [];
     refresh.invalidateQueries.mockImplementation(
       () =>
@@ -45,6 +45,8 @@ describe('Home pull to refresh', () => {
     showWithoutRequests({});
     render(createElement(HomeScreen));
     act(() => refresh.onRefresh?.());
+    // Nothing for the quick tiles: they ask for nothing.
+    expect(refresh.invalidateQueries.mock.calls).toEqual([[{ queryKey: ['sessionSummary'] }]]);
     expect(refresh.refreshing).toBe(true);
     await act(async () => {
       settles.forEach((settle) => settle());

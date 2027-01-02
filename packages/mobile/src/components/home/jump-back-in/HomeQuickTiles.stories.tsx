@@ -1,21 +1,16 @@
 import type { StoryModule, StoryRenderControls } from '../../../dev/stories/types';
-import { View } from 'react-native';
-import { useTheme } from '../../../providers/theme-provider';
+import type { LastPlaylist } from '../../../lib/playlists/last-playlist-memory';
 import { HomeStory } from '../Home.stories';
-import { QUICK_TILE_HEIGHT } from '../../QuickTile';
 import { HomeQuickTilesView, type HomeQuickTilesViewProps } from './HomeQuickTilesView';
 import { JumpBackInColumn } from './JumpBackInSection';
 
 const noop = () => {};
-const PROJECT = { name: 'Jawbreaker', grade: 'V5', tries: 12 };
-const ALL_SLOTS = { topProject: 'tile', climbLater: 'tile', atLevel: 'tile', yourVideos: 'tile' } as const;
-
-function PlaceholderArt() {
-  const { systemColors } = useTheme();
-  return (
-    <View style={{ width: QUICK_TILE_HEIGHT, height: QUICK_TILE_HEIGHT, backgroundColor: systemColors.tertiaryFill }} />
-  );
-}
+const PLAYLIST: LastPlaylist = {
+  uuid: 'purple-people-eaters',
+  name: 'Purple people eaters',
+  cover: { coverBoardType: 'kilter', coverGradeLow: 16, coverGradeHigh: 20 },
+};
+const ALL_SLOTS = { lastPlaylist: 'tile', climbLater: 'tile', atLevel: 'tile', yourVideos: 'tile' } as const;
 
 type StoryProps = Partial<HomeQuickTilesViewProps> & Pick<StoryRenderControls, 'onError'>;
 
@@ -24,10 +19,10 @@ function QuickTilesStory({ onError, ...props }: StoryProps) {
     <JumpBackInColumn>
       <HomeQuickTilesView
         slots={ALL_SLOTS}
-        project={PROJECT}
-        projectArt={<PlaceholderArt />}
+        playlist={PLAYLIST}
         climbLaterCount={7}
-        onOpenProject={noop}
+        onOpenPlaylist={noop}
+        onOpenLogbook={noop}
         onOpenClimbLater={noop}
         onOpenAtLevel={noop}
         onOpenVideos={noop}
@@ -44,28 +39,27 @@ const stories: StoryModule = {
   title: 'Home / Quick tiles',
   stories: {
     default: { ...page, name: 'All four', render: ({ onError }) => <QuickTilesStory onError={onError} /> },
-    'no-project': {
+    'plain-cover': {
       ...page,
-      name: 'No project yet',
+      name: 'A playlist without grades',
       render: ({ onError }) => (
         <QuickTilesStory
           onError={onError}
-          project={null}
-          slots={{ climbLater: 'tile', atLevel: 'tile', yourVideos: 'tile' }}
+          playlist={{ uuid: 'warm-ups', name: 'Warm ups', color: '#0F9F86', icon: '🔥', cover: {} }}
         />
       ),
     },
+    'no-playlist': {
+      ...page,
+      name: 'No playlist opened yet: the logbook',
+      render: ({ onError }) => <QuickTilesStory onError={onError} playlist={null} />,
+    },
     loading: {
       ...page,
-      name: 'Top project still loading',
+      name: 'Whose tiles they are is still being read',
       render: ({ onError }) => (
-        <QuickTilesStory onError={onError} project={null} slots={{ ...ALL_SLOTS, topProject: 'placeholder' }} />
+        <QuickTilesStory onError={onError} slots={{ ...ALL_SLOTS, lastPlaylist: 'placeholder' }} />
       ),
-    },
-    'new-beta': {
-      ...page,
-      name: 'New beta on the top project',
-      render: ({ onError }) => <QuickTilesStory onError={onError} hasNewBeta />,
     },
     'large-text': {
       ...page,
@@ -74,8 +68,7 @@ const stories: StoryModule = {
         <QuickTilesStory
           onError={onError}
           fontScale={1.786}
-          hasNewBeta
-          project={{ name: 'Supercalifragilistic Traverse', grade: 'V14', tries: 112 }}
+          playlist={{ ...PLAYLIST, name: 'Supercalifragilistic Traverses' }}
         />
       ),
     },
