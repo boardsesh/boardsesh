@@ -40,6 +40,7 @@ import {
   noteAppOpenScanEnded,
   resetRecentBoardScansForTests,
 } from '../../../lib/ble/recent-board-scan';
+import { getCredentialGeneration, invalidateCredentialSnapshots } from '../../../lib/privacy/privacy-cache';
 import { usePickerBoardScan } from '../use-picker-board-scan';
 
 const NOW = 1_800_000_000_000;
@@ -79,7 +80,7 @@ afterEach(() => vi.useRealTimers());
 
 describe('the picker after a scan on app open', () => {
   it('shows what that scan heard, and a tap still scans', async () => {
-    noteAppOpenScanEnded(fullScan);
+    noteAppOpenScanEnded(fullScan, getCredentialGeneration());
     const { result } = await openPicker();
     expect(scan.adopt).toHaveBeenCalledExactlyOnceWith(fullScan);
     expect(scan.start).not.toHaveBeenCalled();
@@ -95,11 +96,19 @@ describe('the picker after a scan on app open', () => {
     ['was cut short', { ...fullScan, startedAtMs: fullScan.endedAtMs - 1_000 }],
     ['is 30 seconds old', { ...fullScan, endedAtMs: NOW - BOARD_SCAN_COOLDOWN_MS }],
   ])('scans by itself when that scan %s', async (_name, appOpenScan) => {
-    noteAppOpenScanEnded(appOpenScan);
+    noteAppOpenScanEnded(appOpenScan, getCredentialGeneration());
     const { result } = await openPicker();
     expect(scan.adopt).not.toHaveBeenCalled();
     expect(scan.start).toHaveBeenCalledExactlyOnceWith('picker_auto');
     expect(result.current.phase).toBe('scanning');
+  });
+
+  it('scans by itself when another account was signed in for that scan', async () => {
+    noteAppOpenScanEnded(fullScan, getCredentialGeneration());
+    invalidateCredentialSnapshots();
+    await openPicker();
+    expect(scan.adopt).not.toHaveBeenCalled();
+    expect(scan.start).toHaveBeenCalledExactlyOnceWith('picker_auto');
   });
 
   it('starts the cooldown the next app-open scan waits out', async () => {
