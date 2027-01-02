@@ -15,8 +15,8 @@ const PROBATION_MS = GYM_CLAIM_PROBATION_DAYS * 24 * 60 * 60 * 1000;
  *
  * Wider than the gym's own probation (`gymClaimProbationEndsAt`), which ends when the gym moves on or the
  * claim is reverted. The claimant can still be staff then. So can whoever became staff in between: a claim
- * only approves itself at a gym without an admin or an editor, so all of them came after it, and nothing
- * says who let them in.
+ * only approves itself at a gym without an admin or an editor, so they came after it, and nothing says who
+ * let them in. A claim that came along with a merged listing makes older staff wait too: the safe side.
  */
 async function waitsUntil(gymId: number, userId: string, executor: typeof db | DbTransaction): Promise<Date | null> {
   const claims = await executor

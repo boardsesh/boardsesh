@@ -41,9 +41,10 @@ because our team hands it over or approves another claim, and whoever claimed it
 days are over:
 
 - The claimant waits, whoever owns the gym now.
-- So do all its admins and editors. A claim only approves itself at a gym that has none, so each of them was let in after it,
-  maybe by the claimant. We don't store by whom.
-- An owner who got the gym from our team or through a claim we approved can save at once. Their own editors wait with the rest.
+- So do all its admins and editors. A claim only approves itself at a gym that has none, so they were let in after it, maybe by
+  the claimant. We don't store by whom. After two listings of a gym are merged, staff who were there before wait as well.
+- An owner who got the gym from our team, or through a claim that we approved or that they proved by email, can save at once.
+  Their own editors wait with the rest.
 
 Whoever has to wait is no staff for the password either: they have to be at the gym and spend their allowance.
 

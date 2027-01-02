@@ -6342,8 +6342,9 @@ export type Gym = {
   /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
   viewerCanPostGymNotice: Scalars['Boolean']['output'];
   /**
-   * Whether the viewer can share this gym's guest Wi-Fi: its own staff, at a gym they run
-   * that is past the 14 days after its claim. False while the gym-guest-wifi flag is off.
+   * Whether the viewer can share this gym's guest Wi-Fi: its own staff, at a gym they run. For 14
+   * days after a claim that approved itself, false for the claimant and for the gym's admins and
+   * editors, whoever owns the gym now. False while the gym-guest-wifi flag is off.
    */
   viewerCanShareGuestWifi: Scalars['Boolean']['output'];
   /** Website URL (used for domain-verified ownership claims) */
@@ -8997,8 +8998,8 @@ export type Mutation = {
   /**
    * Save the gym's guest network over the one before. Anything but SHARED erases the stored password.
    * FORBIDDEN for everybody but the gym's owner, admins and editors, also for our own admins.
-   * GYM_HAS_NO_STAFF at a gym its own staff don't run, GYM_CLAIM_PROBATION (with endsAt) in the
-   * first 14 days after its claim, GYM_WIFI_NAME and GYM_WIFI_PASSWORD for one that can't be used,
+   * GYM_HAS_NO_STAFF at a gym its own staff don't run, GYM_CLAIM_PROBATION (with endsAt) for
+   * staff who have to wait (see viewerCanShareGuestWifi), GYM_WIFI_NAME and GYM_WIFI_PASSWORD for one that can't be used,
    * SERVICE_UNAVAILABLE when we can't encrypt, and FEATURE_DISABLED while the flag is off.
    */
   saveGymGuestWifi: GymGuestWifi;
