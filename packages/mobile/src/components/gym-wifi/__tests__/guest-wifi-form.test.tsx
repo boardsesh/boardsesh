@@ -1,8 +1,21 @@
 // @vitest-environment jsdom
-import { client, draw, everythingSaid, goAway, NAME, NETWORK, PASSWORD, phone, server, shares } from './wifi-harness';
+import {
+  client,
+  draw,
+  everythingSaid,
+  goAway,
+  NAME,
+  NETWORK,
+  PASSWORD,
+  phone,
+  reveals,
+  server,
+  shares,
+} from './wifi-harness';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
+import { gymPageGuestWifiQueryKey } from '../../../lib/graphql/query-keys';
 import { onItsWay, refused, settled, tap, text } from '../../moderation/__tests__/queue-on-screen';
 import formStories from '../GuestWifiForm.stories';
 import { GuestWifiFormScreen } from '../GuestWifiFormScreen';
@@ -158,6 +171,15 @@ describe('Save', () => {
     expect(phone.went).toEqual(['back']);
   });
 
+  it('is done once it is saved: another tap while the page goes saves nothing and goes back no further', async () => {
+    await fillIn();
+    await press('trailing');
+    await press('trailing');
+    expect(server.SaveGymGuestWifi).toHaveBeenCalledOnce();
+    expect([phone.went, phone.toasts]).toEqual([['back'], ['Guest Wi-Fi saved.']]);
+    expect(phone.bar.trailing?.loading).toBe(true);
+  });
+
   it.each([
     ['GYM_WIFI_NAME', 'That name can’t be used.'],
     ['GYM_WIFI_PASSWORD', 'A Wi-Fi password is 8 to 63 characters'],
@@ -214,6 +236,101 @@ describe('a network that is saved already', () => {
     await open();
     await tap('Show the saved password');
     expect(alert()).toBe('The saved password can’t be read any more. Save it again.');
+  });
+});
+
+describe('a network that somebody else saved', () => {
+  const OLD = { ...NETWORK, ssid: 'Cellar_Old', updatedAt: '2026-12-01T09:00:00.000Z' };
+  const AT_THE_DESK = { ...NETWORK, passwordAccess: 'ASK_STAFF' as const };
+  const isShared = () => screen.getByRole('switch', { name: SHARE }).getAttribute('aria-checked');
+  const CHANGED = 'The network was changed in the meantime. Check what’s here before you save.';
+
+  /** The phone read the old one a moment ago. The form reads it again, and that answer is still on its way. */
+  async function openFromOld() {
+    client.setQueryData(gymPageGuestWifiQueryKey('cellar', 'me'), { network: OLD, canShare: true });
+    const read = onItsWay<object>();
+    server.GymPageGuestWifi.mockReturnValue(read.answer);
+    await open();
+    expect(field(SSID).value).toBe('Cellar_Old');
+    return (network: typeof NETWORK | null) =>
+      read.arrive({ gymGuestWifi: network, gym: { uuid: 'cellar', viewerCanShareGuestWifi: true } });
+  }
+
+  it('is what the form has, however new the last read was', async () => {
+    const arrive = await openFromOld();
+    await arrive(AT_THE_DESK);
+    expect([field(SSID).value, isShared(), alert(), canSave()]).toEqual([NAME, 'false', undefined, false]);
+  });
+
+  it('can’t be saved over before the form knows about it', async () => {
+    const arrive = await openFromOld();
+    write(KEY, PASSWORD);
+    expect([canSave(), phone.bar.trailing?.loading]).toEqual([false, true]);
+    await press('trailing');
+    expect(server.SaveGymGuestWifi).not.toHaveBeenCalled();
+    await arrive(OLD);
+    expect([canSave(), phone.bar.trailing?.loading, alert()]).toEqual([true, false, undefined]);
+  });
+
+  it('keeps what they wrote, takes the rest, and says so', async () => {
+    const arrive = await openFromOld();
+    write(SSID, 'Cellar_Mine');
+    write(KEY, PASSWORD);
+    await arrive(AT_THE_DESK);
+    expect([field(SSID).value, isShared(), alert()]).toEqual(['Cellar_Mine', 'false', CHANGED]);
+    await press('trailing');
+    expect(server.SaveGymGuestWifi).toHaveBeenCalledExactlyOnceWith({
+      input: { gymUuid: 'cellar', ssid: 'Cellar_Mine', passwordAccess: 'ASK_STAFF' },
+    });
+  });
+
+  it('comes with its password under its own name', async () => {
+    const arrive = await openFromOld();
+    reveals(PASSWORD, NAME);
+    await tap('Show the saved password');
+    expect([field(SSID).value, field(KEY).value, alert(), canSave()]).toEqual([NAME, PASSWORD, undefined, false]);
+    await arrive(NETWORK);
+    expect([field(SSID).value, field(KEY).value, alert(), canSave()]).toEqual([NAME, PASSWORD, undefined, false]);
+  });
+
+  it('doesn’t take the name that they typed, and says that there is another', async () => {
+    await openFromOld();
+    write(SSID, 'Cellar_Mine');
+    reveals(PASSWORD, NAME);
+    await tap('Show the saved password');
+    expect([field(SSID).value, field(KEY).value, alert()]).toEqual(['Cellar_Mine', PASSWORD, CHANGED]);
+  });
+
+  it('can still be written without a signal, from the last read', async () => {
+    phone.isOffline = true;
+    client.setQueryData(gymPageGuestWifiQueryKey('cellar', 'me'), { network: OLD, canShare: true });
+    server.GymPageGuestWifi.mockRejectedValue(new Error('offline'));
+    await open();
+    await settled();
+    write(KEY, PASSWORD);
+    expect([field(SSID).value, alert(), phone.bar.trailing?.loading]).toEqual([
+      'Cellar_Old',
+      'You’re offline. Save it when you have signal.',
+      false,
+    ]);
+  });
+});
+
+describe('switching sharing off', () => {
+  const ERASES = 'Saving this deletes the saved password';
+  it('says that the saved password goes, and only when there is one', async () => {
+    shares(NETWORK, true);
+    const { unmount } = await open();
+    expect(text()).not.toContain(ERASES);
+    flip(SHARE);
+    expect(text()).toContain(ERASES);
+    flip(SHARE);
+    expect(text()).not.toContain(ERASES);
+    unmount();
+    client.clear();
+    await fillIn();
+    flip(SHARE);
+    expect(text()).not.toContain(ERASES);
   });
 });
 

@@ -48,7 +48,7 @@ export const GymWifiCardView = memo(function GymWifiCardView({
   onCopyPassword,
 }: GymWifiCardViewProps) {
   const { t } = useTranslation('boards');
-  const { systemColors } = useTheme();
+  const { brandColors, systemColors } = useTheme();
   const canJoin = isHere && access !== 'ASK_STAFF' && !isDone;
   return (
     <View style={styles.card}>
@@ -67,6 +67,9 @@ export const GymWifiCardView = memo(function GymWifiCardView({
               title={t('mobile.gymWifi.join')}
               accessibilityLabel={t('mobile.gymWifi.joinLabel')}
               variant="tonal"
+              // On an iPhone: a violet wash, as Android's tonal button has. Its glass is hardly there on this card.
+              over="glass"
+              tintColor={brandColors.primaryStrong}
               size="small"
               minHeight={44}
               loading={task === 'join'}
@@ -120,7 +123,8 @@ function PasswordRow({ access, isHere, password, task, onShowPassword, onCopyPas
       <View style={[insetGroupedRowStyles.row, styles.password]}>
         <PostHogMaskView style={styles.shown}>
           {label}
-          <Text variant="body" selectable style={[styles.words, styles.monospaced]} testID="gym-wifi-password">
+          {/* Not selectable: the phone's own Copy knows no expiry and doesn't mark it as sensitive. */}
+          <Text variant="body" style={[styles.words, styles.monospaced]} testID="gym-wifi-password">
             {password}
           </Text>
         </PostHogMaskView>

@@ -1161,6 +1161,7 @@
         "name": "Nom du Wi-Fi invité",
         "share": "Partager le mot de passe invité",
         "shareBody": "On se connecte sans demander",
+        "shareOffErases": "Enregistrer efface le mot de passe enregistré",
         "open": "Le réseau n’a pas de mot de passe",
         "openBody": "N’importe qui à proximité peut s’y connecter",
         "askBody": "On voit le nom et on demande le mot de passe à l’accueil.",
@@ -1182,6 +1183,7 @@
           "password": "Un mot de passe Wi-Fi fait 8 à 63 caractères : lettres sans accent, chiffres, symboles et espaces."
         },
         "trouble": {
+          "changed": "Le réseau a été modifié entre-temps. Vérifie tout avant d’enregistrer.",
           "noStaff": "Seule une salle gérée par sa propre équipe sur Boardsesh peut partager son Wi-Fi.",
           "probation": "Tu pourras partager le Wi-Fi 14 jours après avoir revendiqué la salle.",
           "notStaff": "Seule l’équipe de la salle peut partager son Wi-Fi.",

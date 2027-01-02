@@ -1,9 +1,10 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
 import { announceQueued } from '../../lib/announce-queued';
 import { useVisitedGym } from '../../lib/gym-arrival/use-visited-gym';
 import type { GymGuestWifi } from '../../lib/guest-wifi/guest-wifi-requests';
-import { useGymPageGuestWifi } from '../../lib/guest-wifi/use-gym-guest-wifi';
+import { refreshGuestWifi, useGymPageGuestWifi } from '../../lib/guest-wifi/use-gym-guest-wifi';
 import { GymWifiSectionView } from '../gym-wifi/GymWifiSectionView';
 import { useGymWifi, type WifiNews } from '../gym-wifi/use-gym-wifi';
 import { useRemoveGymWifi } from '../gym-wifi/use-remove-gym-wifi';
@@ -17,13 +18,36 @@ export type GymPageWifi = {
 
 type GymPageWifiSectionProps = { wifi: GymPageWifi; onEdit: () => void };
 
-/** "Gym Wi-Fi" on the gym's page. Another account, or another network, starts from nothing. */
+/** "Gym Wi-Fi" on the gym's page. Another account, or another gym, starts from nothing. */
 export const GymPageWifiSection = memo(function GymPageWifiSection(props: GymPageWifiSectionProps) {
   const { viewerId, network } = props.wifi;
-  return <LiveWifiSection key={`${viewerId}:${network.gymUuid}:${network.updatedAt}`} {...props} />;
+  return <CurrentWifiSection key={`${viewerId}:${network.gymUuid}`} {...props} />;
 });
 
-function LiveWifiSection({ wifi: { viewerId, network, canShare }, onEdit }: GymPageWifiSectionProps) {
+/**
+ * So does a network that staff changed. Unless the climber has seen the change already: the password can come with a
+ * newer name than the page has read, and then the page catches up under the pair it shows.
+ */
+function CurrentWifiSection(props: GymPageWifiSectionProps) {
+  const { ssid, updatedAt } = props.wifi.network;
+  const client = useQueryClient();
+  const [seen, setSeen] = useState({ updatedAt, version: updatedAt, ahead: null as string | null });
+  if (seen.updatedAt !== updatedAt) {
+    setSeen({ updatedAt, version: seen.ahead === ssid ? seen.version : updatedAt, ahead: null });
+  }
+  const onOtherName = useCallback(
+    (ahead: string) => {
+      setSeen((now) => ({ ...now, ahead }));
+      void refreshGuestWifi(client);
+    },
+    [client],
+  );
+  return <LiveWifiSection key={seen.version} {...props} onOtherName={onOtherName} />;
+}
+
+type LiveWifiSectionProps = GymPageWifiSectionProps & { onOtherName: (ssid: string) => void };
+
+function LiveWifiSection({ wifi: { viewerId, network, canShare }, onEdit, onOtherName }: LiveWifiSectionProps) {
   const isAtGym = useVisitedGym(viewerId) === network.gymUuid;
   const [news, setNews] = useState<WifiNews | null>(null);
   // In the card and not a toast: this page also opens in the board picker, where iOS draws a toast behind it.
@@ -33,19 +57,21 @@ function LiveWifiSection({ wifi: { viewerId, network, canShare }, onEdit }: GymP
       announceQueued(next.text);
     }
   }, []);
-  const { password, task, isDone, onJoin, onShowPassword, onCopyPassword } = useGymWifi({
+  const { ssid, password, task, isDone, onJoin, onShowPassword, onCopyPassword } = useGymWifi({
     network,
     viewerId,
     isStaff: canShare,
     surface: 'gym_page',
     tell,
+    onOtherName,
   });
   const remove = useRemoveGymWifi(network.gymUuid, tell);
   return (
     <GymWifiSectionView
-      ssid={network.ssid}
+      ssid={ssid}
       access={network.passwordAccess}
-      isHere={isAtGym || canShare}
+      // The server only gives climbers the password at the gym.
+      isHere={isAtGym || canShare || password !== null}
       password={password}
       task={task}
       isDone={isDone}

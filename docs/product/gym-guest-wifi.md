@@ -140,19 +140,30 @@ joined or tapped ✕, until staff save the network again. The phone keeps the la
 because there is nothing to join. "At that gym" is a running [visit](gym-arrival.md#visits), which can outlast the climber's
 stay, so nothing happens without a tap.
 
-**On the gym's page** Join is there at the gym, and anywhere for staff who can share it. The password is dots, or "Shown at the
+**On the gym's page** Join is there at the gym, anywhere for staff who can share it, and once the password is shown. The password is dots, or "Shown at the
 gym" elsewhere, until a tap on **Show**. What came of a tap is said under the card and not in a toast: the page also opens in
 the board picker, where iOS draws toasts behind it. Whoever can edit the gym has **Remove Wi-Fi** behind ⋯, and staff
 **Change Wi-Fi** too.
 
 **Joining** says "You're on the gym's Wi-Fi" only when the phone was seen on it. Otherwise it says saved, which is all Android
 tells. After `unsupported` and `failed`, and on Android `declined`, a dialog offers to copy the password and open the phone's
-settings. An iPhone's `declined` is the climber's own No and says nothing.
+settings. An iPhone's `declined` is the climber's own No and says nothing. Once the climber has left the screen, a join that
+waits for the password isn't started and no dialog comes. One that the phone already had is still counted and remembered.
 
 **The form** (`app/gyms/wifi.tsx`, and a copy in the board picker's and the gym map's stack) has Cancel and Save in the bar. It
 checks the name and the password by the server's rules while staff type (`guest-wifi-network.ts`). A saved password isn't
 filled in by itself: with one saved, a change needs it typed again or **Show the saved password**. The preview is the row as
-climbers get it, or the gym page's card when the password stays at the desk.
+climbers get it, or the gym page's card when the password stays at the desk. Switching sharing off says that saving deletes the
+saved password.
+
+**What other staff saved meanwhile** always gets into the form (`wifi-form-state.ts`). It opens from the last read and reads the
+network again every time, and Save waits for that answer. What they haven't touched follows the newer network, the switches
+too. What they have is kept, and the form says the network was changed. The saved password comes with its name, so the two
+are never mixed: here the newer name goes in unless they typed one, and the gym's page shows the pair and reads again.
+
+**A known limit:** two staff with the form open at the same moment. Whoever saves last wins, and nobody is told. The same goes
+when the form can't read the network again although there is a connection. The server would have to refuse a save over a
+network that the phone hasn't seen.
 
 **What the app says about where it is** (`ask-wifi-password.ts`), only on a tap:
 
@@ -160,7 +171,8 @@ climbers get it, or the gym page's card when the password stays at the desk.
 2. Its position, when the boards weren't enough and location is allowed already. It never asks for location.
 3. With neither, it asks without anything, which costs the climber nothing and still answers staff.
 
-Staff who can share the network send the gym and nothing else.
+On the gym's page and in the form, staff who can share the network send the gym and nothing else. The row on Home doesn't know
+who is staff, so there they send what every climber sends.
 
 **What never leaves the screen.** The password is in the component's state and goes with it. The reveal and the save are plain
 requests, no query or mutation of TanStack's, whose caches would keep them. The name and the password are drawn in a

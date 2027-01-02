@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { GYM_GUEST_WIFI_QUERY_KEY, gymGuestWifiQueryKey, gymPageGuestWifiQueryKey } from '../graphql/query-keys';
 import { gymGuestWifi, gymPageGuestWifi, type GymGuestWifi } from './guest-wifi-requests';
 
@@ -18,14 +18,25 @@ export function useGymGuestWifi(gymUuid: string | null, viewerId: string | null)
   return gymUuid === null || viewerId === null ? null : (data?.network ?? null);
 }
 
-/** The network for the gym page and the staff form, with whether they can share one. Nobody signed in asks nothing. */
-export const useGymPageGuestWifi = (gymUuid: string, viewerId: string | null) =>
-  useQuery({
+const gymPageGuestWifiOptions = (gymUuid: string, viewerId: string | null) =>
+  queryOptions({
     queryKey: gymPageGuestWifiQueryKey(gymUuid, viewerId),
     queryFn: () => gymPageGuestWifi(gymUuid),
     enabled: gymUuid !== '' && viewerId !== null,
     staleTime: GUEST_WIFI_STALE_MS,
     retry: 1,
+  });
+
+/** The network for the gym page, with whether they can share one. Nobody signed in asks nothing. */
+export const useGymPageGuestWifi = (gymUuid: string, viewerId: string | null) =>
+  useQuery(gymPageGuestWifiOptions(gymUuid, viewerId));
+
+/** The same for the staff form, read again however new it is: what is saved there goes over what is saved now. */
+export const useGuestWifiToEdit = (gymUuid: string, viewerId: string | null) =>
+  useQuery({
+    ...gymPageGuestWifiOptions(gymUuid, viewerId),
+    refetchOnMount: 'always',
+    refetchOnReconnect: 'always',
   });
 
 /** Everything that shows a gym's network asks again. */

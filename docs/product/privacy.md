@@ -188,7 +188,9 @@ without granting membership.
 To read the password of a [gym's guest Wi-Fi](gym-guest-wifi.md), a phone says which boards it hears or where it is. It does so
 only when the climber taps Join or Show: first the serials of the board it is connected to and of those it heard as the app
 opened, up to 4 hours before and 10 at most, then, when those weren't enough and location is allowed already, its position.
-Staff of the gym who can share its Wi-Fi send neither. The server compares that with the gym once and keeps neither: no table, log or error has it
+Staff who can share the gym's Wi-Fi send neither from the gym's page or the form where they share it. From the row on Home they
+send the same as any climber, because Home doesn't know who is staff. The server compares it with the gym once and keeps
+none of it: no table, log or error has it
 (`packages/backend/src/graphql/guest-wifi-privacy.ts`). Redis keeps which gyms a climber asked at, for 30 days after the last
 ask, to limit how many gyms one account can ask about. Nothing else reads that, and nobody can look it up in the app.
 

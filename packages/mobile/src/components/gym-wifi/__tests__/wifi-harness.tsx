@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { act, cleanup, render } from '@testing-library/react';
+import { createElement, useSyncExternalStore, type ReactNode } from 'react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import type { ArrivalDecision } from '../../../lib/gym-arrival/arrival-decision';
 
@@ -14,6 +14,8 @@ const phone = vi.hoisted(() => ({
   isOffline: false,
   isCardUp: false,
   isSure: true,
+  isFocused: true,
+  onFocus: new Set<() => void>(),
   account: 1,
   /** What the system says to a join. */
   join: vi.fn(),
@@ -40,6 +42,13 @@ const server = vi.hoisted(() => ({
 
 export { phone, server };
 
+/** Another page comes over this one, which stays where it is. */
+export const coverPage = () =>
+  act(() => {
+    phone.isFocused = false;
+    phone.onFocus.forEach((tell) => tell());
+  });
+
 /** What the stack does with a way out: asks the page first when it holds on. */
 export function goAway(how: string) {
   const go = () => void phone.went.push(how);
@@ -61,7 +70,14 @@ vi.mock('expo-router', () => {
   const router = { canGoBack: () => true, back: () => goAway('back'), replace: () => goAway('home') };
   return {
     Stack: { Screen: ({ options }: { options: { title: string } }) => createElement('h1', null, options.title) },
-    useIsFocused: () => true,
+    useIsFocused: () =>
+      useSyncExternalStore(
+        (tell) => {
+          phone.onFocus.add(tell);
+          return () => phone.onFocus.delete(tell);
+        },
+        () => phone.isFocused,
+      ),
     useRouter: () => router,
     usePreventRemove: (isHeld: boolean, onHeld: typeof phone.onHeld) => {
       Object.assign(phone, { isHeld, onHeld });
@@ -205,14 +221,24 @@ vi.mock('../../ShelfHeader', () => ({
     createElement('section', null, createElement('h2', null, title), trailing, children),
 }));
 vi.mock('../../SwitchRow', () => ({
-  SwitchRow: (row: { label: string; value: boolean; disabled?: boolean; onValueChange: (value: boolean) => void }) =>
-    createElement('button', {
-      role: 'switch',
-      'aria-label': row.label,
-      'aria-checked': row.value,
-      disabled: row.disabled,
-      onClick: () => row.onValueChange(!row.value),
-    }),
+  SwitchRow: (row: {
+    label: string;
+    description?: string;
+    value: boolean;
+    disabled?: boolean;
+    onValueChange: (value: boolean) => void;
+  }) =>
+    createElement(
+      'button',
+      {
+        role: 'switch',
+        'aria-label': row.label,
+        'aria-checked': row.value,
+        disabled: row.disabled,
+        onClick: () => row.onValueChange(!row.value),
+      },
+      row.description,
+    ),
 }));
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 vi.mock('../../TextAction', async () => (await import('../../video-post/__tests__/fake-native')).controls.TextAction);
@@ -284,9 +310,9 @@ export function shares(network: GymGuestWifi | null, canShare = false) {
     gym: { uuid: 'cellar', viewerCanShareGuestWifi: canShare },
   });
 }
-export const reveals = (password: string | null = PASSWORD) =>
+export const reveals = (password: string | null = PASSWORD, ssid = NAME) =>
   server.RevealGymGuestWifiPassword.mockResolvedValue({
-    revealGymGuestWifiPassword: password === null ? null : { ssid: NAME, password },
+    revealGymGuestWifiPassword: password === null ? null : { ssid, password },
   });
 
 /** The app found them at this gym, as it does on opening. */
@@ -312,6 +338,7 @@ beforeEach(() => {
     isOffline: false,
     isCardUp: false,
     isSure: true,
+    isFocused: true,
     account: 1,
     dialogs: [],
     toasts: [],

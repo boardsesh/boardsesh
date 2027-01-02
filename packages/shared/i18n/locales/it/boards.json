@@ -1161,6 +1161,7 @@
         "name": "Nome del Wi-Fi ospiti",
         "share": "Condividi la password ospiti",
         "shareBody": "Ci si connette senza chiedere",
+        "shareOffErases": "Salvando si cancella la password salvata",
         "open": "La rete non ha password",
         "openBody": "Chiunque sia vicino può connettersi",
         "askBody": "Si vede il nome e si chiede la password alla reception.",
@@ -1182,6 +1183,7 @@
           "password": "Una password Wi-Fi ha da 8 a 63 caratteri: lettere senza accenti, numeri, simboli e spazi."
         },
         "trouble": {
+          "changed": "La rete è stata modificata nel frattempo. Controlla tutto prima di salvare.",
           "noStaff": "Solo una palestra gestita dal proprio staff su Boardsesh può condividere il suo Wi-Fi.",
           "probation": "Potrai condividere il Wi-Fi 14 giorni dopo aver rivendicato la palestra.",
           "notStaff": "Solo lo staff della palestra può condividere il suo Wi-Fi.",

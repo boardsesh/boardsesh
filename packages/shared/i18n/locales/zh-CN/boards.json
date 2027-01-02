@@ -1312,6 +1312,7 @@
         "name": "访客 Wi-Fi 名称",
         "share": "分享访客密码",
         "shareBody": "岩友无需询问即可加入",
+        "shareOffErases": "保存后，已保存的密码会被删除",
         "open": "该网络没有密码",
         "openBody": "附近的任何人都能加入",
         "askBody": "岩友会看到名称，并到前台询问密码。",
@@ -1333,6 +1334,7 @@
           "password": "Wi-Fi 密码为 8 到 63 个字符：不带重音的字母、数字、符号和空格。"
         },
         "trouble": {
+          "changed": "网络信息在此期间被修改过。请先核对，再保存。",
           "noStaff": "只有由自己的工作人员在 Boardsesh 上管理的岩馆才能分享 Wi-Fi。",
           "probation": "认领岩馆 14 天后才能分享 Wi-Fi。",
           "notStaff": "只有岩馆的工作人员才能分享 Wi-Fi。",

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { PostHogMaskView } from 'posthog-react-native';
 import { useTranslation } from 'react-i18next';
 import type { WifiForm, WifiFormProblem } from '../../lib/guest-wifi/guest-wifi-network';
+import type { WifiFormTrouble } from '../../lib/guest-wifi/wifi-form-state';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
 import { cardCorners, spacing } from '../../theme/tokens';
@@ -16,7 +17,6 @@ import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 import { GymWifiCardView } from './GymWifiCardView';
 import { GymWifiRowPreview } from './GymWifiRowView';
-import type { WifiFormTrouble } from './use-save-guest-wifi';
 
 /** The notice's ground: the violet as a wash, as Home's quiet tile has it. */
 const WASH = 0.2;
@@ -31,6 +31,8 @@ export type GuestWifiFormViewProps = {
   task: 'save' | 'show' | null;
   /** A password is saved, and they haven't seen or typed it here. */
   hasUnseenPassword: boolean;
+  /** A password is saved, and saving this deletes it. */
+  erasesPassword: boolean;
   onShowSaved: () => void;
 };
 
@@ -55,6 +57,7 @@ function useTroubleWords(): Record<NonNullable<GuestWifiFormViewProps['trouble']
     busy: t('mobile.gymWifi.form.trouble.busy'),
     unavailable: t('mobile.gymWifi.form.trouble.unavailable'),
     failed: t('mobile.gymWifi.form.trouble.failed'),
+    changed: t('mobile.gymWifi.form.trouble.changed'),
     unreadable: t('mobile.gymWifi.trouble.unreadable'),
     unseen: t('mobile.gymWifi.trouble.failed'),
     offline: t('mobile.gymWifi.form.trouble.offline'),
@@ -69,6 +72,7 @@ export function GuestWifiFormView({
   trouble,
   task,
   hasUnseenPassword,
+  erasesPassword,
   onShowSaved,
 }: GuestWifiFormViewProps) {
   const { t } = useTranslation('boards');
@@ -82,7 +86,7 @@ export function GuestWifiFormView({
       <CompGroup footnote={form.sharesPassword || form.isOpen ? undefined : t('mobile.gymWifi.form.askBody')}>
         <SwitchRow
           label={t('mobile.gymWifi.form.share')}
-          description={t('mobile.gymWifi.form.shareBody')}
+          description={erasesPassword ? t('mobile.gymWifi.form.shareOffErases') : t('mobile.gymWifi.form.shareBody')}
           wrapDescription
           value={form.sharesPassword}
           onValueChange={(sharesPassword) => onChange({ sharesPassword })}

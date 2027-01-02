@@ -1161,6 +1161,7 @@
         "name": "Name des Gäste-WLANs",
         "share": "Gäste-Passwort teilen",
         "shareBody": "Alle verbinden sich, ohne zu fragen",
+        "shareOffErases": "Beim Speichern wird das gespeicherte Passwort gelöscht",
         "open": "Das Netz hat kein Passwort",
         "openBody": "Wer in der Nähe ist, kann sich verbinden",
         "askBody": "Alle sehen den Namen und fragen an der Theke nach dem Passwort.",
@@ -1182,6 +1183,7 @@
           "password": "Ein WLAN-Passwort hat 8 bis 63 Zeichen: Buchstaben ohne Umlaute, Zahlen, Sonderzeichen und Leerzeichen."
         },
         "trouble": {
+          "changed": "Das Netz wurde inzwischen geändert. Schau alles noch mal durch, bevor du speicherst.",
           "noStaff": "Nur eine Halle, die ihr eigenes Team auf Boardsesh betreibt, kann ihr WLAN teilen.",
           "probation": "Du kannst das WLAN 14 Tage, nachdem du die Halle beansprucht hast, teilen.",
           "notStaff": "Nur das Team der Halle kann ihr WLAN teilen.",

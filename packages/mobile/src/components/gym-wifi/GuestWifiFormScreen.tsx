@@ -8,7 +8,7 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
 import { useViewerUserId } from '../../hooks/use-viewer-user-id';
 import type { GymGuestWifi } from '../../lib/guest-wifi/guest-wifi-requests';
-import { useGymPageGuestWifi } from '../../lib/guest-wifi/use-gym-guest-wifi';
+import { useGuestWifiToEdit } from '../../lib/guest-wifi/use-gym-guest-wifi';
 import { useAuth } from '../../providers/auth-provider';
 import { useConfirm } from '../../providers/dialog-provider';
 import { useTheme } from '../../providers/theme-provider';
@@ -52,14 +52,14 @@ function CannotShare() {
 }
 
 function FormForViewer({ gymUuid, viewerId }: { gymUuid: string; viewerId: string | null }) {
-  const query = useGymPageGuestWifi(gymUuid, viewerId);
-  const { data, isPending, refetch } = query;
+  const query = useGuestWifiToEdit(gymUuid, viewerId);
+  const { data, isPending, isFetching, refetch } = query;
   const offline = useOfflineQueryState(query);
   // Once it is open it stays open, with what they wrote. When they can't save any more, the server says why.
   const wasOpen = useRef(false);
   wasOpen.current ||= data?.canShare ?? false;
   if (data && wasOpen.current) {
-    return <Form gymUuid={gymUuid} network={data.network} />;
+    return <Form gymUuid={gymUuid} network={data.network} isChecking={isFetching} />;
   }
   if (offline.isBlocked && offline.reason) {
     return <OfflineState reason={offline.reason} onRetry={() => void refetch()} />;
@@ -74,7 +74,9 @@ function FormForViewer({ gymUuid, viewerId }: { gymUuid: string; viewerId: strin
   return <CannotShare />;
 }
 
-function Form({ gymUuid, network }: { gymUuid: string; network: GymGuestWifi | null }) {
+type FormProps = { gymUuid: string; network: GymGuestWifi | null; isChecking: boolean };
+
+function Form({ gymUuid, network, isChecking }: FormProps) {
   const { t } = useTranslation('boards');
   const { t: common } = useTranslation('common');
   const router = useRouter();
@@ -91,8 +93,8 @@ function Form({ gymUuid, network }: { gymUuid: string; network: GymGuestWifi | n
     letGo();
     leave();
   };
-  const { form, change, problem, trouble, task, isChanged, canSave, hasUnseenPassword, save, showSaved } =
-    useSaveGuestWifi(gymUuid, network, onSaved);
+  const edit = useSaveGuestWifi({ gymUuid, network, isChecking, onSaved });
+  const { task, trouble, isChanged, canSave, isWaiting, save } = edit;
   const isSaving = task === 'save';
 
   // Cancel, the swipe back and Android's Back all come through here.
@@ -124,21 +126,22 @@ function Form({ gymUuid, network }: { gymUuid: string; network: GymGuestWifi | n
       prominent: true,
       onPress: () => void save(),
       disabled: !canSave || isOffline,
-      loading: isSaving,
+      loading: isSaving || (isWaiting && !isOffline),
     },
     clearOnUnmount: true,
   });
 
   return (
     <GuestWifiFormView
-      form={form}
-      onChange={change}
-      problem={problem}
+      form={edit.form}
+      onChange={edit.change}
+      problem={edit.problem}
       // `failed` stays without a signal too: it may be saved already.
       trouble={isOffline && !isSaving && trouble !== 'failed' ? 'offline' : trouble}
       task={task}
-      hasUnseenPassword={hasUnseenPassword}
-      onShowSaved={() => void showSaved()}
+      hasUnseenPassword={edit.hasUnseenPassword}
+      erasesPassword={edit.erasesPassword}
+      onShowSaved={() => void edit.showSaved()}
     />
   );
 }

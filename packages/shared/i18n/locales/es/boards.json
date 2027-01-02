@@ -1161,6 +1161,7 @@
         "name": "Nombre del wifi de invitados",
         "share": "Compartir la contraseña de invitados",
         "shareBody": "La gente se conecta sin preguntar",
+        "shareOffErases": "Al guardar se borra la contraseña guardada",
         "open": "La red no tiene contraseña",
         "openBody": "Cualquiera que esté cerca puede conectarse",
         "askBody": "La gente ve el nombre y pide la contraseña en recepción.",
@@ -1182,6 +1183,7 @@
           "password": "Una contraseña de wifi tiene de 8 a 63 caracteres: letras sin tilde, números, símbolos y espacios."
         },
         "trouble": {
+          "changed": "La red ha cambiado mientras tanto. Revisa los datos antes de guardar.",
           "noStaff": "Solo puede compartir su wifi un rocódromo que gestiona su propio personal en Boardsesh.",
           "probation": "Podrás compartir el wifi 14 días después de reclamar el rocódromo.",
           "notStaff": "Solo el personal del rocódromo puede compartir su wifi.",

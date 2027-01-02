@@ -1161,6 +1161,7 @@
         "name": "Guest Wi-Fi name",
         "share": "Share the guest password",
         "shareBody": "Climbers join without asking",
+        "shareOffErases": "Saving this deletes the saved password",
         "open": "The network has no password",
         "openBody": "Anybody near it can join",
         "askBody": "Climbers see the name, and ask at the desk for the password.",
@@ -1182,6 +1183,7 @@
           "password": "A Wi-Fi password is 8 to 63 characters: letters without accents, numbers, symbols and spaces."
         },
         "trouble": {
+          "changed": "The network was changed in the meantime. Check what’s here before you save.",
           "noStaff": "Only a gym that its own staff run on Boardsesh can share its Wi-Fi.",
           "probation": "You can share Wi-Fi 14 days after claiming the gym.",
           "notStaff": "Only the gym’s own staff can share its Wi-Fi.",

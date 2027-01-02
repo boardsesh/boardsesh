@@ -2,6 +2,7 @@
 import {
   arriveAt,
   client,
+  coverPage,
   draw,
   everythingSaid,
   NAME,
@@ -12,10 +13,11 @@ import {
   server,
   shares,
 } from './wifi-harness';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { buildStoryRegistry } from '../../../dev/stories/registry-core';
-import { refused, settled, tap, text } from '../../moderation/__tests__/queue-on-screen';
+import { useIsWifiRowAnswered } from '../../../lib/guest-wifi/answered-wifi-rows';
+import { onItsWay, refused, settled, tap, text } from '../../moderation/__tests__/queue-on-screen';
 import { GymPageWifiSection, useGymPageWifi } from '../../gym-page/GymPageWifi';
 import sectionStories from '../GymWifiSection.stories';
 
@@ -129,12 +131,82 @@ describe('the password', () => {
     expect(screen.queryByTestId('gym-wifi-password')).toBeNull();
   });
 
+  it('comes with the name it is for, and the page catches up without losing either', async () => {
+    arriveAt('cellar');
+    await open();
+    const renamed = { ...NETWORK, ssid: 'Cellar_New', updatedAt: '2027-01-02T09:00:00.000Z' };
+    reveals('new-password', 'Cellar_New');
+    const read = onItsWay<object>();
+    server.GymPageGuestWifi.mockReturnValue(read.answer);
+    await tap(SHOW);
+    const isPair = () => [text().includes('Cellar_New'), text().includes('new-password'), text().includes(NAME)];
+    expect(isPair()).toEqual([true, true, false]);
+    await read.arrive({ gymGuestWifi: renamed, gym: { uuid: 'cellar', viewerCanShareGuestWifi: false } });
+    expect(isPair()).toEqual([true, true, false]);
+    await tap(JOIN);
+    expect(phone.join).toHaveBeenCalledWith({ ssid: 'Cellar_New', passphrase: 'new-password' });
+    // The next change takes the password away again.
+    shares({ ...renamed, updatedAt: '2027-01-03T09:00:00.000Z' });
+    await client.invalidateQueries();
+    await settled();
+    expect(isPair()).toEqual([true, false, false]);
+  });
+
+  it('means they are there, so that they can join as well', async () => {
+    await open();
+    expect(has(JOIN)).toBe(false);
+    await tap(SHOW);
+    expect(has(JOIN)).toBe(true);
+  });
+
   it('stays away when the server can’t tell that they are there', async () => {
     reveals(null);
     await open();
     await tap(SHOW);
     expect(screen.getByTestId('gym-wifi-news').textContent).toContain('ask at the desk');
     expect(screen.queryByTestId('gym-wifi-password')).toBeNull();
+  });
+});
+
+describe('a climber who leaves', () => {
+  const password = { revealGymGuestWifiPassword: { ssid: NAME, password: PASSWORD } };
+  async function joinSlowly() {
+    arriveAt('cellar');
+    const answer = onItsWay<object>();
+    server.RevealGymGuestWifiPassword.mockReturnValue(answer.answer);
+    const drawn = await open();
+    await tap(JOIN);
+    return { answer, ...drawn };
+  }
+
+  it.each([
+    ['is gone', (page: { unmount: () => void }) => page.unmount()],
+    ['is under another', coverPage],
+  ])('joins nothing once the page %s', async (_how, leave) => {
+    const { answer, ...page } = await joinSlowly();
+    leave(page);
+    await answer.arrive(password);
+    expect([phone.join.mock.calls, phone.dialogs, phone.events]).toEqual([[], [], []]);
+  });
+
+  it('isn’t asked about a join that failed after that, and one that worked is kept', async () => {
+    arriveAt('cellar');
+    for (const [result, dialogs, isKept] of [
+      [{ outcome: 'failed' }, [], false],
+      [{ outcome: 'joined', confirmed: true }, [], true],
+    ] as const) {
+      const system = onItsWay<object>();
+      phone.join.mockReturnValue(system.answer);
+      const { unmount } = await open();
+      await tap(JOIN);
+      unmount();
+      await system.arrive(result);
+      expect(phone.dialogs).toEqual(dialogs);
+      expect(phone.events.at(-1)).toMatchObject({ outcome: result.outcome });
+      const { result: answered, unmount: done } = renderHook(() => useIsWifiRowAnswered('me', NETWORK));
+      expect(answered.current).toBe(isKept);
+      done();
+    }
   });
 });
 
