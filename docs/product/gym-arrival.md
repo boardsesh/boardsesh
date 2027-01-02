@@ -191,6 +191,10 @@ heard has a serial it settles without one too. With a box that has none beside i
 finding stays unsettled until the position has its answer: if that box is at the same
 gym, the `switch` becomes an `ask`.
 
+An unsettled finding teaches no access point and proves no gym, unless the climber
+picks the board that was heard, for example with the card's Switch. It is then their
+own board, and hearing that one is enough.
+
 So both steps have a limit: **8 seconds** for the phone to say whether location is
 allowed and give a position, then 8 for the server. After either, it is as if there
 were no position, and the next scan tries again. What comes in late is ignored. Other
