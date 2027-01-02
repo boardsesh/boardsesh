@@ -209,6 +209,14 @@ and on iOS it's the ceiling for the rare case the native event never arrives (a 
 mid-animation). A `__DEV__` warning fires only when the ceiling beats a native signal that was
 expected (an iOS dismiss of a still-registered sheet).
 
+After such a ceiling settle, waiters and `onFullyDismissed` go on at once, but the next **present** in the group
+waits up to `LATE_DISMISS_HOLD_MS` more (`providers/sheet-settle.ts`) for the native signal. UIKit drops a present that
+starts during a dismiss. SwiftUI then counts that sheet as up, so a second tap does nothing and it never shows.
+
+An `onFullyDismissed` that changes a native bar or pushes a screen wraps that in `useSheetPresentation().whenGone(run)`,
+as Home's board sheet does, because both can hang iOS during a dismiss (#6619). `run` is called at once after a dismiss
+that was on time, and after that same wait otherwise. Android and web never wait longer than the ceiling.
+
 Call `managed.dismissAndWait()` when the next step must not begin until that settle point. It
 uses the coordinator's existing native-dismiss-or-ceiling lifecycle rather than starting a
 second timer, and it also waits when `present()` is still in flight. Concurrent callers for the
@@ -530,6 +538,10 @@ rows hosted in one full-bleed `custom` row, because the form has no reorderable 
 Android's Compose form drew no hosted row on a real phone, so there each section is a native
 switch with native ↑/↓ buttons (the toggle row's Android-only `actions`). Its layout lives in `homeSectionsStore`
 (`homeSectionsV2`, via `settingsLayoutStorage`); see `docs/mobile/screens/02-home.md`.
+
+Home's board sheet (`HomeBoardSwitcher`) is opened from UIKit's title view, out of reach of any
+context on the screen, so its phase (open, closing, closed) is a module store. Search, + and Sign in
+in it open a route, each from `onFullyDismissed`.
 
 ## The decision tree
 

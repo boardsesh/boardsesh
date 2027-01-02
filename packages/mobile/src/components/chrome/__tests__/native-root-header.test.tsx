@@ -170,12 +170,14 @@ describe('NativeRootHeader', () => {
     expect(lastOptions().headerBlurEffect).toBeUndefined();
   });
 
-  const titleBound = (frameWidth: number, centerActionWidths: { leading: number; trailing: number }) => {
+  const groups = { leading: 2 * NATIVE_ACTION_SIZE, trailing: 3 * NATIVE_ACTION_SIZE };
+  const titleBound = (frameWidth: number, centerActionWidths: typeof groups, centerContentHeight?: number) => {
     controls.frameWidth = frameWidth;
     render(
       <NativeRootHeader
         centerContent={<button>Lightest Pair of Shorts V4 6B</button>}
         centerActionWidths={centerActionWidths}
+        centerContentHeight={centerContentHeight}
         onHeightChange={vi.fn()}
       />,
     );
@@ -199,27 +201,25 @@ describe('NativeRootHeader', () => {
     [402, 140],
     [440, 178],
   ])('bounds the title to the free space between 2 + 3 native slots on a %spt frame', (frameWidth, expected) => {
-    const leading = 2 * NATIVE_ACTION_SIZE;
-    const trailing = 3 * NATIVE_ACTION_SIZE;
-    const centerStyle = titleBound(frameWidth, { leading, trailing });
+    const centerStyle = titleBound(frameWidth, groups);
     const maxWidth = Number(centerStyle.maxWidth);
     expect(maxWidth).toBe(expected);
     // Each side: the bar margin, the group, its background padding both sides and
     // UIKit's title-view clearance. The title fills exactly what is left.
-    const reservedLeading = 16 + leading + 2 * 4 + 12;
-    const reservedTrailing = 16 + trailing + 2 * 4 + 12;
+    const reservedLeading = 16 + groups.leading + 2 * 4 + 12;
+    const reservedTrailing = 16 + groups.trailing + 2 * 4 + 12;
     expect(reservedLeading + maxWidth + reservedTrailing).toBe(frameWidth);
     expect(centerStyle).toMatchObject({ minWidth: 0, flexShrink: 1 });
   });
 
   it('caps the title on a wide frame and never sizes it below zero', () => {
-    const groups = { leading: 2 * NATIVE_ACTION_SIZE, trailing: 3 * NATIVE_ACTION_SIZE };
-    expect(titleBound(1024, groups).maxWidth).toBe(CENTER_CONTENT_MAX_WIDTH);
-    expect(titleBound(542, groups).maxWidth).toBe(CENTER_CONTENT_MAX_WIDTH);
-    expect(titleBound(541, groups).maxWidth).toBe(CENTER_CONTENT_MAX_WIDTH - 1);
-    expect(titleBound(240, groups).maxWidth).toBe(0);
-    expect(titleBound(262, groups).maxWidth).toBe(0);
-    expect(titleBound(263, groups).maxWidth).toBe(1);
+    const most = CENTER_CONTENT_MAX_WIDTH;
+    const bounds = [1024, 542, 541, 263, 262, 240].map((frameWidth) => titleBound(frameWidth, groups).maxWidth);
+    expect(bounds).toEqual([most, most, most - 1, 1, 0, 0]);
+  });
+
+  it('is 38pt tall, or as tall as its control asks: UIKit gives it no touches outside its box', () => {
+    expect([undefined, 44].map((height) => titleBound(390, groups, height).height)).toEqual([38, 44]);
   });
 
   it('uses the room between unequal groups, not twice the wider one', () => {

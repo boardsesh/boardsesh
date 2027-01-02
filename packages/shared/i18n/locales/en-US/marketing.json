@@ -403,7 +403,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "lastUpdated": "Last updated: January 1, 2027",
+    "lastUpdated": "Last updated: January 2, 2027",
     "intro1": "Boardsesh is an open-source app for controlling climbing training boards (Kilter, Tension, MoonBoard) over Bluetooth. This policy explains what data we collect, why, and what we do with it.",
     "intro2ProductAnalytics": "The short version: we collect only what we need to make the app work. We do not sell your data, there are no ads in Boardsesh, and we do not share data with data brokers. We do advertise Boardsesh on Reddit and Instagram, and on our website analytics includes measuring those ads with Meta and Reddit, as described below.",
     "collect": {
@@ -415,7 +415,7 @@
       "watchedLabel": "Videos you watch.",
       "watchedBody": "When you are signed in, we remember which climb videos you watched and when, under our legitimate interest in showing you ones you haven’t seen. Only if you allowed analytics and our question about it named this, we also remember how you watched: how far you got, for how long, whether you replayed it or slowed it down, and whether you opened the climb or put it on your board. We use that to pick which videos to show you, and to see whether slow motion and replays are used. If you turn analytics off while you are signed in, we delete those details. If you turn it off while you are signed out, that doesn’t reach your account, so do it again once you are signed in. You can turn all of this off or clear it at any time in the app’s settings, and turning it off clears it too. A data export you asked for earlier keeps its copy for up to 14 days. The climber who posted a video never sees who watched it. We delete what we remember about a video 180 days after you last watched it.",
       "locationLabel": "Location.",
-      "locationBody": "If you grant location permission, we use your approximate location to help you discover nearby sessions. We do not track your location in the background or store location history.",
+      "locationBody": "If you grant location permission, we use your location to show boards and gyms near you, to work out which gym you’re at, and to put a board you add on the map. We do not track your location in the background or store location history.",
       "productAnalyticsLabel": "Product analytics.",
       "productAnalyticsBody": "We use PostHog for feature usage, page views, performance and optional session replay in the app. In the EU, the EEA, the UK, Switzerland, Gibraltar, Jersey, Guernsey, the Isle of Man, China, South Korea, Andorra, Monaco, San Marino, Vatican City, the Faroe Islands and Quebec, and whenever we cannot tell where you are, we ask first and PostHog runs only after you allow analytics. Elsewhere analytics is on by default, under our legitimate interest in improving Boardsesh, and you can turn it off anytime in Settings or Privacy choices; if your browser sends a Global Privacy Control signal, we treat it as a no. We decide this from the country and, in Canada, province Cloudflare reports for your connection, which we do not store. Signed-in analytics can be linked to your Boardsesh account. Install attribution needs your own Allow everywhere; the default does not turn it on. With your Allow, Android install attribution may include the Play Store install referrer and campaign information, and on iOS we use Apple AdServices through our own backend to measure which Apple Ads campaigns lead to signups and climbing activity. We share validated campaign identifiers and download status with PostHog, never the attribution token. We do not use these data to show you ads.",
       "adMeasurementLabel": "Ad measurement on our website.",
@@ -425,11 +425,11 @@
     },
     "bluetooth": {
       "title": "Bluetooth",
-      "body": "Boardsesh uses Bluetooth Low Energy (BLE) to connect to your climbing board's LED controller. The Bluetooth connection is used exclusively to send hold lighting commands to the board. No personal data is transmitted over Bluetooth. The app does not read data from the board beyond basic device identification during pairing."
+      "body": "Boardsesh uses Bluetooth Low Energy (BLE) to connect to your climbing board's LED controller. The Bluetooth connection is used exclusively to send hold lighting commands to the board. No personal data is transmitted over Bluetooth. To find out which board you’re at, the app also reads the name and serial number that boards near you broadcast, and sends the serial number to our server to look the board up. It does this when you look for a board and, if you already allowed Bluetooth, when you open the app."
     },
     "location": {
       "title": "Location data",
-      "body1": "Location access is optional. When granted, it is used for one purpose: making your session discoverable to nearby climbers. Your location is shared with the server only while a session is active. We do not store your location history, build a location profile, or share location data with anyone outside of the session discovery feature.",
+      "body1": "Location access is optional. When you allow it, the app sends your location to our server to show boards and gyms near you, and to work out which gym you’re at. That can happen while you look for a board or a gym, and when you open the app. When you add a board or a gym you can save where it is, and we keep that place with it. We do not use your location in the background, store your location history or build a location profile. In the app, maps come from Apple or Google, which see the area you look at.",
       "body2": "You can revoke location permission at any time in your device settings. The app works fully without it."
     },
     "sprayPhotos": {

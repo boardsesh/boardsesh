@@ -11,8 +11,10 @@ import { useSprayWallThumbnail } from '../../lib/spray/use-spray-wall-thumbnail'
 import type { BoardArtReadiness } from '../../lib/board-render/ready-board-art';
 import { borderRadius } from '../../theme/tokens';
 
-/** An art slot (`compact` 36×44, `regular` 44×56), or the side of a square slot in points. */
-export type BoardThumbnailSize = ArtSize | number;
+type Slot = { width: number; height: number };
+
+/** An art slot (`compact` 36×44, `regular` 44×56), the side of a square slot in points, or both sides of one. */
+export type BoardThumbnailSize = ArtSize | number | Slot;
 
 /** The board fields a thumbnail needs: a structural subset of the active board and of a board row. */
 export type BoardThumbnailBoard = {
@@ -24,10 +26,26 @@ export type BoardThumbnailBoard = {
   sprayImport?: { versionId: string | null } | null;
 };
 
+/**
+ * `slot` fits the whole board inside the slot. `circle` is a round window onto
+ * the middle of it, for a square `size`: small enough that a whole board would
+ * be a smudge, so it shows holds and no edge. `cover` fills a rounded tile with
+ * the board and crops what sticks out, for a row of boards that should be the
+ * same size.
+ */
+export type BoardThumbnailShape = 'slot' | 'circle' | 'cover';
+/** How far each window looks in: 1 fits the board's short side to it. */
+const WINDOW_ZOOM = { circle: 2, cover: 1 } as const;
+
 /** What the slot shows when there is no art: a camera for a spray wall, the boards glyph otherwise. */
 export type BoardThumbnailPlaceholder = 'camera' | 'boards';
 
-type Slot = { width: number; height: number };
+function slotFor(size: BoardThumbnailSize): Slot {
+  if (typeof size === 'number') {
+    return { width: size, height: size };
+  }
+  return typeof size === 'string' ? ART_SLOTS[size] : size;
+}
 
 /** 22pt in the row slots, growing to 28pt in a big square. */
 function placeholderGlyphSize(slot: Slot): number {
@@ -35,7 +53,13 @@ function placeholderGlyphSize(slot: Slot): number {
 }
 
 /** A small slot takes the small corner, so the radius stays in proportion. */
-function cornerFor(slot: Slot) {
+function cornerFor(slot: Slot, shape: BoardThumbnailShape) {
+  if (shape === 'circle') {
+    return { borderRadius: slot.width / 2 } as const;
+  }
+  if (shape === 'cover') {
+    return { borderRadius: borderRadius.lg, borderCurve: 'continuous' } as const;
+  }
   return { borderRadius: slot.width >= 64 ? borderRadius.md : borderRadius.sm, borderCurve: 'continuous' } as const;
 }
 
@@ -46,6 +70,7 @@ export type BoardThumbnailViewProps = {
   placeholder: BoardThumbnailPlaceholder;
   /** The board art, drawn to fill a box of `aspectRatio` fitted inside the slot. */
   art: ReactNode;
+  shape?: BoardThumbnailShape;
   /** Defaults to true: a thumbnail beside the board's name says nothing new. */
   accessibilityHidden?: boolean;
   accessibilityLabel?: string;
@@ -60,25 +85,29 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
   aspectRatio,
   placeholder,
   art,
+  shape = 'slot',
   accessibilityHidden = true,
   accessibilityLabel,
 }: BoardThumbnailViewProps) {
   const { systemColors } = useTheme();
-  const slotWidth = typeof size === 'number' ? size : ART_SLOTS[size].width;
-  const slotHeight = typeof size === 'number' ? size : ART_SLOTS[size].height;
+  const { width: slotWidth, height: slotHeight } = slotFor(size);
   const slotStyle = useMemo(() => ({ width: slotWidth, height: slotHeight }), [slotWidth, slotHeight]);
-  const corner = useMemo(() => cornerFor(slotStyle), [slotStyle]);
+  const corner = useMemo(() => cornerFor(slotStyle, shape), [slotStyle, shape]);
   // Fit the board inside the slot at its own aspect ratio: a MoonBoard stays a
   // tall strip and a wide board a short one, with nothing painted around it.
   const artBoxStyle = useMemo(() => {
     if (aspectRatio === null || !(aspectRatio > 0)) {
       return null;
     }
+    if (shape !== 'slot') {
+      const width = WINDOW_ZOOM[shape] * Math.max(slotWidth, slotHeight * aspectRatio);
+      return { width, height: width / aspectRatio, flexShrink: 0 };
+    }
     // Each side clamped on its own, so the side that fills the slot is exact.
     const width = Math.min(slotWidth, slotHeight * aspectRatio);
     const height = Math.min(slotHeight, slotWidth / aspectRatio);
     return { width, height, ...corner };
-  }, [aspectRatio, slotWidth, slotHeight, corner]);
+  }, [aspectRatio, slotWidth, slotHeight, corner, shape]);
   const borderStyle = useMemo(
     () => [styles.hairline, corner, { borderColor: systemColors.separator }],
     [corner, systemColors.separator],
@@ -91,6 +120,14 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
       } as const)
     : ({ accessible: true, accessibilityRole: 'image', accessibilityLabel } as const);
 
+  if (shape !== 'slot' && artBoxStyle && art) {
+    return (
+      <View pointerEvents="none" style={[styles.slot, styles.artBox, slotStyle, corner]} {...hiddenProps}>
+        <View style={artBoxStyle}>{art}</View>
+        <View style={[StyleSheet.absoluteFill, borderStyle]} />
+      </View>
+    );
+  }
   return (
     <View pointerEvents="none" style={[styles.slot, slotStyle]} {...hiddenProps}>
       {artBoxStyle && art ? (
@@ -111,6 +148,7 @@ export const BoardThumbnailView = memo(function BoardThumbnailView({
 export type BoardThumbnailProps = {
   board: BoardThumbnailBoard;
   size: BoardThumbnailSize;
+  shape?: BoardThumbnailShape;
   /** Defaults to true. When false, VoiceOver reads it as an image of the board type. */
   accessibilityHidden?: boolean;
   /** Forwarded to the board renderer, for a capture that waits on painted art. */
@@ -142,6 +180,7 @@ function SprayPhotoThumbnail({
   board,
   wallUuid,
   size,
+  shape,
   accessibilityHidden = true,
   onArtReadinessChange,
 }: BoardThumbnailProps & { wallUuid: string }) {
@@ -163,6 +202,7 @@ function SprayPhotoThumbnail({
   return (
     <BoardThumbnailView
       size={size}
+      shape={shape}
       aspectRatio={drawable ? preview.aspectRatio : null}
       placeholder="camera"
       accessibilityHidden={accessibilityHidden}
@@ -180,6 +220,7 @@ function SprayPhotoThumbnail({
 const RenderedBoardThumbnail = memo(function RenderedBoardThumbnail({
   board,
   size,
+  shape,
   accessibilityHidden = true,
   onArtReadinessChange,
 }: BoardThumbnailProps) {
@@ -193,6 +234,7 @@ const RenderedBoardThumbnail = memo(function RenderedBoardThumbnail({
   return (
     <BoardThumbnailView
       size={size}
+      shape={shape}
       aspectRatio={drawable ? renderData.boardWidth / renderData.boardHeight : null}
       placeholder={isSprayWall ? 'camera' : 'boards'}
       accessibilityHidden={accessibilityHidden}

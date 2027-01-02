@@ -8,38 +8,23 @@ import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { useIsOffline } from '../../../hooks/use-is-offline';
 import { track } from '../../../lib/analytics';
 import { useActivateBoard } from '../../../lib/boards/use-activate-board';
-import { useBoardShortcutNavigation } from '../../../lib/boards/use-board-shortcut-navigation';
 import { reportError } from '../../../lib/error-reporting';
 import { useSessionSummary } from '../../../lib/graphql/hooks';
-import { useHomeBoard } from '../../../lib/graphql/hooks/use-home-board';
 import { useFollowedLiveSessions } from '../../../lib/graphql/hooks/use-live-sessions';
-import { hapticLight } from '../../../lib/haptics';
 import { useQueueLiveStats, useQueueSessionControls } from '../../../providers/queue-provider';
 import { useToast } from '../../../providers/toast-provider';
-import { useOpenLiveSession } from '../../live-sessions/use-open-live-session';
-import type { HomeBoardCardViewProps } from './HomeBoardCardView';
-import { climbingHere, homeBoardSummary, withKnownPlace, type HomeBoardCardState } from './home-board-card-model';
-
-type HomeBoardCardModel = { board: UserBoard | null } & Omit<HomeBoardCardViewProps, 'thumbnail'>;
+import { useHomeBoardState } from '../board-pill/use-home-board-state';
+import { climbingHere, type HomeClimbTilesState } from './home-climb-tiles-model';
+import type { HomeClimbTilesViewProps } from './HomeClimbTilesView';
 
 const stayHere = () => {};
 
-/** The home board (`useHomeBoard`, which every board-bound section reads), the running session and the taps. */
-export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
+/** The board you're on (`useHomeBoardState`, as the pill in the bar), the running session and the taps. */
+export function useHomeClimbTiles(crewIsAsked: boolean): HomeClimbTilesViewProps {
   const router = useRouter();
   const { t } = useTranslation('boards');
   const { showToast } = useToast();
-  const { board: homeBoard, boards, isResolving } = useHomeBoard();
-  const board = useMemo(() => homeBoard && withKnownPlace(homeBoard, boards), [homeBoard, boards]);
-  const { boardQuery, openBoardSwitcher, retryBoard } = useBoardShortcutNavigation(
-    '/(tabs)/home',
-    // With a board on the card, a change comes back to it. The very first pick goes on to Climbs.
-    board !== null,
-  );
-  const isActiveBoard = !!boardQuery.data;
-  // The board they picked is stored but unreadable. One worked out from their boards could be
-  // another, and Climb would save that over their pick, so the card asks for a retry instead.
-  const hasFailed = boardQuery.isError && !isActiveBoard;
+  const { status, board, isPicked, openBoardSwitcher, retryBoard } = useHomeBoardState();
 
   const { sessionId, participantId } = useQueueSessionControls();
   const { liveStats, sessionUsers } = useQueueLiveStats();
@@ -57,26 +42,18 @@ export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
   const { data: liveSessions } = useFollowedLiveSessions(false);
   const isOffline = useIsOffline();
   const showsHere = crewIsAsked && !isOffline && !hasSession;
-  const here = useMemo(
-    () => (showsHere && board && liveSessions ? climbingHere(liveSessions, board.uuid) : null),
+  const hereCount = useMemo(
+    () => (showsHere && board && liveSessions ? climbingHere(liveSessions, board.uuid) : 0),
     [showsHere, board, liveSessions],
   );
-  const hereCount = here?.count ?? 0;
 
-  const state = useMemo<HomeBoardCardState>(() => {
-    if (hasFailed) {
-      return { kind: 'failed' };
-    }
-    if (board) {
-      return {
-        kind: 'board',
-        summary: homeBoardSummary(board),
-        session: hasSession ? { sends, partnerName } : null,
-        climbingHere: hereCount,
-      };
-    }
-    return { kind: isResolving ? 'loading' : 'noBoard' };
-  }, [board, hasFailed, hasSession, isResolving, partnerName, sends, hereCount]);
+  const state = useMemo<HomeClimbTilesState>(
+    () =>
+      status === 'board'
+        ? { kind: 'board', session: hasSession ? { sends, partnerName } : null, climbingHere: hereCount }
+        : { kind: status },
+    [status, hasSession, partnerName, sends, hereCount],
+  );
 
   // The home board can be worked out from the climber's boards before they picked one. Climbs and
   // the Session tab only know a picked board, so it is picked first. It is theirs already: nothing
@@ -100,7 +77,7 @@ export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
       if (!board || isBinding.current) {
         return;
       }
-      if (!isActiveBoard) {
+      if (!isPicked) {
         isBinding.current = true;
         didBind.current = false;
         try {
@@ -117,7 +94,7 @@ export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
       }
       go(board);
     },
-    [bindBoard, board, isActiveBoard, showToast, t],
+    [bindBoard, board, isPicked, showToast, t],
   );
 
   const onClimb = useCallback(
@@ -128,12 +105,6 @@ export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
       }),
     [hasSession, router, withPickedBoard],
   );
-
-  // The board's name is a plain surface, which buzzes here. Buttons buzz themselves.
-  const onSwitchBoard = useCallback(() => {
-    hapticLight();
-    openBoardSwitcher();
-  }, [openBoardSwitcher]);
 
   // Building a workout and inviting the crew live on the Session tab.
   const onStartSession = useCallback(
@@ -151,22 +122,12 @@ export function useHomeBoardCard(crewIsAsked: boolean): HomeBoardCardModel {
     router.navigate('/(tabs)/record');
   }, [router]);
 
-  const openLiveSession = useOpenLiveSession();
-  const onJoinHere = useCallback(() => {
-    if (here) {
-      openLiveSession(here.session, { surface: 'home_board_card', climbing_count: here.count });
-    }
-  }, [here, openLiveSession]);
-
   return {
-    board,
     state,
     onClimb,
-    onSwitchBoard,
     onFindBoard: openBoardSwitcher,
     onStartSession,
     onOpenSession,
-    onJoinHere,
     onRetry: retryBoard,
   };
 }

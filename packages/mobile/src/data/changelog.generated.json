@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2027-01-01T22:46:14.756Z",
+  "generatedAt": "2027-01-02T06:17:09.176Z",
   "entries": [
+    {
+      "prNumber": 9750,
+      "category": "new",
+      "title": "Your board now sits at the top of Home. Tap it to change boards, and get to your week and your projects with less scrolling.",
+      "mergedAt": "2027-01-02T05:58:17Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9750"
+    },
     {
       "prNumber": 9685,
       "category": "new",

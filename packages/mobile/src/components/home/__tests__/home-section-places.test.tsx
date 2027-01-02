@@ -19,8 +19,8 @@ vi.mock('../CrewRingsRow', () => ({
 vi.mock('../jump-back-in/JumpBackInSection', () => ({
   JumpBackInColumn: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock('../jump-back-in/HomeBoardCardView', () => ({
-  HomeBoardCardView: ({ state }: { state: { kind: string } }) => <p data-testid="place">{`board ${state.kind}`}</p>,
+vi.mock('../jump-back-in/HomeClimbTilesView', () => ({
+  HomeClimbTilesPlace: () => <p data-testid="place">climb and session</p>,
 }));
 vi.mock('../jump-back-in/HomeQuickTilesView', () => ({
   HomeQuickTilesView: ({ slots }: { slots: Record<string, string> }) => (
@@ -42,9 +42,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 // Nothing here mocks a request, a query client or an account: reading one would fail the suite.
-it('has the rings, the board card and every tile as boxes, in the climber’s own order', () => {
+it('has the rings, Climb and Session, and every tile as boxes, in the climber’s own order', () => {
   expect(places('jumpBackIn', 'rings', 'week')).toEqual([
-    'board loading',
+    'climb and session',
     'tiles topProject placeholder climbLater placeholder atLevel placeholder yourVideos placeholder',
     'rings 0 true',
   ]);
@@ -53,7 +53,10 @@ it('has the rings, the board card and every tile as boxes, in the climber’s ow
 it('leaves out what was not there last time', () => {
   lastTime.hadRings = false;
   lastTime.tiles = { topProject: false, yourVideos: false };
-  expect(places('rings', 'jumpBackIn')).toEqual(['board loading', 'tiles climbLater placeholder atLevel placeholder']);
+  expect(places('rings', 'jumpBackIn')).toEqual([
+    'climb and session',
+    'tiles climbLater placeholder atLevel placeholder',
+  ]);
 });
 
 it('has no box for a section that is off, or for one below the first screen', () => {

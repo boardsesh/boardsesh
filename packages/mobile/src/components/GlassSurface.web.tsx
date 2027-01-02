@@ -7,6 +7,8 @@ import { shadows, type MaterialElevationLevel } from '../theme/tokens';
 
 type GlassSurfaceProps = {
   children?: ReactNode;
+  /** Native glass only. */
+  childrenInGlass?: boolean;
   style?: StyleProp<ViewStyle>;
   glassEffectStyle?: GlassStyle;
   tintColor?: string;

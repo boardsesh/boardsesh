@@ -4,6 +4,12 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2027-01-02
+
+### New
+
+- Your board now sits at the top of Home. Tap it to change boards, and get to your week and your projects with less scrolling. ([#9750](https://github.com/boardsesh/boardsesh/pull/9750))
+
 ## 2027-01-01
 
 ### App update

@@ -33,7 +33,7 @@ const SKELETON_KEYS = ['beta-skeleton-1', 'beta-skeleton-2', 'beta-skeleton-3'];
 const leaveClimb = (push: () => void) => push();
 
 type HomeBetaSectionProps = {
-  /** The board on Home's board card; the shelf keeps to its board type and layout. Null is every board. */
+  /** The board in Home's bar; the shelf keeps to its board type and layout. Null is every board. */
   boardType: string | null;
   layoutId: number | null;
   /** Which videos come first goes by it. Only the feed asks for it. */

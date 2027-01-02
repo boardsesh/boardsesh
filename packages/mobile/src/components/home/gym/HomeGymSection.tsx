@@ -33,8 +33,8 @@ type Target = 'gym' | 'pick' | 'today' | 'comp' | 'noticeReport' | 'noticeRemove
 const tapped = (target: Target) => track(SHARED_EVENTS.HomeSectionTapped, { section: 'gym', target });
 
 /**
- * "At {gym}" (#9611): what goes on at the gym of the board on the board card. A wall with no gym draws
- * nothing and asks nothing. The same signed out, without a signal, and while the card has no board to show.
+ * "At {gym}" (#9611): what goes on at the gym of the board in Home's bar. A wall with no gym draws
+ * nothing and asks nothing. The same signed out, without a signal, and while Home has no board to show.
  */
 export const HomeGymSection = memo(function HomeGymSection() {
   const { isAuthenticated } = useAuth();
