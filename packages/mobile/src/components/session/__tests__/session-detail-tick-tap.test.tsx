@@ -84,7 +84,7 @@ vi.mock('../SessionEditSheet', () => ({
   },
 }));
 vi.mock('../SessionAnalyticsSection', () => ({ SessionAnalyticsSection: () => null }));
-vi.mock('../SessionBetaCarousel', () => ({ SessionBetaCarousel: () => null }));
+vi.mock('../beta/SessionBeta', () => ({ SessionBeta: () => null }));
 vi.mock('../../attempts/SessionVideos', () => ({ SessionVideos: () => null }));
 vi.mock('../SessionLeaderboard', () => ({ SessionLeaderboard: () => null }));
 vi.mock('../SessionTickRow', () => ({
@@ -102,12 +102,14 @@ vi.mock('../workout/WorkoutClimbsListRows', () => ({
   WorkoutPlannedClimbRow: () => null,
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useSessionDetail: () => ({ data: mocks.session, isPending: mocks.isPending }),
   useBulkVoteSummaries: (...args: unknown[]) => {
     mocks.voteArgs = args;
     return { data: [] };
   },
   useProfile: () => ({ data: { id: 'user-1' } }),
+}));
+vi.mock('../../../lib/graphql/hooks/use-session-page', () => ({
+  useSessionPage: () => ({ data: mocks.session, isPending: mocks.isPending }),
 }));
 vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ floatingControlBottom: 0 }),

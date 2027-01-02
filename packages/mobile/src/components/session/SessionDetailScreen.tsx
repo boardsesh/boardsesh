@@ -8,7 +8,8 @@ import { StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { WEB_BASE_URL } from '../../lib/env';
 import { getSoleBoardType } from '../../lib/grade-label';
-import { useBulkVoteSummaries, useProfile, useSessionDetail } from '../../lib/graphql/hooks';
+import { useBulkVoteSummaries, useProfile } from '../../lib/graphql/hooks';
+import { useSessionPage } from '../../lib/graphql/hooks/use-session-page';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
 import { canEditSessionDetail, isDailySessionId } from '../../lib/session-edit-permissions';
 import { spacing } from '../../theme/tokens';
@@ -18,8 +19,8 @@ import { SectionHeader } from '../SectionHeader';
 import { ShareIconButton } from '../ShareIconButton';
 import { CommentSheet } from '../you/CommentSheet';
 import { SessionVideos } from '../attempts/SessionVideos';
+import { SessionBeta } from './beta/SessionBeta';
 import { SessionAnalyticsSection } from './SessionAnalyticsSection';
-import { SessionBetaCarousel } from './SessionBetaCarousel';
 import { SessionClimbsListItem } from './SessionClimbsListItem';
 import { SessionDetailView } from './SessionDetailView';
 import { SessionEditSheet } from './SessionEditSheet';
@@ -52,7 +53,7 @@ export default function SessionDetailScreen() {
   // rendered: UIKit's raw inset for NativeTabs, or the explicit JS bar height.
   const paddingBottom = bottomChrome.floatingControlBottom + spacing[6];
 
-  const { data: session, isPending } = useSessionDetail(sessionId);
+  const { data: session, isPending } = useSessionPage(sessionId);
   // The workout this session was climbed to, if any (#6903): the Climbs list
   // then groups by block. The viewer's own when they ran one, else the session
   // owner's (`chooseSessionWorkout`).
@@ -186,6 +187,13 @@ export default function SessionDetailScreen() {
         onEditSession={canEdit ? openEdit : undefined}
       />
 
+      <SessionBeta
+        session={session}
+        participantById={participantById}
+        isMultiUser={isMultiUser}
+        onOpenClimb={handleTickPress}
+      />
+
       {hasOwnLogs && !isDaily ? (
         <SessionVideos
           sessionId={session.sessionId}
@@ -203,8 +211,6 @@ export default function SessionDetailScreen() {
       />
 
       <SessionNotesCard session={session} />
-
-      <SessionBetaCarousel ticks={session.ticks} participantById={participantById} isMultiUser={isMultiUser} />
 
       <SessionLeaderboard participants={session.participants} ticks={session.ticks} />
 

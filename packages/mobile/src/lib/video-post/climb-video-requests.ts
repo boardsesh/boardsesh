@@ -66,7 +66,7 @@ export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
 export type ClimbVideoWallSize = ServerAnswer<SchemaClimbVideoWallSize>;
 /** Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = ServerAnswer<SchemaClimbVideo> & {
-  /** `posterUrl` in full size. Only the crew feed asks for it. */
+  /** `posterUrl` in full size. Only the crew feed and a session's page ask for it. */
   largePosterUrl?: string | null;
   /** The log it is on. Null when the viewer may not know, and missing from an older server. */
   logUuid?: string | null;

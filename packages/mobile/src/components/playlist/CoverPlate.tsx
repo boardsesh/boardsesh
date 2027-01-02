@@ -10,6 +10,8 @@ import type { GradeCoverPlate } from './playlist-grade-cover-layout';
 type CoverPlateProps = {
   render: PlaylistCoverRender;
   plate: GradeCoverPlate;
+  /** The climb was done mirrored. */
+  mirrored?: boolean;
   onArtError?: (error: unknown) => void;
   /** Ask for a spray wall the phone does not have. Only for the climber's own climbs: a playlist is not a reason to. */
   loadSprayWall?: boolean;
@@ -31,6 +33,7 @@ export const COVER_UNLIT_HOLD_OPACITY = 0.4;
 export const CoverPlate = memo(function CoverPlate({
   render,
   plate,
+  mirrored,
   onArtError,
   loadSprayWall = false,
   Thumbnail = ClimbListThumbnail,
@@ -52,6 +55,7 @@ export const CoverPlate = memo(function CoverPlate({
         layoutId={render.layoutId}
         sizeId={render.sizeId}
         setIds={render.setIds}
+        mirrored={mirrored}
         size={box}
         cornerRadius={0}
         placeholderColor="transparent"

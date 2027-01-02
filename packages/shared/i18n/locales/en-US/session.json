@@ -472,9 +472,14 @@
       "logScale": "Log scale",
       "collapsedSummary": "Most sends at {{angle}}°"
     },
+    "sessionPage": {
+      "beta": "Beta",
+      "playAll": "Play all",
+      "playAllLabel": "Play every video of this session",
+      "quotedNote": "“{{note}}”"
+    },
     "betaVideos": {
       "title": "Beta Videos",
-      "crewTitle": "Beta from this crew",
       "cardLabelByUploader": "Beta by {{name}}",
       "empty": "No beta videos yet. Be the first to share!",
       "videoCount_one": "{{count}} video",

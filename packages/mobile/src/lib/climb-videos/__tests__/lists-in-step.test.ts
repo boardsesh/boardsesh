@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PART_MS, settle, signedIn, wait } from '../../video-post/__tests__/fake-phone';
 import { createGoneVideos } from '../gone-videos';
@@ -8,6 +9,7 @@ import {
   refreshVideoLists,
   userVideosKey,
   logExtrasKey,
+  sessionPageKey,
   videoFeedKey,
 } from '../video-lists';
 
@@ -81,8 +83,25 @@ describe('the lists on a climb and a profile', () => {
       { queryKey: [videoFeedKey(1, null)[0]] },
       { queryKey: [climbVideoCountsKey(1, [])[0]] },
       { queryKey: ['crewFeed'] },
+      { queryKey: [sessionPageKey(1, 'session-1')[0]], predicate: expect.any(Function) },
       { queryKey: [logExtrasKey(1, ['log-1'])[0]] },
     ]);
+  });
+});
+
+describe('the sessions on screen', () => {
+  it("are asked for their videos again, and what only counts a session's climbs is left alone", async () => {
+    const client = new QueryClient();
+    const keys = [sessionPageKey(1, 'session-1'), ['sessionDetail', 'session-1']];
+    for (const key of keys) {
+      client.setQueryData(key, {});
+    }
+    refreshVideoLists(client);
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, false]);
+    // Whoever refreshes the session itself has both.
+    await client.invalidateQueries({ queryKey: ['sessionDetail', 'session-1'] });
+    expect(keys.map((key) => client.getQueryState(key)?.isInvalidated)).toEqual([true, true]);
+    client.clear();
   });
 });
 

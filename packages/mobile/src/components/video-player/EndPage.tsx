@@ -69,3 +69,9 @@ export function ClimberEnd({ opened, ...page }: EndProps) {
   };
   return <EndPageView {...page} title={title()} />;
 }
+
+/** After the last video of a session. */
+export function SessionEnd(page: Omit<EndProps, 'opened'>) {
+  const { t } = useTranslation('video');
+  return <EndPageView {...page} title={t('pager.endOfSession')} />;
+}

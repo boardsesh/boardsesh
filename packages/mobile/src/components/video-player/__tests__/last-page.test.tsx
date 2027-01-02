@@ -5,6 +5,7 @@ import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { list } from './fake-list';
+import { resetSession, sessionPage } from './fake-session';
 import { has, press, settled, startOver } from './watching';
 
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
@@ -15,6 +16,7 @@ import { VideoScreen } from '../VideoScreen';
 
 const ON_CLIMB: VideosFrom = { kind: 'climb', boardName: 'kilter', uuid: 'climb-1', name: 'Left Hand First' };
 const BY_KIM: VideosFrom = { kind: 'climber', userId: 'kim', pageSize: 30 };
+const OF_SESSION: VideosFrom = { kind: 'session', sessionId: 'session-1' };
 const climb = { uuid: 'climb-1', name: 'Left Hand First', difficulty: '6a/V3' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const theirs = (...ids: string[]) => ids.map((id) => shownRow(row({ id })));
@@ -45,6 +47,7 @@ const asked = (words: string) => app.done.filter((each) => each.startsWith(words
 beforeEach(() => {
   startOver();
   close.mockClear();
+  resetSession();
 });
 afterEach(cleanup);
 
@@ -175,5 +178,26 @@ describe('after the last video of a climber', () => {
     await open(BY_KIM, theirs('one'));
     press('Try again');
     expect(app.done).toEqual(['the videos of kim again']);
+  });
+});
+
+describe('after the last video of a session', () => {
+  it('says that was all, and has the ones that came since the page was opened', async () => {
+    sessionPage.data = { videos: [row({ id: 'one' }), row({ id: 'two' })] };
+    await open(OF_SESSION, theirs('one'));
+    expect(native.said.at(-1)).toMatch(/^Video 2 of 2, /);
+    await list.dragsTo(2);
+    expect(title()).toBe('That’s every video from this session');
+    expect(has('Add video')).toBe(false);
+  });
+
+  it('does not say so before the page is there, and offers to try again when it did not come', async () => {
+    const { again } = await open(OF_SESSION, theirs('one'));
+    expect(end()).not.toContain('every video');
+    sessionPage.isError = true;
+    await again();
+    expect(title()).toBe('The rest of the videos didn’t load.');
+    press('Try again');
+    expect(app.done).toEqual(['the videos of session-1 again']);
   });
 });

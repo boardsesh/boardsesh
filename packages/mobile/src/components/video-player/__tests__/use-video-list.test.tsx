@@ -15,6 +15,7 @@ vi.mock('../../../lib/video-post/use-video-posts', () => {
   const none: never[] = [];
   return { useVideoPosts: () => none, useAllVideoPosts: () => none };
 });
+vi.mock('../../../lib/graphql/hooks/use-session-page', () => ({ useSessionPage: () => ({}) }));
 vi.mock('../../climb-videos/use-beta-videos', () => ({ useBetaVideos: () => ({}) }));
 
 import { row } from '../../../lib/climb-videos/__tests__/fixture';

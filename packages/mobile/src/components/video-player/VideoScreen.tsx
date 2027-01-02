@@ -6,7 +6,7 @@ import { shownRow } from '../../lib/climb-videos/shown-video';
 import { canCompareVideos } from '../../lib/video-compare/can-compare';
 import { useAuth } from '../../providers/auth-provider';
 import { VideoPostHost } from '../video-post/VideoPostHost';
-import { ClimbEnd, ClimberEnd } from './EndPage';
+import { ClimbEnd, ClimberEnd, SessionEnd } from './EndPage';
 import { FeedVideos } from './FeedVideos';
 import {
   dropVideoToWatch,
@@ -19,7 +19,7 @@ import {
 } from './open-video';
 import { PlayerVisitContext, type PlayerVisit } from './player-visit';
 import { useColdVideo } from './use-cold-video';
-import { useClimberVideoList, useClimbVideoList, type LiveList } from './use-video-list';
+import { useClimberVideoList, useClimbVideoList, useSessionVideoList, type LiveList } from './use-video-list';
 import { VideoPager } from './VideoPager';
 import { VideoUnavailable } from './VideoUnavailable';
 import { LinkReportHost } from '../link-reports/LinkReportHost';
@@ -155,6 +155,9 @@ function OpenVideos({
   if (from.kind === 'feed') {
     return <FeedVideos {...page} list={list} feed={from.feed} />;
   }
+  if (from.kind === 'session') {
+    return <VideosOfSession {...page} list={list} from={from} />;
+  }
   return from.kind === 'climb' ? (
     // For Add video on the last page. The one around the play drawer is under this screen.
     <VideoPostHost isPane>
@@ -194,6 +197,17 @@ function VideosOfClimber({ list, from, ...page }: ListProps<'climber'>) {
       {...page}
       list={live}
       renderEnd={(end) => <ClimberEnd {...end} opened={opened} rest={live.rest} onTryAgain={live.tryAgain} />}
+    />
+  );
+}
+
+function VideosOfSession({ list, from, ...page }: ListProps<'session'>) {
+  const live = useSessionVideoList(page.opened.video, list, from);
+  return (
+    <VideoPager
+      {...page}
+      list={live}
+      renderEnd={(end) => <SessionEnd {...end} rest={live.rest} onTryAgain={live.tryAgain} />}
     />
   );
 }

@@ -3,7 +3,10 @@ import type { BetaLink } from '@boardsesh/shared-schema';
 import type { StartedFeed } from '../../lib/climb-videos/feed-pages';
 import { growList, startList } from '../../lib/climb-videos/grow-list';
 import { mergeVideos, videosOf } from '../../lib/climb-videos/merge-videos';
+import { rowsOfSessionPage } from '../../lib/climb-videos/session-page-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
+import { useSessionPage } from '../../lib/graphql/hooks/use-session-page';
 import { useBetaVideos } from '../climb-videos/use-beta-videos';
 import { useHostedOfClimber } from '../climb-videos/use-hosted-of-climber';
 import type { VideoList, VideosFrom } from './open-video';
@@ -91,4 +94,28 @@ export function useClimberVideoList(
   // While the pages they have are asked for again, asking for the next one does nothing.
   const canAsk = hasMore && !isLoadingMore && !isRefetching;
   return { videos, rest: rest(), loadMore: canAsk ? loadMore : null, tryAgain };
+}
+
+/** The videos of a session, which the server gives all at once. Its links stay on the page. */
+export function useSessionVideoList(
+  opened: ShownVideo,
+  list: VideoList,
+  { sessionId }: Extract<VideosFrom, { kind: 'session' }>,
+): LiveList {
+  const { data: session, isError, isRefetching, refetch } = useSessionPage(sessionId);
+  const gone = useGoneVideos();
+  const rows = rowsOfSessionPage(session);
+  const live = useMemo(
+    () => videosOf(mergeVideos({ posts: [], rows, gone, links: NO_LINKS, linkKey: noKey, linkOf })),
+    [rows, gone],
+  );
+  const videos = useGrowingList(opened, list, live);
+  const rest = () => {
+    if (session !== undefined) {
+      return 'all';
+    }
+    return isError && !isRefetching ? 'failed' : 'coming';
+  };
+  const tryAgain = useCallback(() => void refetch(), [refetch]);
+  return { videos, rest: rest(), loadMore: null, tryAgain };
 }

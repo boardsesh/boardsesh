@@ -32,3 +32,20 @@ is still open could put another gym on everybody's page.
 
 **Known and accepted:** a named climber's own video can still say where it was filmed, because that climber chose so.
 And a stranger who stays anonymous can put a log on a session, which takes the gym off its page.
+
+## The videos in the app
+
+`SessionBeta` puts them right under the head of the page. `betaOfSession` (`lib/climb-videos/session-page-videos.ts`)
+makes the list: the videos posted here as the server lists them, then the Instagram and TikTok links of the logs. A
+link to the same send as one of the videos has no card, and neither has one that is gone or was reported.
+
+- **Several** are a shelf of large cards with **Play all**. That one only shows when there is more than one video for
+  our own player. **One video** shares a wide cover with its climb. Without any there is no section.
+- **A tap on the picture** plays it, and the next swipe stays in this session
+  ([Swiping between beta videos](video-swiping.md)). A tap on the words under it opens the climb.
+- **An older server** doesn't know `videos` or `gymName`. `useSessionPage` then asks the way it used to, and the page
+  still has its links.
+- **The links to the stills run out** after one to two hours. One that doesn't load asks for the page again, and so
+  does coming back to it, both only once the links are an hour old. Nothing saves them on the phone.
+- **A video that came, went or moved** refreshes the page (`refreshVideoLists`). `useSessionDetail` is the same session
+  without videos, for the screens that only count.

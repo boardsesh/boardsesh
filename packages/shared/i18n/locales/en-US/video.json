@@ -523,6 +523,7 @@
     "endOfClimber": "That’s all of {{name}}’s videos",
     "endOfYours": "That’s all of your videos",
     "endOfTheirs": "That’s all of their videos",
+    "endOfSession": "That’s every video from this session",
     "moreOn_one": "{{count}} more on {{where}}",
     "moreOn_other": "{{count}} more on {{where}}",
     "both": "Instagram and TikTok",

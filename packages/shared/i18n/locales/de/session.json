@@ -472,9 +472,14 @@
       "logScale": "Log-Skala",
       "collapsedSummary": "Die meisten Begehungen bei {{angle}}°"
     },
+    "sessionPage": {
+      "beta": "Beta",
+      "playAll": "Alle ansehen",
+      "playAllLabel": "Alle Videos dieser Session ansehen",
+      "quotedNote": "„{{note}}“"
+    },
     "betaVideos": {
       "title": "Beta-Videos",
-      "crewTitle": "Beta aus dieser Crew",
       "cardLabelByUploader": "Beta von {{name}}",
       "empty": "Noch keine Beta-Videos. Mach den Anfang!",
       "videoCount_one": "{{count}} Video",
