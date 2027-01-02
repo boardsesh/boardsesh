@@ -1,7 +1,7 @@
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { STORY_BOARDS } from './boards';
 
-/** One of the climber's boards, with the art of a story board. */
+/** A board of the story gym, with the art of a story board. */
 function storyUserBoard(
   fixture: string,
   board: Pick<UserBoard, 'uuid' | 'name' | 'angle'> & Partial<UserBoard>,
@@ -29,17 +29,12 @@ function storyUserBoard(
   };
 }
 
-const SHARMA = { gymUuid: 'story-gym-sharma', gymName: 'Sharma Climbing Gavà' };
-const FOIXARDA = { gymUuid: 'story-gym-foixarda', gymName: 'Climbat La Foixarda' };
+/** The gym every board here is at. */
+export const STORY_COVERS_GYM_UUID = 'story-gym-sharma';
+const SHARMA = { gymUuid: STORY_COVERS_GYM_UUID, gymName: 'Sharma Climbing Gavà' };
 
-export const STORY_SWITCHER_KILTER = storyUserBoard('kilter-original-12x12', {
-  uuid: 'story-sharma-kilter',
-  name: 'Kilter Board Original',
-  angle: 40,
-  ...SHARMA,
-});
 /** A tall wall, a wide one and the 10x12 home wall: a cover shows each of them whole. */
-export const STORY_SWITCHER_SHAPES: UserBoard[] = [
+export const STORY_COVERS_SHAPES: UserBoard[] = [
   storyUserBoard('kilter-homewall-10x12', {
     uuid: 'story-shape-homewall',
     name: 'Homewall 10x12',
@@ -49,15 +44,36 @@ export const STORY_SWITCHER_SHAPES: UserBoard[] = [
   storyUserBoard('moonboard-2016', { uuid: 'story-shape-moon', name: 'MoonBoard 2016', angle: 40, ...SHARMA }),
   storyUserBoard('kilter-homewall-7x10', { uuid: 'story-shape-small', name: 'Homewall 7x10', angle: 30, ...SHARMA }),
 ];
-/** The boards at the gym of `STORY_SWITCHER_KILTER`. */
-export const STORY_SWITCHER_GYM: UserBoard[] = [
-  STORY_SWITCHER_KILTER,
+export const STORY_COVERS_THREE: UserBoard[] = [
+  storyUserBoard('kilter-original-12x12', {
+    uuid: 'story-sharma-kilter',
+    name: 'Kilter Board Original',
+    angle: 40,
+    ...SHARMA,
+  }),
   storyUserBoard('moonboard-2024', { uuid: 'story-sharma-moon', name: 'MoonBoard 2024', angle: 40, ...SHARMA }),
   storyUserBoard('tension-2-mirror', { uuid: 'story-sharma-tension', name: 'Tension Board 2', angle: 35, ...SHARMA }),
 ];
+/** One of the gym's boards is a Spraywall whose holds are not checked yet. */
+export const STORY_COVERS_UNFINISHED: UserBoard[] = [
+  STORY_COVERS_THREE[0],
+  storyUserBoard('kilter-homewall-7x10', {
+    uuid: 'story-sharma-spray',
+    name: 'Training room',
+    angle: 40,
+    ...SHARMA,
+    boardType: 'spray',
+    sprayImport: {
+      wallUuid: 'story-sharma-spray',
+      versionId: 'story-sharma-spray-v1',
+      stage: 'ready',
+    } as UserBoard['sprayImport'],
+  }),
+  STORY_COVERS_THREE[1],
+];
 /** A gym with more boards than fit side by side: two with one name, and one with a name of three lines. */
-export const STORY_SWITCHER_BIG_GYM: UserBoard[] = [
-  ...STORY_SWITCHER_GYM,
+export const STORY_COVERS_BIG_GYM: UserBoard[] = [
+  ...STORY_COVERS_THREE,
   storyUserBoard('kilter-homewall-7x10', { uuid: 'story-sharma-small', name: 'Homewall', angle: 30, ...SHARMA }),
   storyUserBoard('kilter-homewall-10x10', { uuid: 'story-sharma-large', name: 'Homewall', angle: 30, ...SHARMA }),
   storyUserBoard('tension-original', {
@@ -66,39 +82,4 @@ export const STORY_SWITCHER_BIG_GYM: UserBoard[] = [
     angle: 50,
     ...SHARMA,
   }),
-];
-export const STORY_SWITCHER_GARAGE = storyUserBoard('tension-2-mirror', {
-  uuid: 'story-garage',
-  name: 'Garage Tension',
-  angle: 35,
-  locationName: 'Home',
-});
-export const STORY_SWITCHER_OWN: UserBoard[] = [
-  storyUserBoard('kilter-original-12x12', {
-    uuid: 'story-foixarda-kilter',
-    name: 'Kilter Board Original',
-    angle: 45,
-    ...FOIXARDA,
-  }),
-  STORY_SWITCHER_GARAGE,
-];
-/** A whole first page of the climber's boards, the first with a gym of 54 characters. */
-export const STORY_SWITCHER_MANY: UserBoard[] = [
-  storyUserBoard('tension-original', {
-    uuid: 'story-long',
-    name: 'The Tension Board 2 Mirror by the front desk',
-    angle: 40,
-    gymUuid: 'story-gym-long',
-    gymName: 'Southern Highlands Climbing and Bouldering Gym Bowral',
-  }),
-  ...STORY_SWITCHER_OWN,
-  ...Array.from({ length: 17 }, (_, index) =>
-    storyUserBoard(['moonboard-2016', 'kilter-homewall-7x10', 'grasshopper'][index % 3], {
-      uuid: `story-many-${index}`,
-      name: ['MoonBoard 2016', 'Kilter Homewall', 'Grasshopper'][index % 3],
-      angle: 25 + (index % 4) * 5,
-      gymUuid: `story-gym-${index}`,
-      gymName: `Blochaus ${index + 1}`,
-    }),
-  ),
 ];

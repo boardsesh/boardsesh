@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { HighlightShareHost } from '../../src/components/highlight-share/HighlightShareHost';
 import { Stack, router } from 'expo-router';
 import { SprayWizardExitButton } from '../../src/components/spray-wall/SprayWizardExitButton';
@@ -10,6 +11,8 @@ import { noteFirstBoardCloseTapped } from '../../src/lib/onboarding/first-board-
 import { holdUntilLaunchReady } from '../../src/components/launch-update/hold-until-launch-ready';
 import { GymRouteStackContext } from '../../src/components/gym-page/use-gym-route-stack';
 import { sprayFlowScreenOptions } from '../../src/lib/spray/spray-flow-presentation';
+import { HomePickerContext } from '../../src/lib/boards/home-picker-context';
+import { usePickerSheet } from '../../src/lib/boards/use-picker-sheet';
 
 /**
  * How the picker was opened, from its params, read defensively: `route.params`
@@ -48,18 +51,19 @@ function closeNoBoardPicker() {
   router.back();
 }
 
-function BoardsLayout() {
+function BoardsStack() {
   const { t } = useTranslation('common');
   const { t: tBoards } = useTranslation('boards');
   const { t: tSettings } = useTranslation('settings');
   const screenOptions = useStackScreenOptions();
+  const screenListeners = usePickerSheet();
 
   // Screens registered in this stack and the root one (the gym screens, Manage
   // access) read which they are in from here (useGymRouteStack), not from the
   // focused route.
   return (
     <GymRouteStackContext.Provider value="boards">
-      <Stack screenOptions={screenOptions}>
+      <Stack screenOptions={screenOptions} screenListeners={screenListeners}>
         <Stack.Screen
           name="index"
           options={({ route }) => {
@@ -216,6 +220,16 @@ function BoardsLayout() {
       </Stack>
       <HighlightShareHost />
     </GymRouteStackContext.Provider>
+  );
+}
+
+/** One for each opening of the picker, which is what the context is about. */
+function BoardsLayout() {
+  const openedFromHome = useRef(false);
+  return (
+    <HomePickerContext.Provider value={openedFromHome}>
+      <BoardsStack />
+    </HomePickerContext.Provider>
   );
 }
 

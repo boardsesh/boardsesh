@@ -36,9 +36,8 @@ it.each(['android', 'web'])('does not wait longer after the ceiling on %s', (os)
       <Capture />
     </SheetPresentationProvider>,
   );
-  const gone = vi.fn();
   const next = { present: vi.fn(), dismiss: vi.fn() };
-  const first = { present: vi.fn(), dismiss: vi.fn(), onFullyDismissed: () => sheets.whenGone(gone) };
+  const first = { present: vi.fn(), dismiss: vi.fn(), onFullyDismissed: vi.fn() };
   sheets.register({ id: 'first', group: 'root', ...first });
   sheets.register({ id: 'next', group: 'root', ...next });
   const open = (id: string, isOpen: boolean) => {
@@ -51,7 +50,7 @@ it.each(['android', 'web'])('does not wait longer after the ceiling on %s', (os)
   vi.advanceTimersByTime(SHEET_SETTLE_MS - 1);
   expect(next.present).not.toHaveBeenCalled();
   vi.advanceTimersByTime(1);
-  expect(gone).toHaveBeenCalledOnce();
+  expect(first.onFullyDismissed).toHaveBeenCalledOnce();
   expect(next.present).toHaveBeenCalledOnce();
 
   vi.advanceTimersByTime(SHEET_SETTLE_MS);

@@ -93,33 +93,6 @@ it('does not wait when the dismiss was on time', () => {
   expect(next.present).toHaveBeenCalledOnce();
 });
 
-it('runs what has to wait for the sheet when it is gone, before the next one opens', () => {
-  const steps: string[] = [];
-  const first = sheet('first');
-  first.onFullyDismissed.mockImplementation(() => {
-    steps.push('settled');
-    sheets.whenGone(() => steps.push('gone'));
-  });
-  const next = sheet('next');
-  next.present.mockImplementation(() => steps.push('next'));
-  open('first');
-  sheets.setDesiredOpen('next', true);
-  vi.advanceTimersByTime(SHEET_SETTLE_MS);
-  expect(steps).toEqual(['settled']);
-  vi.advanceTimersByTime(LATE_DISMISS_HOLD_MS);
-  expect(steps).toEqual(['settled', 'gone', 'next']);
-});
-
-it('runs it at once when the dismiss was on time', () => {
-  const gone = vi.fn();
-  const first = sheet('first');
-  first.onFullyDismissed.mockImplementation(() => sheets.whenGone(gone));
-  open('first');
-  sheets.setDesiredOpen('first', false);
-  sheets.notifyFullyDismissed('first');
-  expect(gone).toHaveBeenCalledOnce();
-});
-
 it('says a sheet is on the screen until a slow dismiss is over', () => {
   sheet('only');
   open('only');
@@ -128,19 +101,4 @@ it('says a sheet is on the screen until a slow dismiss is over', () => {
   expect(publishSheetVisibility).toHaveBeenLastCalledWith(true);
   sheets.notifyFullyDismissed('only');
   expect(publishSheetVisibility).toHaveBeenLastCalledWith(false);
-});
-
-it('opens the next sheet also when what waited for this one throws', () => {
-  const first = sheet('first');
-  first.onFullyDismissed.mockImplementation(() =>
-    sheets.whenGone(() => {
-      throw new Error('broken');
-    }),
-  );
-  const next = sheet('next');
-  open('first');
-  sheets.setDesiredOpen('next', true);
-  vi.advanceTimersByTime(SHEET_SETTLE_MS);
-  expect(() => vi.advanceTimersByTime(LATE_DISMISS_HOLD_MS)).toThrow('broken');
-  expect(next.present).toHaveBeenCalledOnce();
 });

@@ -147,9 +147,6 @@ vi.mock('../../../components/feed/HomeTopChrome', () => ({
 vi.mock('../../../components/home/board-pill/HomeBoardPill', () => ({
   HomeBoardPill: () => createElement('div', { 'data-testid': 'board-pill' }),
 }));
-vi.mock('../../../components/home/board-switcher/HomeBoardSwitcher', () => ({
-  HomeBoardSwitcher: () => createElement('div', { 'data-testid': 'board-switcher' }),
-}));
 vi.mock('../../../components/OfflineState', () => ({ OfflineState: () => null }));
 vi.mock('../../../components/home/HomeCustomizeSheet', () => ({
   HomeCustomizeSheet: ({ visible }: { visible: boolean }) => {

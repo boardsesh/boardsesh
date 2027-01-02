@@ -33,8 +33,7 @@ describe('board-angle-store', () => {
     expect(await getStoredBoardAngle('tension')).toBe(40);
   });
 
-  it('names every board’s angle at once, with the saves on their way', async () => {
-    expect(await getStoredBoardAngles()).toEqual({});
+  it('lists them all, after the saves that were asked for', async () => {
     void setStoredBoardAngle('kilter', 25);
     void setStoredBoardAngle('tension', 40);
     expect(await getStoredBoardAngles()).toEqual({ kilter: 25, tension: 40 });

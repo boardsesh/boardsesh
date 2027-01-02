@@ -12,6 +12,7 @@ import { initializeUserDataExportDownloads } from './lib/user-data-export-downlo
 import { startHoldShapeSystemDefaultSync } from './lib/hold-shape-system-default';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
+import { boardPickerRouteOptions } from './lib/boards/board-picker-sheet';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
 import { fullScreenCovers } from './components/navigation/full-screen-covers';
@@ -468,10 +469,7 @@ function RootLayout() {
                                                                               />
                                                                               <Stack.Screen
                                                                                 name="boards"
-                                                                                options={{
-                                                                                  presentation: 'modal',
-                                                                                  headerShown: false,
-                                                                                }}
+                                                                                options={boardPickerRouteOptions}
                                                                               />
                                                                               {/* The full-screen gym map (#8961), also over the picker's
                                                       sheet. transparentModal with the opaque backing

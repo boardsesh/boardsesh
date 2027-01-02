@@ -970,8 +970,8 @@ Typed in `packages/shared/analytics/src/home-events.ts` (`Home Section Tapped`, 
 `home-board-pill-events.ts` (`Home Board Pill Tapped`), and sent through the app's consent-gated `track`. None carries an
 id, a name or a climb.
 
-A switch from the sheet under the pill is the app-wide `Board Swap Completed` or `Board Swap Failed`, with
-`source: 'home_switcher'`.
+The pill opens the board picker, so a switch from Home is `Board Picker Selection Completed`. A pick in the row of the
+gym's boards on top of it has `pickSource: 'gym_walls'` and `section: 'gym_row'`.
 
 | Event | Properties | When |
 | --- | --- | --- |
