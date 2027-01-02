@@ -168,6 +168,9 @@ native fingerprint; iOS excludes the module. Keep these declarations here rather
 than in a shared config plugin so Android hardware changes do not interrupt iOS
 OTA compatibility.
 
+The same manifest holds the App Link filter for gym pages, for the same reason
+(see [the Android claims](mobile-ota-updates.md#invariant-the-association-file-cant-claim-a-path-the-installed-app-has-no-route-for)).
+
 If Play reports either feature as required, check the merged release manifest in
 the new Android bundle. Fixes require a new native build with a higher versionCode;
 an OTA update cannot change the uploaded bundle's manifest.

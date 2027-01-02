@@ -2,4 +2,40 @@
   <!-- Boardsesh works without portrait-capable displays or Wi-Fi hardware. -->
   <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
   <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
+  <application>
+    <!--
+      Gym page links. Every other App Link is in plugins/android-app-links.js, but
+      an edit there also moves the iOS fingerprint; this Android-only module does
+      not. Gradle merges the filter into the app's own MainActivity, whose package
+      is the application id (com.boardsesh.app, or .dev for the dev client).
+      The manifest merger wants `exported` spelled out here too; Expo sets the same.
+    -->
+    <activity android:name="${applicationId}.MainActivity" android:exported="true">
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <!--
+          One segment after /gym/ and nothing below it. The app opens
+          /gym/{slug}/poster and /gym/{slug}/manage in the system browser, so a
+          /gym/ prefix would hand them straight back to the app, in a loop. Only
+          pathAdvancedPattern can stop at a slash. The locale forms follow the
+          website's locales; +not-found strips the locale and retries.
+        -->
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathAdvancedPattern="/gym/[^/]+" />
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathAdvancedPattern="/es/gym/[^/]+" />
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathAdvancedPattern="/fr/gym/[^/]+" />
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathAdvancedPattern="/de/gym/[^/]+" />
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathAdvancedPattern="/it/gym/[^/]+" />
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathAdvancedPattern="/zh-CN/gym/[^/]+" />
+        <!--
+          Keep this one. Android 11 and older ignore pathAdvancedPattern, and with
+          no other path here they would claim the whole site, sign-in included.
+          The app already claims /b/, so it adds nothing.
+        -->
+        <data android:scheme="https" android:host="www.boardsesh.com" android:pathPrefix="/b/" />
+      </intent-filter>
+    </activity>
+  </application>
 </manifest>

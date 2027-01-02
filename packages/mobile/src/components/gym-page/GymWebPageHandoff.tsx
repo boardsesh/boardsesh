@@ -17,8 +17,9 @@ const HOME_TAB = '/(tabs)/home' as const;
  * - `system-browser`: Safari or the default browser, through `Linking`. For the
  *   pages below a gym (the print sheet, the staff console). Staff are signed in
  *   there, not in the in-app browser, and it is how the gym page's own staff
- *   tools open the console. The association file never claims these paths, so
- *   iOS cannot hand the URL straight back to the app.
+ *   tools open the console. Neither the iOS association file nor the Android
+ *   link filter (`modules/android-app-config`) claim these paths, so the phone
+ *   cannot hand the URL straight back to the app.
  * - `in-app-browser`: for a gym page the app cannot show (a slug spelled like a
  *   static screen). Its path can be claimed, and `Linking` could then route it
  *   straight back here.

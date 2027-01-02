@@ -1,9 +1,9 @@
 // A printed gym code that opened the app.
 //
 // The gym poster, the kiosk and the board card encode
-// `/gym/{slug}?src=qr&medium=…`. Once the iOS association file claims the gym
-// page, an iPhone with the app opens the app on that URL instead of the www
-// page, so www's `GymQrLandingTracker` never sees the scan. The app's gym page
+// `/gym/{slug}?src=qr&medium=…`. Once the phone hands gym pages to the app
+// (Android's intent filter, the iOS association file), it opens the app on that
+// URL instead of the www page, so www's `GymQrLandingTracker` never sees the scan. The app's gym page
 // sends the same `Gym QR Scanned` once it has loaded the gym, exactly as www
 // sends it only from a gym page that rendered. The payload is the shared one,
 // `{ medium, gymSlug }`; PostHog's `$lib` tells the app's scans from www's
