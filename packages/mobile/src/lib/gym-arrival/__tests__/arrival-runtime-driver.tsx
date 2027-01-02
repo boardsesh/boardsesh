@@ -4,6 +4,7 @@
 
 import { afterEach, beforeEach, expect, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { reactNativePermissionHarness } from '../../ble/__tests__/react-native-permissions-test-harness';
 
 vi.mock('react-native', async () => {
@@ -120,6 +121,27 @@ vi.mock('../../../providers/feature-flag-context', async () => {
   const { world } = await import('./arrival-runtime-harness');
   return { useFeatureFlag: (key: string) => world.flags[key] };
 });
+vi.mock('expo-location', async () => (await import('./arrival-runtime-harness')).location);
+vi.mock('../../graphql/client', async () => {
+  const { server } = await import('./arrival-runtime-harness');
+  // graphql-request takes the document first, or one object with everything.
+  type Call = { document: string; variables: { input?: unknown; gymUuid?: string } };
+  const request = async (first: string | Call, second?: Call['variables']) => {
+    const { document, variables } = typeof first === 'string' ? { document: first, variables: second ?? {} } : first;
+    if (document.includes('searchBoards(')) {
+      return { searchBoards: { ...(await server.searchBoards(variables.input)), totalCount: 0 } };
+    }
+    if (document.includes('gymBoards(')) {
+      return { gymBoards: await server.gymBoards(variables.gymUuid ?? '') };
+    }
+    throw new Error('not a request the runtime may make');
+  };
+  return { getHttpClient: () => ({ request }) };
+});
+vi.mock('../../error-reporting', async () => {
+  const { track } = await import('./arrival-runtime-harness');
+  return { reportHandledError: track, reportError: track };
+});
 vi.mock('../../schedule-idle-task', () => ({
   scheduleIdleTask: (callback: () => void) => {
     const timer = setTimeout(callback, 50);
@@ -133,7 +155,7 @@ import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, releaseBleScan } from '../../ble/ble-scan-slot';
 import { resetRecentBoardScansForTests } from '../../ble/recent-board-scan';
-import { appState, radio, resetWorld, world } from './arrival-runtime-harness';
+import { appState, location, radio, resetWorld, world } from './arrival-runtime-harness';
 import { GYM_A, GYM_B, testBoard } from './arrival-test-boards';
 
 export const mine = testBoard('mine', GYM_A, { serialNumber: '111' });
@@ -141,6 +163,13 @@ export const boardAtB = testBoard('b1', GYM_B, { serialNumber: '222' });
 export const secondAtB = testBoard('b2', GYM_B, { serialNumber: '333' });
 
 let view: ReturnType<typeof render>;
+let queryClient: QueryClient;
+
+const runtime = () => (
+  <QueryClientProvider client={queryClient}>
+    <ArrivalRuntime />
+  </QueryClientProvider>
+);
 
 export async function wait(ms: number) {
   await act(async () => {
@@ -149,13 +178,13 @@ export async function wait(ms: number) {
 }
 
 export async function open() {
-  view = render(<ArrivalRuntime />);
+  view = render(runtime());
   await wait(100);
 }
 
 export async function change(next: Partial<typeof world>) {
   Object.assign(world, next);
-  view.rerender(<ArrivalRuntime />);
+  view.rerender(runtime());
   await wait(0);
 }
 
@@ -168,6 +197,12 @@ export async function goTo(state: 'active' | 'inactive' | 'background') {
 export function hear(serial: string) {
   const onDevice = radio.startDeviceScan.mock.calls.at(-1)?.[2] as (error: unknown, device: unknown) => void;
   act(() => onDevice(null, { id: `box-${serial}`, name: `Kilter Board#${serial}@3`, rssi: -50, serviceUUIDs: null }));
+}
+
+/** A box that says no serial: a MoonBoard, or a make and nothing else. */
+export function hearBox(name: string, deviceId = `box-${name}`) {
+  const onDevice = radio.startDeviceScan.mock.calls.at(-1)?.[2] as (error: unknown, device: unknown) => void;
+  act(() => onDevice(null, { id: deviceId, name, rssi: -50, serviceUUIDs: null }));
 }
 
 export const found = () => getArrival('me');
@@ -186,6 +221,7 @@ export function setUpArrivalRuntimeWorld(): void {
     permissionsAndroid.requestMultiple.mockReset();
     resetWorld({ activeBoard: mine, myBoards: [mine], lookup: { boards: [boardAtB], failed: false } });
     resetArrivalStoreForTests(null);
+    queryClient = new QueryClient();
     resetRecentBoardScansForTests();
     const owner = currentBleScanOwner();
     if (owner) {
@@ -195,6 +231,10 @@ export function setUpArrivalRuntimeWorld(): void {
 
   afterEach(() => {
     view.unmount();
+    queryClient.clear();
+    // In no test here may anything ask, or read where the phone was before.
+    expect(location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();
+    expect(location.getLastKnownPositionAsync).not.toHaveBeenCalled();
     expect(reactNativePermissionHarness.permissionsAndroid.requestMultiple).not.toHaveBeenCalled();
     vi.useRealTimers();
   });

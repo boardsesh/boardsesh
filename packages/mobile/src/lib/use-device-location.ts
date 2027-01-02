@@ -14,6 +14,15 @@ import { AppState, Platform } from 'react-native';
 
 export type Coords = { latitude: number; longitude: number };
 
+/** One position as the phone gave it, for a caller that must know how far to trust it. */
+export type LocationFix = Coords & {
+  /** The phone's own error radius. Null when it gave none. */
+  accuracyMeters: number | null;
+  /** How far its timestamp was from the phone's clock when it came. */
+  ageMs: number;
+  receivedAtMs: number;
+};
+
 export type LocationStatus = 'idle' | 'loading' | 'granted' | 'denied' | 'unavailable';
 
 /**
@@ -72,6 +81,8 @@ export type DeviceLocation = {
    */
   permissionChecked: boolean;
   coords: Coords | null;
+  /** The last position read, with its accuracy. A read that fails leaves the one before it: compare `receivedAtMs`. */
+  fix: LocationFix | null;
   /**
    * Kick off the permission prompt + one-shot fix. Safe to call repeatedly.
    * Resolves to the permission as the prompt left it (or as last read, when
@@ -113,11 +124,33 @@ export type DeviceLocationOptions = {
    * including approximate access or an expired one-time grant. Off by default.
    */
   rereadWhenActive?: boolean;
+  /**
+   * Whether Android may answer a position request with its own "turn on location
+   * accuracy" dialog, which it shows even to an app that has the permission. On by
+   * default: a screen that searches near you is helped by it. Off for a read
+   * nobody asked for, which then fails instead.
+   */
+  mayShowSettingsDialog?: boolean;
 };
+
+type ExpoPosition = { coords: { latitude: number; longitude: number; accuracy?: number | null }; timestamp?: number };
+
+function fixFrom({ coords, timestamp }: ExpoPosition): LocationFix {
+  const receivedAtMs = Date.now();
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracyMeters: coords.accuracy ?? null,
+    // Either way: a phone whose clock is wrong can't say how old a position is.
+    ageMs: timestamp === undefined ? Infinity : Math.abs(receivedAtMs - timestamp),
+    receivedAtMs,
+  };
+}
 
 export function useDeviceLocation({
   retryAfterDenial = false,
   rereadWhenActive = false,
+  mayShowSettingsDialog = true,
 }: DeviceLocationOptions = {}): DeviceLocation {
   const [status, setStatus] = useState<LocationStatus>('idle');
   const [permission, setPermissionState] = useState<LocationPermission>('unknown');
@@ -130,6 +163,7 @@ export function useDeviceLocation({
     setPermissionState(next);
   }, []);
   const [coords, setCoords] = useState<Coords | null>(null);
+  const [fix, setFix] = useState<LocationFix | null>(null);
   // Settled requests ignore repeated taps. Silent foreground reads can still
   // observe Settings changes or an expired one-time grant. The separate flight
   // guard also serializes permission reads and coordinate refreshes.
@@ -194,6 +228,7 @@ export function useDeviceLocation({
           answerPendingCallbacks();
           if (answer.status !== 'granted') {
             setCoords(null);
+            setFix(null);
             setStatus(canAskPermission ? 'denied' : 'idle');
             return permissionRef.current;
           }
@@ -202,7 +237,9 @@ export function useDeviceLocation({
           setStatus('loading');
           const position = await Location.getCurrentPositionAsync({
             accuracy: Location.Accuracy.Balanced,
+            ...(mayShowSettingsDialog ? {} : { mayShowUserSettingsDialog: false }),
           });
+          setFix(fixFrom(position));
           setCoords({ latitude: position.coords.latitude, longitude: position.coords.longitude });
           setStatus('granted');
         } catch {
@@ -223,7 +260,7 @@ export function useDeviceLocation({
       })();
       return requestPromiseRef.current;
     },
-    [retryAfterDenial, setPermission],
+    [retryAfterDenial, mayShowSettingsDialog, setPermission],
   );
 
   const request = useCallback<LocationRequest>((options) => locate(true, options), [locate]);
@@ -257,12 +294,15 @@ export function useDeviceLocation({
         settledRef.current = false;
         statusRef.current = 'denied';
         setCoords(null);
+        setFix(null);
         setStatus('denied');
         return false;
       }
       const position = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
+        ...(mayShowSettingsDialog ? {} : { mayShowUserSettingsDialog: false }),
       });
+      setFix(fixFrom(position));
       const { latitude, longitude } = position.coords;
       const previous = coordsRef.current;
       const moved = previous?.latitude !== latitude || previous?.longitude !== longitude;
@@ -281,7 +321,7 @@ export function useDeviceLocation({
     } finally {
       inFlightRef.current = false;
     }
-  }, [setPermission]);
+  }, [mayShowSettingsDialog, setPermission]);
 
-  return { status, permission, permissionChecked, coords, request, requestIfAllowed, refresh };
+  return { status, permission, permissionChecked, coords, fix, request, requestIfAllowed, refresh };
 }

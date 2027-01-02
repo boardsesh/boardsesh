@@ -245,6 +245,15 @@ export function publishArrival(
   }
 }
 
+/** ArrivalRuntime only: a position says the climber is still where their visit is, so it carries on. */
+export function noteStillAtVisit(userId: string, nowMs: number = Date.now()): void {
+  const kept = recordOf(userId);
+  const visit = currentVisit(kept.visit, nowMs);
+  if (openFor === userId && visit !== null) {
+    writeRecord({ ...kept, visit: { ...visit, lastDetectedAt: nowMs } });
+  }
+}
+
 /** ArrivalRuntime only: a box was just heard that nobody has looked up, or a new scan is due. */
 export function unsettleArrival(): void {
   if (arrival?.settled) {

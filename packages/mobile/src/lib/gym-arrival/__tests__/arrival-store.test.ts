@@ -23,6 +23,7 @@ import {
   hasPickedThisOpening,
   noteArrivalUndone,
   noteExplicitBoardPick,
+  noteStillAtVisit,
   openArrivalsFor,
   publishArrival,
   resetArrivalStoreForTests,
@@ -196,6 +197,19 @@ describe('the visit', () => {
     beginArrivalOpening(START + 60_000);
     expect(hasPickedThisOpening()).toBe(false);
     expect(getArrivalVisit(ME, START + 60_000)).toMatchObject({ silencedBy: 'picked' });
+  });
+
+  it('carries on while a position says the climber is still there, and not for anybody else', () => {
+    publish(switchToB, START);
+    dismissArrival(START);
+    const later = START + 3 * 60 * 60 * 1000;
+    noteStillAtVisit('somebody-else', later);
+    expect(getArrivalVisit(ME, later)?.lastDetectedAt).toBe(START);
+    noteStillAtVisit(ME, later);
+    expect(getArrivalVisit(ME, later + 2 * 60 * 60 * 1000)).toMatchObject({ silencedBy: 'dismissed' });
+    clearArrival();
+    noteStillAtVisit(ME, later);
+    expect(getArrivalVisit(ME, later)).toBeNull();
   });
 
   it('goes at sign-out, with everything else', () => {
