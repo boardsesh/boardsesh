@@ -20,13 +20,14 @@
 import { useCallback, useState, type ReactElement } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { FriendBoard } from '@boardsesh/shared-schema';
+import type { FriendBoard, UserBoard } from '@boardsesh/shared-schema';
 import {
   FriendBoardAccessSheet,
   type FriendBoardAccessError,
 } from '../../components/board-discovery/FriendBoardAccessSheet';
 import { useToast } from '../../providers/toast-provider';
 import { useFollowBoard } from '../graphql/hooks';
+import { useActiveBoard } from '../graphql/use-active-board';
 import { FRIENDS_BOARDS_QUERY_KEY } from '../graphql/hooks/use-friends-boards';
 import { useResourceAccessAction } from '../graphql/hooks/use-resource-privacy';
 import { readGraphqlRateLimit } from '../graphql/extract-error-message';
@@ -36,7 +37,11 @@ import { reportError } from '../error-reporting';
 import { announceSavedFriendBoard } from './saved-friend-board-undo';
 import { friendBoardOwnerName } from './friend-boards';
 import type { BoardReturnTo } from './board-return-to';
-import { useActivateBoard, type ActivateBoardOptions, type BoardPickSection } from './use-activate-board';
+import type { ActivateBoardOptions, BoardPickSection } from './use-activate-board';
+import { useHomePicker } from './use-home-picker';
+import { usePickerActivation } from './use-picker-activation';
+
+const NO_BOARDS: readonly UserBoard[] = [];
 
 /** What a tap on a friend's board leads to. */
 export type FriendBoardTap = 'climb' | 'ask' | 'waiting' | 'unavailable';
@@ -106,7 +111,10 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
   // `rethrow`, so a bind that failed is never followed by a save. No `onBound`:
   // adoption is off (it never follows a private board), so the bind can't say
   // whether the board was saved; the pick is reported once the save settles.
-  const activate = useActivateBoard({
+  const { data: activeBoard } = useActiveBoard();
+  const activate = usePickerActivation({
+    activeBoard: activeBoard ?? null,
+    knownBoards: NO_BOARDS,
     returnTo,
     adopt: false,
     recognizesHeldBox: false,
@@ -114,7 +122,9 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
   });
   // Adoption's "Download X?" (or the auto-download setting) without its follow:
   // this hook saves the board itself, for Undo.
-  const offerDownload = useAdoptFoundBoard({ follow: false });
+  // Not asked after a move from Home's picker in a session, as in `usePickerActivation`.
+  const { isFromHome, isInSession } = useHomePicker();
+  const offerDownload = useAdoptFoundBoard({ follow: false, offerOffline: !(isFromHome && isInSession) });
 
   // Config-level callbacks: they run after the bind has closed the modal.
   const { mutateAsync: followBoard } = useFollowBoard({
@@ -151,7 +161,10 @@ export function useFriendBoardAction({ returnTo, section, onBound, beforeClimb }
         onBound?.(board, { pickSource: 'friends', section, position, followed }).catch(reportError);
       };
       activate(board, { pickSource: 'friends', section, position }).then(
-        () => {
+        (wasPicked) => {
+          if (!wasPicked) {
+            return;
+          }
           void offerDownload(board);
           if (board.isFollowedByMe === true) {
             reportPick(false);

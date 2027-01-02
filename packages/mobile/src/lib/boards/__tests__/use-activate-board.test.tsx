@@ -306,6 +306,11 @@ describe('useActivateBoard', () => {
       activate();
       expect(adoptOptionsSeen.value).toEqual({ offerOffline: true });
     });
+
+    it('asks nothing where the caller says the question would interrupt', () => {
+      activate({ offersDownload: false });
+      expect(adoptOptionsSeen.value).toEqual({ offerOffline: false });
+    });
   });
 
   describe('the onboarding bind', () => {

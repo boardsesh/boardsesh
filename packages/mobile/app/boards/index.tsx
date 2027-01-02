@@ -464,7 +464,7 @@ export default function BoardSelection() {
   const isFocused = useIsFocused();
   const showsTop = isAuthenticated && !isLocalOnly && !isError;
   const touched = useRef(false);
-  const gymRow = usePickerGymRow({ isAvailable: showsTop, activeBoard, ownBoards: myBoards, touched });
+  const gymRow = usePickerGymRow({ showsTop, activeBoard, isMyBoardsLoading, ownBoards: myBoards, touched });
   const inRange = usePickerInRange({
     focused: isFocused,
     showsTop,

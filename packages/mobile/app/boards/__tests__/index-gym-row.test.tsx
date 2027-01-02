@@ -205,6 +205,7 @@ vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
 }));
 vi.mock('../../../src/providers/queue-provider', () => ({
   useQueueActions: () => ({ clearSession: vi.fn(async () => {}) }),
+  useQueueSessionControls: () => ({ sessionId: null }),
 }));
 vi.mock('../../../src/providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ clearBoardOverride: taps.clearBoardOverride }),

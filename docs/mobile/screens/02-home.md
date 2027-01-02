@@ -107,7 +107,11 @@ The pill and the tiles under it read the board from one hook, `useHomeBoardState
 
 With a board, a tap on the pill opens the board picker (`/boards`), and a pick comes back to Home. On an iPhone it is a glass sheet that opens half way and drags up to the whole picker; on a full-screen iPad, an open iPhone Duo, Android and in the browser it is the modal (an iPad in a narrow split gets the sheet) it is from everywhere else (`useOpenHalfPicker`, [how it is presented](../mobile-sheets-vs-routes.md#the-half-height-board-picker)). Opened from here it leads with this gym's boards side by side, the one you're on first ([the gym row](04-board-selection.md#a-gyms-boards-first)).
 
-A pick in this picker also does what a move between two boards of one gym does elsewhere (`usePickerActivation`), whichever list the board is in: the board comes back at its last angle on this phone, the board you're on keeps the angle it is at, a board that a climb was opened on is let go of, the crew of a running session hears of a move inside the gym, and a screen reader says "Switched to {board}" once the picker is gone. Opened from Climbs, Session or Discover the picker binds as before. `useActivateBoard` is shared with the gym map, the board forms and onboarding, where a tap is not a move between two boards of one gym.
+A pick in this picker also does what a move between two boards of one gym does elsewhere (`usePickerActivation`): the board comes back at its last angle on this phone, the board you're on keeps the angle it is at, a board that a climb was opened on is let go of, the crew of a running session hears of a move inside the gym, no "Download X?" comes up in a session, and a screen reader says "Switched to {board}" once the picker is gone.
+
+- **Covered:** every list in the picker (the gym's row, At {gym}, Your boards, Near you, Friends' boards) and the pick in a board's details, a gym page pushed anywhere in this picker, and a friend's board picked in the add-a-board steps.
+- **Not covered:** Manage boards, a board picked on the gym map, and the forms that add a board or a Spraywall. They bind with `useActivateBoard` as before.
+- **Opened from Climbs, Session or Discover,** the picker binds as before, and so does a gym page opened anywhere else. `HomePickerContext` in `app/boards/_layout.tsx` tells the pushed screens which opening they are in.
 
 ### Jump back in
 

@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
 import type { FriendBoard, FriendBoardAccess, UserBoard } from '@boardsesh/shared-schema';
 
-const activateMock = vi.hoisted(() => vi.fn(async (_board: UserBoard, _pick?: unknown) => {}));
+const activateMock = vi.hoisted(() => vi.fn(async (_board: UserBoard, _pick?: unknown) => true));
+const homePicker = vi.hoisted(() => ({ isFromHome: false, isInSession: false }));
 const activateOptionsSeen = vi.hoisted(() => ({ value: undefined as Record<string, unknown> | undefined }));
 const followMock = vi.hoisted(() => vi.fn(async (_board: UserBoard): Promise<unknown> => true));
 const offerDownloadMock = vi.hoisted(() => vi.fn(async (_board: UserBoard) => {}));
@@ -20,8 +21,10 @@ const announceMock = vi.hoisted(() => vi.fn());
 const connectivity = vi.hoisted(() => ({ effectiveOffline: false }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../use-activate-board', () => ({
-  useActivateBoard: (options: Record<string, unknown>) => {
+vi.mock('../use-home-picker', () => ({ useHomePicker: () => homePicker }));
+vi.mock('../../graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null }) }));
+vi.mock('../use-picker-activation', () => ({
+  usePickerActivation: (options: Record<string, unknown>) => {
     activateOptionsSeen.value = options;
     return activateMock;
   },
@@ -119,7 +122,8 @@ describe('friendBoardTap', () => {
 describe('useFriendBoardAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    activateMock.mockResolvedValue(undefined);
+    activateMock.mockResolvedValue(true);
+    Object.assign(homePicker, { isFromHome: false, isInSession: false });
     followMock.mockResolvedValue(true);
     accessMock.mockResolvedValue(true);
     connectivity.effectiveOffline = false;
@@ -141,7 +145,23 @@ describe('useFriendBoardAction', () => {
     const { hook } = render();
     act(() => hook.result.current.onPress(friendBoard('CAN_CLIMB', BOARD), 0));
     await waitFor(() => expect(offerDownloadMock).toHaveBeenCalledWith(BOARD));
-    expect(adoptOptionsSeen.value).toEqual({ follow: false });
+    expect(adoptOptionsSeen.value).toEqual({ follow: false, offerOffline: true });
+  });
+
+  it('asks about no download for a pick from Home’s picker in a session', () => {
+    Object.assign(homePicker, { isFromHome: true, isInSession: true });
+    render();
+    expect(adoptOptionsSeen.value).toEqual({ follow: false, offerOffline: false });
+  });
+
+  it('saves and reports nothing when the pick was dropped', async () => {
+    activateMock.mockResolvedValue(false);
+    const onBound = vi.fn(async () => {});
+    const { hook } = render({ onBound });
+    await act(async () => hook.result.current.onPress(friendBoard('CAN_CLIMB', BOARD), 0));
+    expect(offerDownloadMock).not.toHaveBeenCalled();
+    expect(followMock).not.toHaveBeenCalled();
+    expect(onBound).not.toHaveBeenCalled();
   });
 
   it('offers Undo and refreshes the friend lists once the save lands', () => {

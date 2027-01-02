@@ -13,10 +13,7 @@ vi.mock('../../../src/components/PressableSurface', async () => {
   };
 });
 vi.mock('../../../src/providers/queue-provider', () => ({ useQueueActions: () => ({ clearSession: vi.fn() }) }));
-vi.mock('../../../src/providers/drawer-host-provider', () => ({
-  useDrawerHost: () => ({ clearBoardOverride: vi.fn() }),
-}));
-vi.mock('../../../src/providers/use-session-board-broadcast', () => ({ useSessionBoardBroadcast: () => vi.fn() }));
+vi.mock('../../../src/lib/boards/use-home-picker', () => ({ useHomePicker: () => ({ isFromHome: false }) }));
 //
 // #5654: the launch gate opens /boards?source=onboarding&firstBoard=1 for a new
 // account with no board. This suite pins what the SCREEN does in that mode:

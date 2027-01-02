@@ -151,6 +151,8 @@ export type ActivateBoardOptions = {
    * and adoption never follows a private board (`shouldFollowBoard`).
    */
   adopt?: boolean;
+  /** Whether adopting may ask "Download X?". Off in a session, where the question would interrupt. */
+  offersDownload?: boolean;
 };
 
 /**
@@ -168,6 +170,7 @@ export function useActivateBoard({
   haptic = true,
   recognizesHeldBox = true,
   adopt = true,
+  offersDownload = true,
 }: ActivateBoardOptions) {
   const router = useRouter();
   const { t } = useTranslation('boards');
@@ -176,7 +179,7 @@ export function useActivateBoard({
   // No "Download X?" on the onboarding bind: the onboarding step makes its own
   // offer in `onBound`, and a second dialog on Climbs would be the first thing a
   // newcomer sees after picking their board. The follow still happens.
-  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: source !== 'onboarding' });
+  const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: source !== 'onboarding' && offersDownload });
   const willFollowFoundBoard = useWillFollowFoundBoard();
   const shouldShowLink = useOnboardingLinkOffer(source === 'onboarding');
 

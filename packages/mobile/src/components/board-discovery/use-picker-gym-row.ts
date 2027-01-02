@@ -26,7 +26,7 @@ export type PickerGymRow = {
 
 /**
  * The picker's first row, when what opened it asked for one (`picker-gym-row-params.ts`): the gym's boards side by
- * side. Null when nobody did, when the gym has one board, and where the picker can't ask the gym (`isAvailable`).
+ * side. Null when nobody did, when the gym has one board, and where the picker can't ask the gym (`showsTop`).
  *
  * It sits above the scan's section, so nothing that answers late can move it. Its own late answer adds boards at the
  * end. When that answer is that there are no more, the row goes, but only while the picker is untouched: after a touch
@@ -34,20 +34,23 @@ export type PickerGymRow = {
  * after a touch, as when the gym was not known before, is left out of this visit. No board changes places once shown.
  */
 export function usePickerGymRow({
-  isAvailable,
+  showsTop,
   activeBoard,
   ownBoards,
+  isMyBoardsLoading,
   touched,
 }: {
-  isAvailable: boolean;
+  showsTop: boolean;
   activeBoard: UserBoard | null;
   ownBoards: readonly UserBoard[];
+  /** Until the own boards loaded, or could not be, the picker shows a spinner and the order is not settled. */
+  isMyBoardsLoading: boolean;
   touched: RefObject<boolean>;
 }): PickerGymRow | null {
   const { rowGym, rowBoards } = useLocalSearchParams<PickerGymRowParams>();
   const fontScale = useWindowDimensions().fontScale;
   const request = useMemo(() => readPickerGymRow({ rowGym, rowBoards }), [rowGym, rowBoards]);
-  const isWanted = request !== null && isAvailable && fontScale <= LARGEST_FONT_SCALE;
+  const isWanted = request !== null && showsTop && fontScale <= LARGEST_FONT_SCALE;
   const gymUuid = useMemo(() => {
     if (!isWanted) {
       return null;
@@ -120,9 +123,9 @@ export function usePickerGymRow({
   }, [hasRow, touched]);
   const shownRow = isShown ? row : null;
   useLayoutEffect(() => {
-    if (shownRow) {
+    if (shownRow && !isMyBoardsLoading) {
       shownUuids.current = shownRow.covers.map(({ board }) => board.uuid);
     }
-  }, [shownRow]);
+  }, [shownRow, isMyBoardsLoading]);
   return shownRow;
 }

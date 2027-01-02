@@ -4,9 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ActivateBoardOptions } from '../use-activate-board';
 
-const phone = vi.hoisted(() => ({ params: {} as Record<string, string>, generation: 0, isBindRefused: false }));
+const phone = vi.hoisted(() => ({
+  params: {} as Record<string, string>,
+  sessionId: null as string | null,
+  generation: 0,
+  isBindRefused: false,
+}));
 const did = vi.hoisted(() => ({
   bind: vi.fn(),
+  askedToOffer: vi.fn(),
   clearBoardOverride: vi.fn(),
   tellCrew: vi.fn(),
   showToast: vi.fn(),
@@ -20,6 +26,9 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ clearBoardOverride: did.clearBoardOverride }),
 }));
+vi.mock('../../../providers/queue-provider', () => ({
+  useQueueSessionControls: () => ({ sessionId: phone.sessionId }),
+}));
 vi.mock('../../../providers/use-session-board-broadcast', () => ({ useSessionBoardBroadcast: () => did.tellCrew }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: did.showToast }) }));
 vi.mock('../../announce-queued', () => ({ announceQueued: did.announce }));
@@ -28,8 +37,9 @@ vi.mock('../../graphql/use-active-board', () => ({ getActiveBoardWriteGeneration
 vi.mock('../board-angle-store', () => ({ resolveBoardAngle: did.resolveBoardAngle }));
 vi.mock('../use-activate-board', () => ({
   useActivateBoard:
-    ({ onBound }: ActivateBoardOptions) =>
+    ({ onBound, offersDownload }: ActivateBoardOptions) =>
     async (board: UserBoard, pick?: { pickSource?: 'gym_walls' }) => {
+      did.askedToOffer(offersDownload);
       did.bind(board, pick);
       if (!phone.isBindRefused) {
         await onBound?.(board, { pickSource: pick?.pickSource, followed: false });
@@ -58,7 +68,12 @@ const open = (more: Partial<Parameters<typeof usePickerActivation>[0]> = {}) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.assign(phone, { params: { rowGym: 'crux', rowBoards: 'kilter' }, generation: 0, isBindRefused: false });
+  Object.assign(phone, {
+    params: { rowGym: 'crux', rowBoards: 'kilter' },
+    sessionId: null,
+    generation: 0,
+    isBindRefused: false,
+  });
 });
 afterEach(() => {
   cleanup();
@@ -126,8 +141,18 @@ it('does none of it for a bind that was refused', async () => {
 
 it('binds the first of two quick taps', async () => {
   const activate = open();
-  await Promise.all([activate(MOON, PICK), activate(board('tension'), PICK)]);
+  expect(await Promise.all([activate(MOON, PICK), activate(board('tension'), PICK)])).toEqual([true, false]);
   expect(did.bind.mock.calls.map(([{ uuid }]) => uuid)).toEqual(['moon']);
+});
+
+it.each([
+  ['asks about a download outside a session', 'crux', null, true],
+  ['asks nothing during a session', 'crux', 'session-1', false],
+  ['asks in a session as before when something else opened the picker', '', 'session-1', true],
+])('%s', async (_what, rowGym, sessionId, offers) => {
+  Object.assign(phone, { params: { rowGym }, sessionId });
+  await open()(MOON, PICK);
+  expect(did.askedToOffer.mock.calls).toEqual([[offers]]);
 });
 
 it('gives way to a board that was chosen while the angle was read', async () => {

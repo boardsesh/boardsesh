@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { HighlightShareHost } from '../../src/components/highlight-share/HighlightShareHost';
 import { Stack, router } from 'expo-router';
 import { SprayWizardExitButton } from '../../src/components/spray-wall/SprayWizardExitButton';
@@ -10,6 +11,7 @@ import { noteFirstBoardCloseTapped } from '../../src/lib/onboarding/first-board-
 import { holdUntilLaunchReady } from '../../src/components/launch-update/hold-until-launch-ready';
 import { GymRouteStackContext } from '../../src/components/gym-page/use-gym-route-stack';
 import { sprayFlowScreenOptions } from '../../src/lib/spray/spray-flow-presentation';
+import { HomePickerContext } from '../../src/lib/boards/home-picker-context';
 import { usePickerSheet } from '../../src/lib/boards/use-picker-sheet';
 
 /**
@@ -49,7 +51,7 @@ function closeNoBoardPicker() {
   router.back();
 }
 
-function BoardsLayout() {
+function BoardsStack() {
   const { t } = useTranslation('common');
   const { t: tBoards } = useTranslation('boards');
   const { t: tSettings } = useTranslation('settings');
@@ -218,6 +220,16 @@ function BoardsLayout() {
       </Stack>
       <HighlightShareHost />
     </GymRouteStackContext.Provider>
+  );
+}
+
+/** One for each opening of the picker, which is what the context is about. */
+function BoardsLayout() {
+  const openedFromHome = useRef(false);
+  return (
+    <HomePickerContext.Provider value={openedFromHome}>
+      <BoardsStack />
+    </HomePickerContext.Provider>
   );
 }
 

@@ -50,9 +50,10 @@ const GARAGE = board('garage', {});
 const show = (more: Partial<Parameters<typeof usePickerGymRow>[0]> = {}) =>
   renderHook(() =>
     usePickerGymRow({
-      isAvailable: true,
+      showsTop: true,
       activeBoard: KILTER,
       ownBoards: [GARAGE, KILTER],
+      isMyBoardsLoading: false,
       touched: { current: false },
       ...more,
     }),
@@ -93,7 +94,7 @@ describe('no row', () => {
   });
 
   it('offline, signed out or after a failed read', () => {
-    expect(show({ isAvailable: false }).result.current).toBeNull();
+    expect(show({ showsTop: false }).result.current).toBeNull();
   });
 
   it('at large text, where At Crux lists the boards in rows', () => {
@@ -147,9 +148,10 @@ const showWith = (initialProps: Partial<RowInput>) =>
   renderHook(
     (props: Partial<RowInput>) =>
       usePickerGymRow({
-        isAvailable: true,
+        showsTop: true,
         activeBoard: KILTER,
         ownBoards: [],
+        isMyBoardsLoading: false,
         touched: { current: false },
         ...props,
       }),
@@ -181,4 +183,14 @@ it.each([
 it('leaves out a board the climber has hidden, or may not see yet', () => {
   phone.gymBoards = [board('hidden'), MOON, KILTER];
   expect(uuids(show().result.current)).toEqual(['kilter', 'moon']);
+});
+
+it('puts the climber’s own boards first also when the gym’s list was there before them', () => {
+  const { result, rerender } = showWith({ isMyBoardsLoading: true });
+  expect(uuids(result.current)).toEqual(['kilter', 'moon', 'tension']);
+  rerender({ isMyBoardsLoading: false, ownBoards: [KILTER, TENSION] });
+  expect(uuids(result.current)).toEqual(['kilter', 'tension', 'moon']);
+  // And from then on they stay.
+  rerender({ isMyBoardsLoading: false, ownBoards: [KILTER, MOON, TENSION] });
+  expect(uuids(result.current)).toEqual(['kilter', 'tension', 'moon']);
 });
