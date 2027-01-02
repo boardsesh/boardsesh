@@ -1,6 +1,7 @@
 import { ReviewWallCache } from '../../lib/attempts/match-wall-cache';
 import { ArchiveRuntime } from '../../lib/attempts/ArchiveRuntime';
 import { ImportPipelineRuntime } from '../../lib/attempts/import-pipeline/ImportPipelineRuntime';
+import { ArrivalRuntime } from '../../lib/gym-arrival/ArrivalRuntime';
 import { KeepScanRunning } from '../attempts/KeepScanRunning';
 import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
@@ -65,6 +66,8 @@ export function QueueRuntimes() {
       {/* Keep user-started checks running on supported phones, even when locked. */}
       <KeepScanRunning />
       <ReviewWallCache />
+      {/* Listens for boards on app open: finds a climber at another gym. */}
+      <ArrivalRuntime />
     </>
   );
 }

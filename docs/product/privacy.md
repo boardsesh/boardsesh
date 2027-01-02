@@ -143,6 +143,8 @@ Decline and cancel return whether a request was waiting. The request notificatio
 
 A Bluetooth controller advertises its serial to every phone in range, so a serial is observed hardware, not a link. `observedBoardSerialMatches` answers each serial a phone heard with the boards that carry it (`candidates`), and, for a signed-in climber, a request card beside each one (`candidateRequestCards`, lined up with `candidates`, null where there is no card).
 
+The phone asks in three places: the connect picker, the board picker's In range slot, and, from 2027-01, when a signed-in climber opens the app or comes back to it ([gym arrival](gym-arrival.md)). The last one sends the serials of up to 20 boxes in range without the climber doing anything, so it asks for less: only with Bluetooth already allowed, never in a session or with a board connected, usually not at all when the climber's own board is the one in range, and never for request cards. A private board's stub counts as nothing there. The server stores nothing from a lookup. What the phone keeps is one visit: the gym's id and listed position (or the board's id, for a wall at no gym), when it was last detected and whether the climber closed the card. It stays on the phone and goes at sign-out. The analytics event says only how the board was recognised and what the app would do.
+
 | What the climber is | What they learn from a serial |
 | --- | --- |
 | Signed out | The geometry stub for any board they can't open: empty uuid and slug, the board type as its name, layout, size, sets and angle. Never a card. |

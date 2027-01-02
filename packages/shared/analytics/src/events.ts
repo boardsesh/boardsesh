@@ -716,8 +716,8 @@ export const SHARED_EVENTS = {
   // picker's In range slot scanning by itself on open) or 'picker_tap' (that
   // slot's Continue, Scan and Scan again). 'sheet' was the Bluetooth quickstart
   // sheet, until the picker layout OTA retired it; older events have no
-  // `trigger` and are all the sheet's. The picker scans on most opens, so
-  // filter on `trigger` to keep the sheet's series apart.
+  // `trigger` and are all the sheet's. 'app_open' (2027-01) is the scan on app
+  // open (gym-arrival-events.ts). Filter on `trigger` to keep the series apart.
   BoardQuickstartScanFinished: 'Board Quickstart Scan Finished',
   // Fired once per device-picker session (on close) with tallies of how each
   // listed device's board preview resolved: saved board, recorded serial

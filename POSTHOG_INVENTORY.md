@@ -525,7 +525,7 @@ Three mobile events so the "opened a climb, never scanned" stage of the newcomer
 | `Quick Tick Opened`              | `source` (mobile `play_fab` / `logbook_card` / `climb_actions` / `queue_bar`), `placement?` (`regular` / `inline`) | `use-log-ascent-action.ts`, `use-climb-actions.ts`, `use-play-tick-opener.ts`. `logbook_card` is "Log a try" on the player's Logbook card. `placement` comes only from the tab-bar platter's tick, whose `source` stays `queue_bar` (shared with the JS bars). |
 | `Support Link Tapped`            | `surface` (`acknowledgements` / `account` / `home-card`), `cadence` (`monthly` / `once`, Home card only) | `packages/mobile/src/lib/analytics-support-link.ts`, called from `app/acknowledgements.tsx`, the Account row in `app/user-drawer.tsx` and `src/components/home/HomeSupportCard.tsx`. Fires on the tap, before the in-app browser opens. Only US-storefront iPhones and the Expo browser app can see a link (`donation-links.ts`). |
 | `Bluetooth Unavailable`          | `reason` (`unauthorized` / `powered_off` / `unsupported` / `unknown`), `surface` (`connect` / `quickstart_scan`), `platform`, `boardName` (connect only) | `packages/mobile/src/lib/ble/bluetooth-unavailable.ts`, called from `bluetooth-unavailable-alert.ts` (connect) and `use-board-scan.ts` (quickstart). Fires with the alert or sheet state.                                                                    |
-| `Board Quickstart Scan Finished` | `outcome` (`completed` / `stopped` / `error`), `found_count`, `serialless_count`, `moonboard_count`                                                 | `packages/mobile/src/lib/ble/use-board-scan.ts`. Once per quickstart scan that started the radio.                                                                                                                                                             |
+| `Board Quickstart Scan Finished` | `outcome` (`completed` / `stopped` / `error`), `found_count`, `serialless_count`, `moonboard_count`                                                 | `packages/mobile/src/lib/ble/use-board-scan.ts`. Once per quickstart scan that started the radio. `trigger` says who did: `picker_auto`, `picker_tap`, or `app_open` (the silent scan on app open).                                                                                                                                                             |
 
 ### Decisions
 
@@ -946,6 +946,16 @@ switch or the flag going off. None carries a name, an account id, a climb or a t
 Signing in to an Aurora board or Kilter from the import list sends `Board Account Link Started` /
 `Board Account Linked` / `Board Account Link Failed` with `source: 'import_logbook'`, so the funnel has no
 sign-in event of its own; MoonBoard's copy step is `Logbook Import Requested`.
+
+## Gym arrival (mobile)
+
+One event, typed in `packages/shared/analytics/src/gym-arrival-events.ts` (`GYM_ARRIVAL_EVENTS`, `gymArrivalFound`) and
+sent from `packages/mobile/src/lib/gym-arrival/arrival-store.ts` through the app's consent-gated `track`. It carries no
+serial, Bluetooth id, position, gym or board.
+
+| Event | Properties | When |
+| --- | --- | --- |
+| `Gym Arrival Found` | `evidence` (`serial` / `known_box` / `box_and_gps` / `wifi` / `gps`), `outcome` (`card` / `switch` / `ask`) | Once per visit and finding when the app opens at a board that isn't the climber's active one. `outcome` is what ignoring the card leads to. Nothing supplies `box_and_gps`, `wifi` or `gps` yet |
 
 ## Gym picks (mobile, #8915)
 

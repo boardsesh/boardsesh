@@ -411,6 +411,9 @@ export {
   type GymPickOpenedProps,
 } from './gym-pick-events';
 
+// Gym arrival (mobile). Out of SHARED_EVENTS: www has no Bluetooth.
+export * from './gym-arrival-events';
+
 // Compare tries (mobile). Out of SHARED_EVENTS: www has no Compare.
 export {
   COMPARE_EVENTS,
