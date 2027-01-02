@@ -4,7 +4,14 @@
 // no `presentation` as a modal when a modal sits under it), so each opener has
 // to pick the copy in the stack it stands in.
 import { describe, expect, it } from 'vitest';
-import { gymAnalyticsHref, gymEditHref, gymMapHref, gymNoticeHref, gymPageHref } from '../gym-page-route';
+import {
+  gymAnalyticsHref,
+  gymBeaconsHref,
+  gymEditHref,
+  gymMapHref,
+  gymNoticeHref,
+  gymPageHref,
+} from '../gym-page-route';
 
 describe('the gym screens per stack', () => {
   it('opens the map, the page, the editor and the insights inside the picker', () => {
@@ -22,6 +29,13 @@ describe('the gym screens per stack', () => {
     expect(gymNoticeHref('gym-1', 'root')).toEqual({ pathname: '/gyms/notice', params });
     expect(gymNoticeHref('gym-1', 'boards')).toEqual({ pathname: '/boards/gyms/notice', params });
     expect(gymNoticeHref('gym-1', 'gym-map')).toEqual({ pathname: '/gym-map/notice', params });
+  });
+
+  it('opens the gym’s beacons in the stack their opener is in', () => {
+    const params = { gymUuid: 'gym-1' };
+    expect(gymBeaconsHref('gym-1', 'root')).toEqual({ pathname: '/gyms/beacons', params });
+    expect(gymBeaconsHref('gym-1', 'boards')).toEqual({ pathname: '/boards/gyms/beacons', params });
+    expect(gymBeaconsHref('gym-1', 'gym-map')).toEqual({ pathname: '/gym-map/beacons', params });
   });
 
   it('opens the root copies from the root stack', () => {

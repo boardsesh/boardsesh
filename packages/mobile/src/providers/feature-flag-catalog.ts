@@ -331,7 +331,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'gym-beacons',
     label: 'Gym beacons',
     description:
-      'Bluetooth devices that tell the app which gym and board a climber is at: a beacon or a TV that the gym registered. Nothing on screen uses it yet. The backend has its own flag of the same name, which decides who can register devices. A POSITIVE rollout flag: unresolved or off means no setup screen and no matching.',
+      'Bluetooth devices that tell the app which gym and board a climber is at: a beacon or a TV that the gym registered. So far it opens “Beacons and devices” on the gym page, where staff register them; the app doesn’t look for them on opening yet. The backend has its own flag of the same name, which decides who can register devices. A POSITIVE rollout flag: unresolved or off means no setup screen and no matching.',
     defaultEnabled: false,
   },
   {

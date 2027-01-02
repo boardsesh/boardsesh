@@ -4,8 +4,8 @@ A gym's staff register Bluetooth devices that never leave the gym: a cheap beaco
 something already on the wall, such as a TV. The app then knows which gym and which board a climber is at, without a QR
 code.
 
-So far this is the backend: the table, the API for staff and the public file phones match against. The setup screen and the
-recognition on opening come in their own PRs, and the help pages for gyms wait until we have tested a beacon.
+So far there is the backend (the table, the API for staff and the public file phones match against) and the setup screen.
+The recognition on opening comes in its own PR, and the help pages for gyms wait until we have tested a beacon.
 
 ## Which devices
 
@@ -59,6 +59,25 @@ Whoever can edit a gym that its own staff run (`requireGymEditAccess`, listing s
 - To anybody else a device that exists and one that is gone look the same.
 - Names and IDs are never logged, also not when the write fails.
 
+## The setup screen
+
+Gym page → **Beacons and devices** (`GymBeaconsScreen`, `gyms/beacons`). The row is there when the app's flag is on and the
+server says yes (`Gym.viewerCanManageGymBeacons`).
+
+- **Picking, not typing.** Add shows what the phone hears, closest first. That rules out typos and proves that a phone can
+  hear the device. Then staff say where it stands: reception, or one of the boards climbers can see.
+- **The list** (`HeardDevices`) leaves out climbing boards, which say which one they are by themselves, and things people
+  carry, such as phones, watches and headphones. Two that broadcast the same are one row, as no phone can tell them apart.
+- **Only the name in the packet counts** (`localName`). Phones also remember names from before, and other phones don't have
+  those.
+- **Listening** (`useDeviceListening`) takes 30 seconds and the one scan slot (`ble-scan-slot.ts`). It stops in the
+  background. It never starts by itself on the list, only in the Add sheet or after a tap.
+- **What it hears stays on the phone** until staff add something. It is in no event, no log and no screen recording.
+- **Set up a new beacon** gives an ID of ours to paste into the beacon maker's app.
+- **The check** listens once for all saved devices and says "Heard now". "Not heard" only comes after the whole 30 seconds.
+- **Android 12 and newer** drop beacons before a build that promises not to work out a location from Bluetooth sees them
+  (`androidHidesBeacons`). The sheet says so. Names, such as a TV's, still come through.
+
 ## The public file
 
 `GET https://ws.boardsesh.com/gyms/map/beacons-v1.json` holds every device that counts. Phones download it and match what
@@ -105,7 +124,7 @@ that Cloudflare's rule for the map caches it too.
 `gym-beacons`, off for everyone. There are two with that name, and both fail closed:
 
 - **The backend's**, per person (`packages/backend/src/services/gym-beacons-flag.ts`): who can see, add and move devices.
-- **The app's** (`feature-flag-catalog.ts`): whether a phone shows the setup and listens at all. Nothing reads it yet.
+- **The app's** (`feature-flag-catalog.ts`): whether a phone shows the setup and listens at all.
 
 The public file doesn't ask the flag. It is empty until somebody registers a device, and testers need it.
 
@@ -117,4 +136,5 @@ The public file doesn't ask the flag. It is empty until somebody registers a dev
 | Identities, common or unique, the file's type | `packages/shared/gym-beacons` |
 | API | `packages/backend/src/graphql/resolvers/social/gym-beacons/` |
 | File | `packages/backend/src/lib/gym-beacon-file/`, `handlers/gym-beacon-file.ts` |
+| Setup screen | `packages/mobile/src/components/gym-beacons/`, `packages/mobile/src/lib/gym-beacons/` |
 | Merges | `packages/db/src/queries/gyms/merge-gym-beacons.ts`, `queries/boards/merge-boards.ts` |

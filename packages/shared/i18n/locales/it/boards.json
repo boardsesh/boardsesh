@@ -1093,6 +1093,83 @@
           "offline": "Sei offline. Pubblicalo quando hai segnale."
         }
       }
+    },
+    "gymBeacons": {
+      "title": "Beacon e dispositivi",
+      "add": "Aggiungi",
+      "empty": {
+        "title": "Ancora nessun beacon o dispositivo",
+        "body": "Aggiungi un beacon Bluetooth vicino a ogni pannello e uno alla reception, oppure una TV che non esce mai dalla palestra. Chi è lì vicino apre Boardsesh sul pannello giusto, senza codici da scansionare."
+      },
+      "reception": "Reception",
+      "atReception": "Alla reception",
+      "nextTo": "Vicino a {{board}}",
+      "boardGone": "Il suo pannello non risulta più nella tua palestra. Spostalo o rimuovilo.",
+      "beacon": "Beacon {{end}}",
+      "common": "Altri dispositivi possono avere lo stesso nome, quindi conta solo se il telefono capisce anche in un altro modo di essere nella tua palestra.",
+      "notAlone": "Da solo non conta",
+      "notAloneNote": "Altri dispositivi possono avere lo stesso nome di quelli con «Da solo non conta». Contano solo se il telefono capisce anche in un altro modo di essere nella tua palestra.",
+      "options": "Opzioni per {{device}}",
+      "move": "Sposta",
+      "remove": "Rimuovi",
+      "removeConfirm": {
+        "title": "Rimuovere {{device}}?",
+        "body": "I telefoni dei climber non lo useranno più per trovare la tua palestra."
+      },
+      "check": {
+        "start": "Controlla quali rileva questo telefono",
+        "heard": "Rilevato ora",
+        "notHeard": "Non rilevato",
+        "hint": "Fallo in palestra. Un beacon può metterci 30 secondi."
+      },
+      "place": {
+        "hint": "Scegli il punto più vicino.",
+        "add": "Aggiungi",
+        "save": "Salva"
+      },
+      "listen": {
+        "title": "Aggiungi un dispositivo",
+        "hint": "Mettiti lì accanto. Il più vicino è in cima. Scegli qualcosa che non esce mai dalla palestra.",
+        "listening": "Ricerca in corso…",
+        "again": "Cerca di nuovo",
+        "none": "Questo telefono non ha rilevato niente da aggiungere. Avvicinati e controlla che il beacon trasmetta Eddystone-UID. Gli iPhone non rilevano iBeacon.",
+        "android": "Questa versione dell’app non rileva i beacon su Android. Aggiungili con un iPhone. Le TV qui funzionano.",
+        "added": "Aggiunto"
+      },
+      "strength": {
+        "strong": "Vicinissimo",
+        "good": "Vicino",
+        "weak": "Lontano"
+      },
+      "newId": {
+        "start": "Configura un nuovo beacon",
+        "title": "L’ID di un nuovo beacon",
+        "body": "Apri l’app del produttore del beacon, scegli Eddystone-UID e incolla questi due valori. Poi collega il beacon alla presa e torna qui per sceglierlo.",
+        "namespace": "Namespace",
+        "instance": "Instance",
+        "copy": "Copia",
+        "copied": "Copiato",
+        "copyPart": "Copia {{part}}",
+        "each": "Ogni beacon ha bisogno del suo ID. Torna qui per il prossimo."
+      },
+      "block": {
+        "denied": "Consenti il Bluetooth per rilevare i dispositivi intorno a te.",
+        "busy": "Il Bluetooth è occupato. Riprova tra un attimo."
+      },
+      "trouble": {
+        "exists": "La tua palestra ha già questo.",
+        "limit": "La tua palestra ha 20 dispositivi. Prima rimuovine uno.",
+        "probation": "Puoi aggiungere dispositivi 14 giorni dopo la rivendicazione della palestra.",
+        "noStaff": "Solo una palestra gestita dal proprio staff su Boardsesh può aggiungere dispositivi.",
+        "off": "Al momento non si possono aggiungere dispositivi. Riprova più tardi.",
+        "refused": "Non è stato salvato. Controlla che il pannello sia ancora nella tua palestra, poi riprova.",
+        "failed": "Non sappiamo se è stato salvato. Guarda la lista, poi riprova.",
+        "offline": "Sei offline. Riprova quando hai segnale."
+      },
+      "closed": {
+        "title": "Qui non puoi aggiungere dispositivi",
+        "body": "Può farlo solo lo staff della palestra, se la gestisce su Boardsesh."
+      }
     }
   },
   "boardEntity": {

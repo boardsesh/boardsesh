@@ -147,3 +147,16 @@ export function gymNoticeHref(gymUuid: string, stack: GymPageStack): GymNoticeHr
     params: { gymUuid },
   };
 }
+
+export type GymBeaconsHref = {
+  pathname: '/gyms/beacons' | '/boards/gyms/beacons' | '/gym-map/beacons';
+  params: { gymUuid: string };
+};
+
+/** Where staff register the gym's beacons and other Bluetooth devices, in the opener's stack. */
+export function gymBeaconsHref(gymUuid: string, stack: GymPageStack): GymBeaconsHref {
+  return {
+    pathname: inStack(stack, { root: '/gyms/beacons', boards: '/boards/gyms/beacons', gymMap: '/gym-map/beacons' }),
+    params: { gymUuid },
+  };
+}

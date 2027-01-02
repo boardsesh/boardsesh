@@ -123,6 +123,18 @@ describe('GymPageScreen', () => {
     expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms/notice', params: { gymUuid: 'gym-uuid-1' } });
   });
 
+  it('leads staff who may register Bluetooth devices to them', () => {
+    state.canManageBeacons.mockReturnValue(true);
+    state.gymQuery = {
+      ...state.gymQuery,
+      data: makeGym({ myRole: 'editor', canEdit: true, listingState: 'RUN_BY_GYM' }),
+    };
+    render(<GymPageScreen />);
+    expect(state.canManageBeacons).toHaveBeenLastCalledWith('gym-uuid-1', { viewerId: 'climber-1', canEdit: true });
+    fireEvent.click(screen.getByText('tool-beacons'));
+    expect(routerMock.push).toHaveBeenLastCalledWith({ pathname: '/gyms/beacons', params: { gymUuid: 'gym-uuid-1' } });
+  });
+
   it('reads the notice once it knows who is looking', () => {
     state.profileId = undefined;
     const { rerender } = render(<GymPageScreen />);

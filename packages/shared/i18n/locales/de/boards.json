@@ -1093,6 +1093,83 @@
           "offline": "Du bist offline. Poste ihn, wenn du Empfang hast."
         }
       }
+    },
+    "gymBeacons": {
+      "title": "Beacons und Geräte",
+      "add": "Hinzufügen",
+      "empty": {
+        "title": "Noch keine Beacons oder Geräte",
+        "body": "Häng einen Bluetooth-Beacon an jedes Board und einen an den Empfang, oder nimm einen Fernseher, der immer in der Halle bleibt. Wer in der Nähe ist, öffnet Boardsesh gleich beim richtigen Board, ohne einen Code zu scannen."
+      },
+      "reception": "Empfang",
+      "atReception": "Am Empfang",
+      "nextTo": "Neben {{board}}",
+      "boardGone": "Das Board dazu ist nicht mehr bei deiner Halle gelistet. Verschieb das Gerät oder entfern es.",
+      "beacon": "Beacon {{end}}",
+      "common": "Andere Geräte können genauso heißen. Deshalb zählt es nur, wenn das Handy auch anders erkennt, dass es in deiner Halle ist.",
+      "notAlone": "Zählt nicht allein",
+      "notAloneNote": "Andere Geräte können genauso heißen wie die mit „Zählt nicht allein“. Sie zählen nur, wenn das Handy auch anders erkennt, dass es in deiner Halle ist.",
+      "options": "Optionen für {{device}}",
+      "move": "Verschieben",
+      "remove": "Entfernen",
+      "removeConfirm": {
+        "title": "{{device}} entfernen?",
+        "body": "Die Handys der Kletterer*innen finden deine Halle dann nicht mehr darüber."
+      },
+      "check": {
+        "start": "Prüfen, was dieses Handy empfängt",
+        "heard": "Empfangen",
+        "notHeard": "Nicht empfangen",
+        "hint": "Mach das in der Halle. Ein Beacon kann 30 Sekunden brauchen."
+      },
+      "place": {
+        "hint": "Wähl den Ort, der am nächsten dran ist.",
+        "add": "Hinzufügen",
+        "save": "Speichern"
+      },
+      "listen": {
+        "title": "Gerät hinzufügen",
+        "hint": "Stell dich direkt daneben. Das nächste steht ganz oben. Nimm etwas, das immer in der Halle bleibt.",
+        "listening": "Suche läuft …",
+        "again": "Noch mal suchen",
+        "none": "Dieses Handy hat nichts gefunden, was du hinzufügen kannst. Geh näher ran und prüf, ob dein Beacon Eddystone-UID sendet. iPhones empfangen kein iBeacon.",
+        "android": "Diese App-Version empfängt auf Android keine Beacons. Füg sie mit einem iPhone hinzu. Fernseher gehen hier.",
+        "added": "Hinzugefügt"
+      },
+      "strength": {
+        "strong": "Sehr nah",
+        "good": "In der Nähe",
+        "weak": "Weit weg"
+      },
+      "newId": {
+        "start": "Neuen Beacon einrichten",
+        "title": "ID für einen neuen Beacon",
+        "body": "Öffne die App des Beacon-Herstellers, wähl Eddystone-UID und füg diese beiden Werte ein. Steck den Beacon dann ein und wähl ihn hier aus.",
+        "namespace": "Namespace",
+        "instance": "Instance",
+        "copy": "Kopieren",
+        "copied": "Kopiert",
+        "copyPart": "{{part}} kopieren",
+        "each": "Jeder Beacon braucht eine eigene ID. Komm für den nächsten hierher zurück."
+      },
+      "block": {
+        "denied": "Erlaube Bluetooth, um Geräte um dich herum zu finden.",
+        "busy": "Bluetooth ist gerade beschäftigt. Versuch es gleich noch mal."
+      },
+      "trouble": {
+        "exists": "Deine Halle hat dieses Gerät schon.",
+        "limit": "Deine Halle hat 20 Geräte. Entfern erst eins.",
+        "probation": "Du kannst 14 Tage nach der Übernahme der Halle Geräte hinzufügen.",
+        "noStaff": "Nur eine Halle, die ihr eigenes Team auf Boardsesh betreibt, kann Geräte hinzufügen.",
+        "off": "Geräte hinzufügen ist gerade ausgeschaltet. Versuch es später noch mal.",
+        "refused": "Das wurde nicht gespeichert. Prüf, ob das Board noch in deiner Halle ist, und versuch es noch mal.",
+        "failed": "Wir wissen nicht, ob das gespeichert wurde. Schau in die Liste und versuch es dann noch mal.",
+        "offline": "Du bist offline. Versuch es, wenn du Empfang hast."
+      },
+      "closed": {
+        "title": "Du kannst hier keine Geräte hinzufügen",
+        "body": "Das kann nur das Team der Halle, wenn es sie auf Boardsesh betreibt."
+      }
     }
   },
   "boardEntity": {

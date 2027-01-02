@@ -70,6 +70,7 @@ const TOOL_ICONS: Record<GymStaffTool, IconName> = {
   poster: 'print',
   picks: 'playlist',
   notice: 'comment',
+  beacons: 'bluetooth',
   editDetails: 'edit',
   nearbyBoards: 'location',
   kiosks: 'tv',
@@ -81,6 +82,7 @@ const TOOL_ACCESSORIES: Record<GymStaffTool, GymLinkRowAccessory> = {
   poster: 'external',
   picks: 'chevron',
   notice: 'chevron',
+  beacons: 'chevron',
   editDetails: 'chevron',
   nearbyBoards: 'external',
   kiosks: 'external',
@@ -111,6 +113,8 @@ function useToolLabel(tool: GymStaffTool): string {
       return t('mobile.gymPage.newHereLists');
     case 'notice':
       return t('mobile.gymNotice.post.title');
+    case 'beacons':
+      return t('mobile.gymBeacons.title');
     case 'editDetails':
       return t('mobile.gymPage.editDetails');
     case 'nearbyBoards':

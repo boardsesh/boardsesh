@@ -85,8 +85,8 @@ export type GymStartRow = 'boards' | 'hours' | 'tv';
  */
 export type GymShareTool = 'share' | 'poster' | 'picks' | 'guide';
 
-/** "Run your gym": the notice, details and analytics in the app, board and TV management on the website. */
-export type GymRunTool = 'notice' | 'editDetails' | 'nearbyBoards' | 'kiosks' | 'insights';
+/** "Run your gym": the notice, details, Bluetooth devices and analytics in the app, boards and TVs on the website. */
+export type GymRunTool = 'notice' | 'editDetails' | 'beacons' | 'nearbyBoards' | 'kiosks' | 'insights';
 
 /** Every row of the two staff groups; one handler takes them all. */
 export type GymStaffTool = GymShareTool | GymRunTool;
@@ -249,14 +249,25 @@ function shareToolsFor(gym: GymPageGym, canEditPicks: boolean): readonly GymShar
 }
 
 /**
- * "Run your gym" for the same viewers: details and analytics in the app, boards and TVs on the website. The notice
- * is for the gym's own staff alone, so the server says who may post one.
+ * "Run your gym" for the same viewers: details and analytics in the app, boards and TVs on the website. The server
+ * says who may post a notice and who may register Bluetooth devices.
  */
-function staffToolsFor(gym: GymPageGym, canPostNotice: boolean): readonly GymRunTool[] {
+function staffToolsFor(
+  gym: GymPageGym,
+  { canPostNotice, canManageBeacons }: GymPageViewOptions,
+): readonly GymRunTool[] {
   if (!gym.canEdit) {
     return [];
   }
-  return [...(canPostNotice ? (['notice'] as const) : []), 'editDetails', 'nearbyBoards', 'kiosks', 'insights'];
+  const tools: readonly (GymRunTool | false)[] = [
+    canPostNotice === true && 'notice',
+    'editDetails',
+    canManageBeacons === true && 'beacons',
+    'nearbyBoards',
+    'kiosks',
+    'insights',
+  ];
+  return tools.filter((tool) => tool !== false);
 }
 
 function infoFor(gym: GymPageGym): readonly GymInfoRow[] {
@@ -283,6 +294,8 @@ export type GymPageViewOptions = {
   canEditPicks?: boolean;
   /** They may put up the gym's notice (`Gym.viewerCanPostGymNotice`). */
   canPostNotice?: boolean;
+  /** They may register the gym's Bluetooth devices (`Gym.viewerCanManageGymBeacons`), and the flag is on here. */
+  canManageBeacons?: boolean;
 };
 
 export function deriveGymPageViewModel(
@@ -309,7 +322,7 @@ export function deriveGymPageViewModel(
     claimCard,
     startHere: startHereFor(gym, staffRole),
     shareTools: shareToolsFor(gym, options.canEditPicks === true),
-    staffTools: staffToolsFor(gym, options.canPostNotice === true),
+    staffTools: staffToolsFor(gym, options),
     info: infoFor(gym),
     canFollow: viewer.isAuthenticated,
   };

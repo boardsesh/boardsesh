@@ -62,6 +62,13 @@ export const gymNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
 export const gymPageNoticeQueryKey = (gymUuid: string, viewerId: string | null) =>
   [...gymNoticeQueryKey(gymUuid, viewerId), 'page'] as const;
 
+/** A gym's Bluetooth devices (docs/product/gym-beacons.md), per viewer: only who can manage them gets any. */
+export const GYM_BEACONS_QUERY_KEY = ['gymBeacons'] as const;
+export const gymBeaconsQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...GYM_BEACONS_QUERY_KEY, gymUuid, viewerId] as const;
+export const gymBeaconsAccessQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymBeaconsQueryKey(gymUuid, viewerId), 'access'] as const;
+
 /** Who climbed at a gym in the last 24 hours, per viewer: the names depend on who asks. */
 export const GYM_TODAY_QUERY_KEY = ['gymToday'] as const;
 export const gymTodayQueryKey = (gymUuid: string, viewerId: string | null) =>

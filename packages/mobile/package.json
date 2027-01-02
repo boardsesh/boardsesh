@@ -35,6 +35,7 @@
     "@boardsesh/frosted-bokeh": "workspace:*",
     "@boardsesh/graphql": "workspace:*",
     "@boardsesh/graphql-client": "workspace:*",
+    "@boardsesh/gym-beacons": "workspace:*",
     "@boardsesh/gym-claim": "workspace:*",
     "@boardsesh/gym-filters": "workspace:*",
     "@boardsesh/gym-finder": "workspace:*",

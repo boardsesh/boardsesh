@@ -933,6 +933,9 @@ importers:
       '@boardsesh/graphql-client':
         specifier: workspace:*
         version: link:../shared/graphql-client
+      '@boardsesh/gym-beacons':
+        specifier: workspace:*
+        version: link:../shared/gym-beacons
       '@boardsesh/gym-claim':
         specifier: workspace:*
         version: link:../shared/gym-claim

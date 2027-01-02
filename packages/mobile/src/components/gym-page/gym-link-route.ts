@@ -45,6 +45,7 @@ const MANAGE_TAB = /^[a-z]{1,32}$/;
  */
 export const GYM_PAGE_SHADOWED_SEGMENTS: ReadonlySet<string> = new Set([
   'analytics',
+  'beacons',
   'comps',
   'edit',
   'index',

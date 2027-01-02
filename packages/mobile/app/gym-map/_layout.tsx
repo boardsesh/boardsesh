@@ -11,7 +11,7 @@ import { useTheme } from '../../src/providers/theme-provider';
  * opaque backing and its own Stack, the Wall display recipe
  * (docs/mobile/mobile-sheets-vs-routes.md, "Full-screen tablet modes"). Not a
  * fullScreenModal, which breaks the iOS 26 tab bar. The gym page, editor,
- * insights, picks and notice are one-line re-exports here, so a push from the map
+ * insights, picks, notice and beacons are one-line re-exports here, so a push from the map
  * lands inside this stack with a back chevron (gym-page-route.ts).
  */
 function GymMapLayout() {
@@ -35,6 +35,7 @@ function GymMapLayout() {
           <Stack.Screen name="analytics" />
           <Stack.Screen name="picks" />
           <Stack.Screen name="notice" />
+          <Stack.Screen name="beacons" />
         </Stack>
       </View>
     </GymRouteStackContext.Provider>

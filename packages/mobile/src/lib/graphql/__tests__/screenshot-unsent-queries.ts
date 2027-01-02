@@ -41,6 +41,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'BoardseshGrade',
   'BoardseshGradesForAngles',
   'BrowseProposals',
+  'CanManageGymBeacons', // A gym's Bluetooth devices (gym-beacons flag, off in every capture).
   'ClimbLaterClearPreview', // Behind Clear list and Remove sent climbs, two taps into Climb later.
   'ClimbStatsHistory',
   // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
@@ -198,6 +199,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Only when choosing a climb for a video. Capture flows never import or reassign clips.
   'GetVideoBoards',
   // The full-screen gym map's place card (/gym-map); no capture flow opens it.
+  'GymBeacons', // A gym's Bluetooth devices (gym-beacons flag, off in every capture).
   'GymBoardSetups',
   // The admins' queue of reported gym notices, and the gym page with its composer; no capture flow opens either.
   'GymNoticeReports',
