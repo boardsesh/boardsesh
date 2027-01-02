@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.xl,
     borderCurve: 'continuous',
   },
-  // On a very narrow phone the climb keeps half.
-  still: { width: STILL_WIDTH, maxWidth: '50%', borderRadius: 0 },
-  climb: { flex: 1, padding: spacing[3] },
+  // The climb keeps half, and takes what the still leaves. A `maxWidth` on the still would leave a gap at the end.
+  still: { width: STILL_WIDTH, flexShrink: 1, borderRadius: 0 },
+  climb: { flexGrow: 1, flexShrink: 0, flexBasis: '50%', padding: spacing[3] },
   board: { flexGrow: 1, justifyContent: 'center', paddingVertical: spacing[1] },
 });
