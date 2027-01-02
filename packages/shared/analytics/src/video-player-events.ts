@@ -15,13 +15,14 @@ export const VIDEO_PLAYER_EVENTS = {
 export type VideoPlayerEventName = (typeof VIDEO_PLAYER_EVENTS)[keyof typeof VIDEO_PLAYER_EVENTS];
 
 /** Where the video was tapped. `logbook`: a log, their own or somebody else's. `climb`: the climb's own page.
- * `notice`: a notification, or the message that their own is up. */
+ * `session`: a session's own page. `notice`: a notification, or the message that their own is up. */
 export type VideoOpenedSource =
   | 'home_project_beta'
   | 'home_fresh_beta'
   | 'feed_card'
   | 'crew_ring'
   | 'climb'
+  | 'session'
   | 'logbook'
   | 'profile'
   | 'your_videos'

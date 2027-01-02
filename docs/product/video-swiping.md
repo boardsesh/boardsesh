@@ -18,6 +18,7 @@ from climb to climb. Each page names its own climb, grade and angle.
 | A profile, shelf or See all | The climber's other hosted videos | "That's all of Morgan's videos" |
 | Fresh beta on Home, a card or **Watch all** | [The feed](video-feed.md#in-the-app): videos on many climbs, each with why it is there | "You're up to date" |
 | A video on a session card on Home | The session's videos on the card, then its climber's others | "That's all of Morgan's videos" |
+| A video on [a session's page](session-page.md), or **Play all** | That session's other videos, newest first | "That's every video from this session" |
 | The picture on another climber's log | The log's posted videos, then the climber's others | "That's all of Morgan's videos" |
 | The picture on a log in your own logbook | The log's posted videos, then its private attempts, newest first. Then the same for the next log in the list that has any | "That was the last one", after the last log |
 | The picture on your own log in the climb's player | All of your videos of that climb: log by log as listed there, then what is on no log there. Never another climb | "That was the last one" |
@@ -27,7 +28,8 @@ from climb to climb. Each page names its own climb, grade and angle.
 
 - **`openVideo({ video, list })`** takes the list and says where it is from. The player starts where `video` is in
   it. One that is not in there goes first.
-- **The list goes on by itself.** A climb's comes in one piece, 50 at most. A climber's comes a page at a time, with
+- **The list goes on by itself.** A climb's comes in one piece, 50 at most, and a
+  session's too, 100 at most. A climber's comes a page at a time, with
   the page size of the shelf or the grid, so both share one answer. The next page is asked for with two videos to
   go: one request per end.
 - **Nothing moves under the finger.** What they were given keeps its place (`grow-list.ts`). A video that is new at

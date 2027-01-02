@@ -8,6 +8,8 @@ export const VIDEO_FEED_KEY = 'climbVideoFeed';
 const ON_LOGS = 'logExtras';
 export const CREW_VIDEO_RINGS_KEY = 'crewVideoRings';
 const COUNTS = 'climbVideoCounts';
+const SESSION_DETAIL = 'sessionDetail';
+const ON_ITS_PAGE = 'page';
 
 /** `generation` is `useAuthGeneration`'s: who may watch what depends on who is asking. */
 export const climbVideosKey = (generation: number, boardName: string, climbUuid: string) =>
@@ -20,6 +22,10 @@ export const videoFeedKey = (generation: number, board: VideoFeedBoard | null) =
 
 /** The climbers they follow with new videos, for the rings on Home. */
 export const crewVideoRingsKey = (generation: number) => [CREW_VIDEO_RINGS_KEY, generation] as const;
+
+/** A session's own page. It starts as `useSessionDetail`'s key does, so a refresh of the session has this one too. */
+export const sessionPageKey = (generation: number, sessionId: string | undefined) =>
+  [SESSION_DETAIL, sessionId, ON_ITS_PAGE, generation] as const;
 
 /** What is new on a set of climbs, such as the climber's projects. */
 export const climbVideoCountsKey = (generation: number, climbs: readonly ClimbToCount[]) =>
@@ -61,11 +67,17 @@ export function refreshHostedLists(client: Pick<QueryClient, 'invalidateQueries'
 }
 
 /**
- * The same with the logs that are on screen and the session cards on Home, for when a video came, went or moved.
+ * The same with the logs and sessions that are on screen and the session cards on Home, for when a video came, went
+ * or moved.
  * Home asks for every page of its feed again, so not for a like or a link.
  */
 export function refreshVideoLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
   refreshHostedLists(client);
   void client.invalidateQueries({ queryKey: [CREW_FEED_QUERY_KEY] });
+  // Only the pages: the other answers about a session have no videos.
+  void client.invalidateQueries({
+    queryKey: [SESSION_DETAIL],
+    predicate: ({ queryKey }) => queryKey[2] === ON_ITS_PAGE,
+  });
   refreshLogExtras(client);
 }

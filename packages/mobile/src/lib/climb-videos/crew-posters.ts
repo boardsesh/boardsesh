@@ -12,6 +12,12 @@ const LINKS_LAST_MS = 60 * MINUTE;
 /** After a request that failed. Each card that comes on screen asks for its own stills. */
 const PAUSE_MS = MINUTE;
 
+/** Links that came at `receivedAt` can have run out, and the last request did not fail just now. */
+export function canRenewLinks(receivedAt: number, failedAt: number): boolean {
+  const now = Date.now();
+  return now - receivedAt >= LINKS_LAST_MS && now - failedAt >= PAUSE_MS;
+}
+
 /** The first page says when it came. The pages under it are younger, and paging leaves its time alone. */
 export type CrewFeedPage = { crewFeed: CrewFeedResult; receivedAt?: number };
 
@@ -27,14 +33,10 @@ const hasVideos = (query: Query) =>
  * load. One answer is for every still. Not for a feed without videos, and not while it is on its way already.
  */
 export function renewOldPosters(client: QueryClient): void {
-  const now = Date.now();
   const old = client
     .getQueryCache()
     .findAll({ queryKey: [CREW_FEED_QUERY_KEY], type: 'active', fetchStatus: 'idle' })
-    .find(
-      (query) =>
-        now - receivedAt(query) >= LINKS_LAST_MS && now - query.state.errorUpdatedAt >= PAUSE_MS && hasVideos(query),
-    );
+    .find((query) => canRenewLinks(receivedAt(query), query.state.errorUpdatedAt) && hasVideos(query));
   if (old) {
     void client.refetchQueries({ queryKey: old.queryKey, exact: true });
   }

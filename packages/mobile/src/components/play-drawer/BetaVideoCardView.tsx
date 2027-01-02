@@ -2,7 +2,6 @@ import type { BetaLink } from '@boardsesh/shared-schema';
 import { isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Avatar } from '../Avatar';
 import {
   VideoCardCorner,
   VideoCardFace,
@@ -21,13 +20,6 @@ export type BetaVideoCardViewProps = {
   onImageDisplayed?: () => void;
   onImageError?: () => void;
   link: BetaLink;
-  /**
-   * Crew attribution: the session participant who attached this clip. When set,
-   * the card labels the uploader (avatar + name) instead of the original poster's
-   * @handle — answering "whose beta is this" on a multi-user session shelf.
-   */
-  uploaderName?: string | null;
-  uploaderAvatarUrl?: string | null;
   size?: VideoCardSize;
   /** Whoever posted it is written under the card, so the picture keeps its bottom corner free. */
   isNamedBelow?: boolean;
@@ -39,8 +31,6 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
   onImageDisplayed,
   onImageError,
   link,
-  uploaderName,
-  uploaderAvatarUrl,
   size = 'default',
   isNamedBelow = false,
 }: BetaVideoCardViewProps) {
@@ -48,9 +38,6 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
   const platform = detectPlatform(link.link);
   const username = link.foreign_username?.trim();
   const resolveAccessibilityLabel = () => {
-    if (uploaderName) {
-      return t('mobile.betaVideos.cardLabelByUploader', { name: uploaderName });
-    }
     if (username) {
       return t('mobile.betaVideos.cardLabelWithUser', { username });
     }
@@ -73,16 +60,6 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
   const renderName = () => {
     if (isNamedBelow) {
       return null;
-    }
-    if (uploaderName) {
-      return (
-        <VideoCardName
-          size={size}
-          avatar={<Avatar uri={uploaderAvatarUrl ?? undefined} name={uploaderName} size={16} />}
-        >
-          {uploaderName}
-        </VideoCardName>
-      );
     }
     return username ? <VideoCardName size={size}>{`@${username}`}</VideoCardName> : null;
   };

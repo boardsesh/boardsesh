@@ -472,9 +472,14 @@
       "logScale": "Échelle logarithmique",
       "collapsedSummary": "Le plus de croix à {{angle}}°"
     },
+    "sessionPage": {
+      "beta": "Beta",
+      "playAll": "Tout regarder",
+      "playAllLabel": "Regarder toutes les vidéos de cette session",
+      "quotedNote": "« {{note}} »"
+    },
     "betaVideos": {
       "title": "Videos Beta",
-      "crewTitle": "Beta de ce groupe",
       "cardLabelByUploader": "Beta par {{name}}",
       "empty": "Pas encore de videos beta. Soyez le premier a partager !",
       "videoCount_one": "{{count}} video",

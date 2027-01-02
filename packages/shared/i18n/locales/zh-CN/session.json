@@ -472,9 +472,14 @@
       "logScale": "对数刻度",
       "collapsedSummary": "{{angle}}° 的完攀最多"
     },
+    "sessionPage": {
+      "beta": "Beta",
+      "playAll": "观看全部",
+      "playAllLabel": "观看这次攀爬活动的全部视频",
+      "quotedNote": "“{{note}}”"
+    },
     "betaVideos": {
       "title": "Beta 视频",
-      "crewTitle": "岩友的 Beta",
       "cardLabelByUploader": "{{name}} 的 Beta",
       "empty": "还没有 Beta 视频，来分享第一个吧！",
       "videoCount_one": "{{count}} 个视频",

@@ -35,6 +35,8 @@ export type VideoCardPicture = Pick<ImageProps, 'source' | 'cachePolicy' | 'recy
   /** Changes when there is another picture to try, after one that did not load. */
   pictureKey: string;
   onError?: () => void;
+  /** The file has more pixels than its place shows. They go before it is kept in memory, which it shares with the boards. */
+  isLargeFile?: boolean;
   /** People who only posted here never end up in a session replay. */
   isMasked?: boolean;
 };
@@ -94,6 +96,7 @@ export const VideoCardFace = memo(function VideoCardFace({
 
 function Picture({
   isMasked = false,
+  isLargeFile = false,
   pictureKey,
   onFailed,
   onError,
@@ -110,8 +113,10 @@ function Picture({
         onError?.();
       }}
       accessibilityIgnoresInvertColors
-      // It comes at the size it is shown in, so skip expo-image's resample on the main thread.
-      allowDownscaling={false}
+      // Most come at the size they are shown in, so skip expo-image's resample on the main thread. A large one is
+      // decoded small: on iOS by `enforceEarlyResizing`, because `allowDownscaling` keeps the full size in memory there.
+      allowDownscaling={isLargeFile}
+      enforceEarlyResizing={isLargeFile}
     />
   );
   return isMasked ? <PostHogMaskView style={styles.picture}>{drawn}</PostHogMaskView> : drawn;
@@ -157,15 +162,7 @@ export function VideoCardTag({
 }
 
 /** Who it is, or which climb, at the bottom. */
-export function VideoCardName({
-  size,
-  children,
-  avatar,
-}: {
-  size: VideoCardSize;
-  children: string;
-  avatar?: ReactNode;
-}) {
+export function VideoCardName({ size, children }: { size: VideoCardSize; children: string }) {
   const isCompact = size === 'compact';
   const [cutName, setCutName] = useState<string | null>(null);
   // Only the half-size card takes a second line, and only for a name that can break at a space.
@@ -176,10 +173,8 @@ export function VideoCardName({
         styles.name,
         // The half-size card has no room to spare: its name is a strip across the whole of it.
         isCompact ? styles.nameCompact : { maxWidth: LOOK[size].width - spacing[2] * 2 },
-        avatar ? styles.nameWithAvatar : null,
       ]}
     >
-      {avatar}
       <Text
         variant="caption2"
         color={iosSystemColors.white}
@@ -234,7 +229,6 @@ const styles = StyleSheet.create({
     backgroundColor: ON_A_PICTURE,
   },
   nameCompact: { start: 0, end: 0, bottom: 0, paddingHorizontal: 0, paddingVertical: 1, borderRadius: 0 },
-  nameWithAvatar: { flexDirection: 'row', alignItems: 'center', gap: spacing[1], paddingStart: 2 },
   nameText: { flexShrink: 1 },
   nameTextCompact: { textAlign: 'center' },
 });

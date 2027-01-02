@@ -10,14 +10,12 @@ import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { iosSystemColors } from '../../theme/ios-colors';
 import { spacing } from '../../theme/tokens';
-import { useVideoWords } from '../climb-videos/use-video-words';
+import { usePlayLabel } from '../climb-videos/use-play-label';
 import { VideoCardCorner, VideoCardFace, VideoCardTag } from '../climb-videos/VideoCardFace';
 import { Icon } from '../Icon';
 import { ProfileGradePill } from '../profile/ProfileGradePill';
 import { Text } from '../Text';
-import { climbLine } from '../video-compare/climb-line';
-import { clockSeconds, formatClock } from '../video-compare/format-clock';
-import { useSpokenTime } from '../video-post/use-spoken-time';
+import { formatClock } from '../video-compare/format-clock';
 import { gradeBadgeColor } from './profile-chart-colors';
 
 /** The same for one video or three and before any still is in, so a card never changes height. */
@@ -133,10 +131,8 @@ const Still = memo(function Still({
 }: StillProps) {
   const { t } = useTranslation('feed');
   const { t: tVideo } = useTranslation('video');
-  const { formatGrade } = useGradeFormat();
-  const spokenTime = useSpokenTime();
-  const words = useVideoWords()(video);
-  const { id, seconds, stage, climb } = video;
+  const playLabel = usePlayLabel();
+  const { id, seconds, stage } = video;
   // The two covers are two pictures, so each has its own place in the cache.
   const cover = largeUrl ?? video.posterUrl;
   const coverId = largeUrl ? `${id}-large` : id;
@@ -150,23 +146,7 @@ const Still = memo(function Still({
     onOpen(video);
   }, [onOpen, video]);
 
-  const say = () => {
-    const climber = video.climber?.displayName?.trim();
-    const name = climb.name ?? tVideo('card.climb');
-    if (video.isMine) {
-      return t('sessionFeedCard.playYourVideo', { climb: name });
-    }
-    return climber
-      ? t('sessionFeedCard.playVideoBy', { climber, climb: name })
-      : t('sessionFeedCard.playVideo', { climb: name });
-  };
-  const label = [
-    say(),
-    climbLine(climb, formatGrade, tVideo),
-    words?.spoken,
-    seconds === null ? null : spokenTime(clockSeconds(seconds) * 1000),
-    moreCount > 0 ? t('sessionFeedCard.moreVideos', { count: moreCount }) : null,
-  ];
+  const label = [playLabel(video), moreCount > 0 ? t('sessionFeedCard.moreVideos', { count: moreCount }) : null];
   const isLive = stage.kind === 'live';
   const hasMore = moreCount > 0;
   const opensSession = hasMore && onOpenSession !== undefined;

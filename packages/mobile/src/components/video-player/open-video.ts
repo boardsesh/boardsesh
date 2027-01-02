@@ -18,6 +18,8 @@ export type VideosFrom =
   | { kind: 'climb'; boardName: string; uuid: string; name: string | null; isMirrored?: boolean }
   /** `pageSize`: the page's own, so the player goes on with the same list. */
   | { kind: 'climber'; userId: string; pageSize?: number; restrictedProfile?: boolean }
+  /** A session's own page: everybody's videos of that session. */
+  | { kind: 'session'; sessionId: string }
   /** Fresh beta on Home: videos on many climbs. */
   | { kind: 'feed'; feed: StartedFeed };
 

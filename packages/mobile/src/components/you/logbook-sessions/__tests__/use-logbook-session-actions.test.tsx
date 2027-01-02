@@ -21,7 +21,7 @@ vi.mock('../../../../lib/share-prewarm', () => ({
 vi.mock('../../../../lib/routing/session-detail-href', () => ({
   sessionDetailHref: (sessionId: string) => ({ pathname: '/(tabs)/you/session/[sessionId]', params: { sessionId } }),
 }));
-vi.mock('../../../../lib/graphql/hooks/use-session-detail', () => ({ useSessionDetail: () => ({ data: undefined }) }));
+vi.mock('../../../../lib/graphql/hooks/use-session-page', () => ({ useSessionPage: () => ({ data: undefined }) }));
 vi.mock('../../../../providers/queue-provider', () => ({ useQueueSessionId: () => queue }));
 vi.mock('../../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
 vi.mock('../../../session/SessionEditSheet', () => ({ SessionEditSheet: () => null }));

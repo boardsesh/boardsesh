@@ -1,7 +1,6 @@
 // Collapse state for the beta-video shelves. Every surface that renders a row
-// of `BetaVideoCard`s — the play-drawer section, "Beta from this crew" on
-// session detail, and the profile shelf — shares this one key, so
-// folding the row away in one place folds it everywhere (issue #4229).
+// of `BetaVideoCard`s — the play-drawer section and the profile shelf —
+// shares this one key, so folding the row away in one place folds it everywhere (issue #4229).
 //
 // Backed by the existing `section-expand-store` map rather than a store of its
 // own: that store is already a single `Record<string, boolean>` behind one

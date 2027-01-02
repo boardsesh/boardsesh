@@ -87,6 +87,7 @@ vi.mock('../../create-climb/use-player-dismiss-and-wait', () => ({
 }));
 vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-app')).modules.betaVideos);
 vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
+vi.mock('../../../lib/graphql/hooks/use-session-page', () => import('./fake-session'));
 vi.mock('../EndPage', () => ({ ClimbEnd: () => null, ClimberEnd: () => null }));
 vi.mock('../../video-comments/use-video-comments', () => ({ useVideoComments: () => ({ button: null, open: null }) }));
 vi.mock('../FeedVideos', () => ({ FeedVideos: () => null }));

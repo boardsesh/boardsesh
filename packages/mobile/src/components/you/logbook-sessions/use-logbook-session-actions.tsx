@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useTranslation } from 'react-i18next';
 import { track } from '../../../lib/analytics';
 import { WEB_BASE_URL } from '../../../lib/env';
-import { useSessionDetail } from '../../../lib/graphql/hooks/use-session-detail';
+import { useSessionPage } from '../../../lib/graphql/hooks/use-session-page';
 import { sessionDetailHref } from '../../../lib/routing/session-detail-href';
 import { useHighlightShare } from '../../../hooks/use-highlight-share';
 import { useShortShareLink } from '../../../hooks/use-short-share-link';
@@ -183,7 +183,7 @@ function LogbookSessionEditHost({
 }) {
   const { t } = useTranslation('session');
   const { showToast } = useToast();
-  const { data: session, isError } = useSessionDetail(sessionId);
+  const { data: session, isError } = useSessionPage(sessionId);
   // Offline or a server error: say so and let go, so the menu tap never does nothing.
   useEffect(() => {
     if (isError && !session) {

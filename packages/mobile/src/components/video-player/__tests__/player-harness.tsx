@@ -107,6 +107,7 @@ vi.mock('../../AppMenu', async () => (await import('./fake-sheets')).sheets.AppM
 vi.mock('../../ChromeIconButton', async () => (await import('./fake-app')).modules.chrome);
 vi.mock('../../climb-videos/use-beta-videos', async () => (await import('./fake-app')).modules.betaVideos);
 vi.mock('../../climb-videos/use-hosted-of-climber', async () => (await import('./fake-app')).modules.hostedOfClimber);
+vi.mock('../../../lib/graphql/hooks/use-session-page', () => import('./fake-session'));
 vi.mock('../../link-reports/LinkReportHost', async () => (await import('./fake-app')).modules.linkReports);
 vi.mock('../../play-drawer/open-beta-link', async () => (await import('./fake-app')).modules.openLink);
 vi.mock('../../play-drawer/BetaVideoCardView', async () => (await import('./fake-app')).modules.linkCard);

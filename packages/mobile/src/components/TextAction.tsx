@@ -1,5 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Text, type TextVariant } from './Text';
+import { Icon } from './Icon';
+import type { IconName } from './icon-map';
 import { NavigationChevron } from './NavigationChevron';
 import { PressableSurface } from './PressableSurface';
 import { useTheme } from '../providers/theme-provider';
@@ -12,6 +14,8 @@ export type TextActionProps = {
   onPress: () => void;
   /** Defaults to `label`. Set it when the label alone is ambiguous ("See all" what?). */
   accessibilityLabel?: string;
+  /** Before the label, for an action that isn't just more of the same ("Play all"). */
+  icon?: IconName;
   /** A trailing chevron, for an action that opens more of the same ("See all"). Liquid Glass only. */
   chevron?: boolean;
   /**
@@ -146,6 +150,7 @@ export function TextAction({
   label,
   onPress,
   accessibilityLabel,
+  icon,
   chevron = false,
   reach = 'even',
   maxFontSizeMultiplier = 0,
@@ -169,6 +174,11 @@ export function TextAction({
         style={[styles.action, look.hitAreas[reach]]}
         testID={testID}
       >
+        {icon ? (
+          <View style={styles.icon}>
+            <Icon name={icon} size={13} color={systemColors.accent} />
+          </View>
+        ) : null}
         <Text
           variant={look.textVariant}
           emphasized={look.emphasized}
@@ -191,6 +201,7 @@ const styles = StyleSheet.create({
   },
   wrappingSlot: { flexShrink: 1, maxWidth: '100%' },
   wrappingLabel: { flexShrink: 1 },
+  icon: { marginEnd: 4 },
   action: {
     flexDirection: 'row',
     alignItems: 'center',
