@@ -9,6 +9,8 @@
 //     right away: the climber came for their board, not for a second question.
 //   - Location switched off stops both ways, so that is said first, and read
 //     again after a list that heard nothing.
+//   - Leaving the picker ends a pick under way: Android 12 may open its list
+//     20 s after the tap, over whatever the climber is doing by then.
 //   - Coming back to the app reads everything again: the climber may have been
 //     to Settings.
 
@@ -25,7 +27,8 @@ export type ScanAccessInput = {
   block: AndroidScanBlock;
   /** Open Android's list without waiting for a tap. */
   opensSystemList?: boolean;
-  onPicked: (device: DiscoveredDevice) => void;
+  /** False when this picker can't do anything with that device, which the panel then says. */
+  onPicked: (device: DiscoveredDevice) => boolean | void;
   /** Scanning is allowed now. */
   onAccess: () => void;
 };
@@ -35,7 +38,9 @@ export type ScanAccess = {
   /** Which system screen is up, so its button spins. */
   busy: 'location' | 'system_list' | null;
   /** How Android's list last ended, when that needs words. */
-  listOutcome: 'none_found' | 'failed' | null;
+  listOutcome: 'none_found' | 'failed' | 'unknown_device' | null;
+  /** They said no, or Android no longer asks: Settings is the other way to allow it. */
+  locationRefused: boolean;
   /** False on a phone without Android's list: allowing location is the only way there. */
   hasSystemList: boolean;
   allowLocation: () => void;
@@ -43,7 +48,7 @@ export type ScanAccess = {
   openSystemList: () => void;
 };
 
-type ScanAccessState = Pick<ScanAccess, 'block' | 'busy' | 'listOutcome'>;
+type ScanAccessState = Pick<ScanAccess, 'block' | 'busy' | 'listOutcome' | 'locationRefused'>;
 
 /** `input` null: this picker scans as usual, and nothing here runs. A new object is a new start. */
 export function useScanAccess(input: ScanAccessInput | null): ScanAccess | null {
@@ -51,10 +56,12 @@ export function useScanAccess(input: ScanAccessInput | null): ScanAccess | null 
     block: input?.block ?? 'location_permission',
     busy: null,
     listOutcome: null,
+    locationRefused: false,
   });
   // Answers from the system can land after the picker closed or moved on.
   const inputRef = useRef(input);
   const busyRef = useRef(false);
+  const systemListRef = useRef<AbortController | null>(null);
 
   const settle = useCallback((patch: Partial<ScanAccessState>) => {
     busyRef.current = false;
@@ -91,13 +98,14 @@ export function useScanAccess(input: ScanAccessInput | null): ScanAccess | null 
     if (!asked) {
       return;
     }
-    void pickFromSystemList(asked.target).then((result) => {
+    const systemList = new AbortController();
+    systemListRef.current = systemList;
+    void pickFromSystemList(asked.target, systemList.signal).then((result) => {
       if (inputRef.current !== asked) {
         return;
       }
       if (result.status === 'picked') {
-        settle({});
-        asked.onPicked(result.device);
+        settle({ listOutcome: asked.onPicked(result.device) === false ? 'unknown_device' : null });
         return;
       }
       void recheck(asked, { listOutcome: result.status === 'cancelled' ? null : result.status });
@@ -112,6 +120,9 @@ export function useScanAccess(input: ScanAccessInput | null): ScanAccess | null 
     void requestPreciseAndroidLocation().then(async (precise) => {
       if (inputRef.current !== asked) {
         return;
+      }
+      if (!precise) {
+        setState((current) => ({ ...current, locationRefused: true }));
       }
       if (!precise && canPickFromSystemList()) {
         busyRef.current = false;
@@ -136,7 +147,7 @@ export function useScanAccess(input: ScanAccessInput | null): ScanAccess | null 
     if (!input) {
       return;
     }
-    setState({ block: input.block, busy: null, listOutcome: null });
+    setState({ block: input.block, busy: null, listOutcome: null, locationRefused: false });
     if (input.opensSystemList && input.block !== 'location_off' && canPickFromSystemList()) {
       openSystemList();
     }
@@ -147,6 +158,7 @@ export function useScanAccess(input: ScanAccessInput | null): ScanAccess | null 
     });
     return () => {
       inputRef.current = null;
+      systemListRef.current?.abort();
       subscription.remove();
     };
   }, [input, openSystemList, recheck]);

@@ -577,6 +577,7 @@
       "locationOffBody": "Android no encuentra dispositivos Bluetooth con la ubicación desactivada, ni siquiera en su propia lista. Actívala para ver qué hay cerca.",
       "noneFound": "La lista de Android no encontró nada cerca. Comprueba que esté encendido, acércate e inténtalo de nuevo.",
       "listFailed": "La lista de Android no se abrió. Inténtalo de nuevo o permite la ubicación para buscar aquí.",
+      "unknownDevice": "Ese dispositivo no dice qué plafón es. Elige primero tu plafón y luego conéctate: el dispositivo aparecerá en la lista.",
       "locationOnlyBody": "Android solo deja que una app busque dispositivos Bluetooth si permites la ubicación precisa. Este teléfono no tiene una lista propia donde elegir."
     },
     "cancel": "Cancelar",

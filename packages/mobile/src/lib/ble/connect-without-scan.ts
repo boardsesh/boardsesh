@@ -6,8 +6,24 @@
 import { readAndroidScanBlock, type AndroidScanBlock } from './android-scan-access';
 import type { SystemListTarget } from './android-system-list';
 import { getBleManager } from './ble-manager';
+import type { ConnectLimits } from './board-link-connector';
+import { recentSystemListPick } from './recent-system-list-pick';
 import { openScanAccessSession } from './scan-access-session';
 import type { DiscoveredDevice } from './types';
+
+/**
+ * How long a remembered address gets before Android's list opens, with no
+ * retry. It may be dead: Android connects to a bare address as a public one
+ * unless it has heard the box since Bluetooth came on, so a box with a random
+ * address never answers after a reboot.
+ *
+ * Six seconds, not four. Of 2,492 Android reconnects that worked over 60 days,
+ * 91% took 6 s or less from the start of the scan to connected, MTU, discovery
+ * and the first climb included, and 79% took 4 s or less. The connect alone was
+ * never measured, but it is only part of that. Cutting a slow one off costs the climber a
+ * pick; two more seconds on a dead address costs only those.
+ */
+export const KNOWN_ADDRESS_LIMITS: ConnectLimits = { budgetMs: 6_000, retries: false };
 
 /** A box this connect may go to without hearing it first. */
 export type ScanlessDevice = { deviceId: string; name?: string };
@@ -23,7 +39,8 @@ export type ConnectWithoutScanInput<Link> = {
   inBackground: boolean;
   /** The remembered box this connect is for, if this phone knows its address. */
   findKnown: () => Promise<ScanlessDevice | null>;
-  connectKnown: (deviceId: string) => Promise<Link>;
+  /** `limits` only when Android's list follows; from the notification nothing does, so that gets the full time. */
+  connectKnown: (deviceId: string, limits?: ConnectLimits) => Promise<Link>;
   onConnected: (device: ScanlessDevice, link: Link) => void;
   /**
    * The remembered box is unknown or did not answer, so the climber has to
@@ -53,6 +70,11 @@ export type PickWithoutScanInput = Pick<ConnectWithoutScanInput<unknown>, 'targe
 /** Put the ways to find a board without a scan in the open picker. Returns how to take them away. */
 export function pickWithoutScan({ addDevice, startScan, ...session }: PickWithoutScanInput): () => void {
   let ended = false;
+  // The box they just picked for the board picker: one tap away, not a second trip through Android's list.
+  const recentPick = recentSystemListPick(session.target);
+  if (recentPick) {
+    addDevice(recentPick);
+  }
   const close = openScanAccessSession({
     ...session,
     onPicked: (device) => {
@@ -117,7 +139,7 @@ export function connectWithoutScan<Link>({
     connectingTo = known.deviceId;
     let link: Link;
     try {
-      link = await connectKnown(known.deviceId);
+      link = await connectKnown(known.deviceId, inBackground ? undefined : KNOWN_ADDRESS_LIMITS);
     } catch {
       connectingTo = null;
       if (!ended) {

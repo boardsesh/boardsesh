@@ -91,11 +91,60 @@ describe('a board this phone knows', () => {
     });
   });
 
-  it('connects a board remembered by its Bluetooth id, as boxes without a serial are', async () => {
-    const { adapter } = adapterWith();
+  it('connects a MoonBoard remembered only by its Bluetooth id: its name decides nothing', async () => {
+    const { adapter } = adapterWith({ boardName: 'moonboard' });
     await adapter.requestAndConnect(undefined, 'AA:BB:CC:DD:EE:02');
     expect(manager.connectToDevice.mock.calls[0]?.[0]).toBe('AA:BB:CC:DD:EE:02');
     expect(manager.startDeviceScan).not.toHaveBeenCalled();
+  });
+
+  it('asks for a serial-less box whose name it never kept: the name carries the LED encoding', async () => {
+    const { adapter, record } = adapterWith();
+    const connecting = adapter.requestAndConnect(undefined, 'AA:BB:CC:DD:EE:02');
+    const ended = expect(connecting).rejects.toThrow('cancelled');
+    await vi.waitFor(() => expect(readScanAccessSession()).toMatchObject({ opensSystemList: false }));
+    expect(manager.connectToDevice).not.toHaveBeenCalled();
+    record.cancel(new Error('Device selection cancelled'));
+    await ended;
+  });
+
+  it('connects a serial-less box by its id under the name it was heard with', async () => {
+    phone.known = [{ ...KILTER, deviceId: 'AA:BB:CC:DD:EE:02', name: 'Kilter Board' }];
+    const { adapter } = adapterWith();
+    const connection = await adapter.requestAndConnect(undefined, 'AA:BB:CC:DD:EE:02');
+    expect(connection.deviceName).toBe('Kilter Board');
+  });
+
+  it('gives a silent address 6 seconds and no retry, then opens Android’s list', async () => {
+    vi.useFakeTimers();
+    phone.known = [KILTER];
+    const { adapter, record } = adapterWith({ enableAndroidConnectRetry: true });
+    manager.connectToDevice.mockReturnValueOnce(new Promise(() => {}));
+    const connecting = adapter.requestAndConnect(SERIAL);
+    const ended = expect(connecting).rejects.toThrow('cancelled');
+    await vi.advanceTimersByTimeAsync(5_900);
+    expect(readScanAccessSession()).toBeNull();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(readScanAccessSession()).toMatchObject({ opensSystemList: true });
+    expect(manager.connectToDevice).toHaveBeenCalledOnce();
+    expect(manager.cancelDeviceConnection).toHaveBeenCalledWith(KILTER.deviceId);
+    record.cancel(new Error('Device selection cancelled'));
+    await ended;
+    vi.useRealTimers();
+  });
+
+  it('keeps a slow board that answers after 5 seconds', async () => {
+    vi.useFakeTimers();
+    phone.known = [KILTER];
+    const { adapter } = adapterWith();
+    const { connectedDevice } = prepareSelectedDevice(manager, KILTER.deviceId);
+    manager.connectToDevice.mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve(connectedDevice), 5_000)),
+    );
+    const connecting = adapter.requestAndConnect(SERIAL);
+    await vi.advanceTimersByTimeAsync(5_100);
+    expect((await connecting).deviceId).toBe(KILTER.deviceId);
+    vi.useRealTimers();
   });
 
   it("opens Android's list when it does not answer, and connects the climber's pick", async () => {

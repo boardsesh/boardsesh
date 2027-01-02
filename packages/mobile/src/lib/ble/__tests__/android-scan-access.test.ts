@@ -5,6 +5,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const phone = vi.hoisted(() => ({
   os: 'android' as string,
+  version: 31,
+  installed: true,
   neverForLocation: false as boolean | null,
   transport: undefined as object | undefined,
   locationOn: true as boolean | null,
@@ -16,6 +18,9 @@ vi.mock('react-native', () => ({
     get OS() {
       return phone.os;
     },
+    get Version() {
+      return phone.version;
+    },
   },
   PermissionsAndroid: {
     PERMISSIONS: { ACCESS_FINE_LOCATION: 'fine', ACCESS_COARSE_LOCATION: 'coarse' },
@@ -25,6 +30,7 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('../../../../modules/companion-pairing/src/index', () => ({
+  isCompanionPairingInstalled: () => phone.installed,
   isScanNeverForLocation: () => phone.neverForLocation,
 }));
 vi.mock('../transport-runtime', () => ({ bluetoothTransport: () => phone.transport }));
@@ -34,6 +40,8 @@ import { androidScanNeedsLocation, readAndroidScanBlock, requestPreciseAndroidLo
 
 beforeEach(() => {
   phone.os = 'android';
+  phone.version = 31;
+  phone.installed = true;
   phone.neverForLocation = false;
   phone.transport = undefined;
   phone.locationOn = true;
@@ -45,8 +53,18 @@ describe('a phone that scans as it always has', () => {
   it.each([
     { name: 'a build that still promises neverForLocation', change: () => (phone.neverForLocation = true) },
     {
-      name: 'a binary without the module, Android 11, or a failed read',
-      change: () => (phone.neverForLocation = null),
+      name: 'a binary without the module',
+      change: () => {
+        phone.neverForLocation = null;
+        phone.installed = false;
+      },
+    },
+    {
+      name: 'Android 11, which has no such promise',
+      change: () => {
+        phone.neverForLocation = null;
+        phone.version = 30;
+      },
     },
     { name: 'iOS', change: () => (phone.os = 'ios') },
     { name: 'the browser app', change: () => (phone.os = 'web') },
@@ -68,6 +86,12 @@ describe('a build whose scans need location', () => {
     expect(androidScanNeedsLocation()).toBe(true);
     expect(await readAndroidScanBlock()).toBeNull();
     expect(phone.check).toHaveBeenCalledExactlyOnceWith('fine');
+  });
+
+  it('counts a promise it cannot read as none: the module only ships without it', async () => {
+    phone.neverForLocation = null;
+    phone.check.mockResolvedValue(false);
+    expect(await readAndroidScanBlock()).toBe('location_permission');
   });
 
   it('waits for the permission', async () => {

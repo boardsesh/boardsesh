@@ -577,6 +577,7 @@
       "locationOffBody": "Android ne trouve aucun appareil Bluetooth tant que la localisation est désactivée, même dans sa propre liste. Activez-la pour voir ce qui est à proximité.",
       "noneFound": "La liste d'Android n'a rien trouvé à proximité. Vérifiez que l'appareil est allumé, approchez-vous et réessayez.",
       "listFailed": "La liste d'Android ne s'est pas ouverte. Réessayez, ou autorisez la localisation pour chercher ici.",
+      "unknownDevice": "Cet appareil n'indique pas de quelle board il s'agit. Choisissez d'abord votre board, puis connectez-vous : l'appareil sera dans la liste.",
       "locationOnlyBody": "Android ne laisse une app chercher des appareils Bluetooth que si vous autorisez la position exacte. Ce téléphone n'a pas de liste à lui où choisir."
     },
     "cancel": "Annuler",

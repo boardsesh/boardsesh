@@ -171,14 +171,23 @@ three ways to a board (`lib/ble/android-scan-access.ts`):
 1. Precise location allowed and Location on: scan, as everywhere else.
 2. Not allowed to scan, but this phone connected to the board before: connect to
    its address with no scan (`known-device-addresses-store.ts`, recorded on every
-   Android connect, cleared on sign-out). A box that doesn't answer, or changed
-   its address, opens the third way without another tap.
+   Android connect, cleared on sign-out). A box that doesn't answer in 6 s, or
+   changed its address, opens the third way without another tap. The bulb in the
+   notification has no third way, so there the address gets the usual 12 s. A
+   serial-less box whose name was never kept skips this: the name carries the LED
+   encoding. MoonBoards don't need one.
 3. Otherwise the picker says why Android wants location and offers Allow location
    or Android's own device list (`modules/companion-pairing`, over
    `CompanionDeviceManager`). The system scans for that list, so it needs no
    location permission, but it does need Location switched on. Saying no to
    location, or allowing only the approximate one, opens the list. A pick there
    joins the picker and counts as a tap on its row, wrong-board check included.
+   A pick in the board picker's In range slot only says which board the climber is
+   at, so for 10 minutes the next connect lists that box
+   (`recent-system-list-pick.ts`) and a tap there connects it. Closing the picker
+   calls off a list Android has yet to open (up to 20 s on Android 12). Each pick
+   leaves a companion device on the phone; the next pick removes all but the
+   boxes the app remembers.
 
 Nothing asks for location before a tap, and no scan that starts by itself runs
 while Android wants it (`SilentScanPermission` `needs_location`). The bulb in the
@@ -190,7 +199,8 @@ ask. The bug report's list of nearby advertisements stays empty.
 
 Which build is running comes from `isScanNeverForLocation()`, a native read of
 the installed app's manifest. It is null on iOS, on Android 11 and older, and in
-a binary without the module, and those scan as they always have.
+a binary without the module, and those scan as they always have. On Android 12
+and newer with the module, a read that fails counts as needing location.
 
 **Bluetooth off or not allowed in the picker.** Over 60 days 333 climbers reached
 the picker with the radio off and 67 with the permission blocked, so the off line

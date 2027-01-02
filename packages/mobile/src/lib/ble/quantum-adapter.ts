@@ -19,7 +19,7 @@ import { androidScanNeedsLocation, readAndroidScanBlock, type AndroidScanBlock }
 import { getBleManager } from './ble-manager';
 import { pickWithoutScan, type ScanlessDevice } from './connect-without-scan';
 import { rememberDeviceAddress } from './known-device-addresses-store';
-import { findKnownQuantumController, sameSerial } from './quantum-known-controller';
+import { findKnownQuantumController, quantumConnectBudgetMs, sameSerial } from './quantum-known-controller';
 import { discoverQuantumCharacteristics, type QuantumCharacteristics } from './quantum-characteristics';
 import {
   claimQuantumPhysicalOwnership,
@@ -42,7 +42,6 @@ import {
   type QuantumDisconnectInfo,
 } from './quantum-transport';
 
-const CONNECTION_TIMEOUT_MS = 12_000;
 const GATT_OPERATION_TIMEOUT_MS = 5_000;
 const CONNECTION_SETUP_OPERATION_TIMEOUT_MS = 5_000;
 const GATT_CANCELLATION_TIMEOUT_MS = 1_000;
@@ -322,6 +321,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
       }
     };
     this.pendingConnectionDeviceId = selectedDeviceId;
+    const connectBudgetMs = quantumConnectBudgetMs(Boolean(route?.known));
     let connectionTimeoutId: ReturnType<typeof setTimeout> | undefined;
     let connected: Device;
     try {
@@ -333,7 +333,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
           connectionTimeoutId = setTimeout(() => {
             void cancelSelectedDevice();
             reject(new Error('Quantum controller connection timed out'));
-          }, CONNECTION_TIMEOUT_MS);
+          }, connectBudgetMs);
         }),
       ]).finally(() => {
         if (connectionTimeoutId) {

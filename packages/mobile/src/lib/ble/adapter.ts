@@ -141,7 +141,9 @@ export class RNBleAdapter implements BluetoothAdapter {
     const known = await findKnownDeviceAddress('board', (address) =>
       matchesRememberedController(address, this.options?.boardName, targetSerial, targetDeviceId),
     );
-    return known ?? (targetDeviceId ? { deviceId: targetDeviceId } : null);
+    // The name carries the LED encoding, and decides whether the box is remembered. A MoonBoard's says neither.
+    const nameless = targetDeviceId && this.options?.boardName === 'moonboard' ? { deviceId: targetDeviceId } : null;
+    return known?.name ? known : nameless;
   }
 
   async isAvailable(): Promise<boolean> {
@@ -340,7 +342,7 @@ export class RNBleAdapter implements BluetoothAdapter {
           target: 'board',
           inBackground: backgroundConnect,
           findKnown: () => this.findKnownBoard(targetSerial, targetDeviceId),
-          connectKnown: (deviceId) => this.connector.connect(deviceId, Promise.resolve()),
+          connectKnown: (deviceId, limits) => this.connector.connect(deviceId, Promise.resolve(), limits),
           onConnected: (device, link) => {
             knownLink = link;
             autoSelecting = false;

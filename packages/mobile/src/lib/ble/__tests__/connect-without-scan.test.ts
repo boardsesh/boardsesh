@@ -13,7 +13,15 @@ vi.mock('../ble-manager', () => ({
   getBleManager: () => ({ cancelDeviceConnection: phone.cancelDeviceConnection }),
 }));
 
-import { connectWithoutScan, type ConnectWithoutScanInput, type ScanlessDevice } from '../connect-without-scan';
+const recent = vi.hoisted(() => ({ pick: null as null | { deviceId: string; rssi: number } }));
+vi.mock('../recent-system-list-pick', () => ({ recentSystemListPick: () => recent.pick }));
+
+import {
+  KNOWN_ADDRESS_LIMITS,
+  connectWithoutScan,
+  type ConnectWithoutScanInput,
+  type ScanlessDevice,
+} from '../connect-without-scan';
 import { readScanAccessSession } from '../scan-access-session';
 
 const KNOWN: ScanlessDevice = { deviceId: 'AA:01', name: 'Kilter Board#K1@3' };
@@ -41,6 +49,7 @@ beforeEach(() => {
   ends.forEach((end) => end());
   ends = [];
   phone.block = null;
+  recent.pick = null;
   phone.cancelDeviceConnection.mockClear();
 });
 function run(input?: Partial<ConnectWithoutScanInput<string>>) {
@@ -63,6 +72,8 @@ describe('a phone that may scan', () => {
     await settle();
     expect(attempt.onConnected).toHaveBeenCalledExactlyOnceWith(KNOWN, 'link');
     expect(attempt.startScan).not.toHaveBeenCalled();
+    // Nothing follows it there, so it gets the time any connect gets.
+    expect(attempt.connectKnown).toHaveBeenCalledExactlyOnceWith('AA:01', undefined);
   });
 
   it('scans from the notification when it knows no address', async () => {
@@ -80,7 +91,7 @@ describe('a phone that may not scan', () => {
   it('connects to a known board without a scan or a picker', async () => {
     const attempt = run({ findKnown: vi.fn(async () => KNOWN) });
     await settle();
-    expect(attempt.connectKnown).toHaveBeenCalledExactlyOnceWith('AA:01');
+    expect(attempt.connectKnown).toHaveBeenCalledExactlyOnceWith('AA:01', KNOWN_ADDRESS_LIMITS);
     expect(attempt.onConnected).toHaveBeenCalledExactlyOnceWith(KNOWN, 'link');
     expect(attempt.showPicker).not.toHaveBeenCalled();
     expect(attempt.startScan).not.toHaveBeenCalled();
@@ -104,6 +115,15 @@ describe('a phone that may not scan', () => {
     await settle();
     expect(attempt.connectKnown).not.toHaveBeenCalled();
     expect(readScanAccessSession()).toMatchObject({ target: 'board', opensSystemList: false });
+  });
+
+  it('lists the box they just picked for the board picker, and connects to nothing', async () => {
+    recent.pick = { deviceId: 'AA:03', rssi: -50 };
+    const attempt = run();
+    await settle();
+    expect(attempt.addDevice).toHaveBeenCalledExactlyOnceWith(recent.pick);
+    expect(attempt.connectKnown).not.toHaveBeenCalled();
+    expect(readScanAccessSession()).toMatchObject({ opensSystemList: false });
   });
 
   it("puts a pick from Android's list into the picker, which still has to choose it", async () => {

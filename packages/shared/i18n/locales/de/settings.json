@@ -577,6 +577,7 @@
       "locationOffBody": "Android findet keine Bluetooth-Geräte, solange der Standort ausgeschaltet ist, auch nicht in der eigenen Liste. Schalte ihn ein, um zu sehen, was in der Nähe ist.",
       "noneFound": "Die Android-Liste hat nichts in der Nähe gefunden. Schau, ob der Strom an ist, geh nah ran und versuch es nochmal.",
       "listFailed": "Die Android-Liste ging nicht auf. Versuch es nochmal oder erlaube den Standort, um hier zu suchen.",
+      "unknownDevice": "Dieses Gerät sagt nicht, welches Board es ist. Wähle zuerst dein Board und verbinde dich dann: Das Gerät steht dort in der Liste.",
       "locationOnlyBody": "Android lässt eine App nur nach Bluetooth-Geräten suchen, wenn du ihr den genauen Standort erlaubst. Dieses Handy hat keine eigene Geräteliste zum Auswählen."
     },
     "cancel": "Abbrechen",

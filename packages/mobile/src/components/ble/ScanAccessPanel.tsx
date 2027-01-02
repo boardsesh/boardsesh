@@ -36,6 +36,9 @@ export function ScanAccessPanel({ access, align = 'center' }: { access: ScanAcce
     if (access.listOutcome === 'failed') {
       return t('ble.scanAccess.listFailed');
     }
+    if (access.listOutcome === 'unknown_device') {
+      return t('ble.scanAccess.unknownDevice');
+    }
     return t('ble.scanAccess.body');
   };
 
@@ -74,10 +77,11 @@ export function ScanAccessPanel({ access, align = 'center' }: { access: ScanAcce
               loading={access.busy === 'system_list'}
               disabled={access.busy === 'location'}
             />
-          ) : (
-            // Android stops showing its question after a second no.
+          ) : null}
+          {/* Android stops showing its question after a second no. */}
+          {access.locationRefused || !access.hasSystemList ? (
             <Button title={t('ble.openSettings')} onPress={handleOpenSettings} variant="text" size="medium" />
-          )}
+          ) : null}
         </View>
       )}
     </View>

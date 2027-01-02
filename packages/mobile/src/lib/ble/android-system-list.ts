@@ -6,7 +6,9 @@
 import { AURORA_ADVERTISED_SERVICE_UUID, REDBEARLAB_SERVICE_UUID, UART_SERVICE_UUID } from '@boardsesh/ble-protocol';
 import { AURORA_BOARDS } from '@boardsesh/ble-protocol/aurora';
 import { WLED_BLE_SERVICE_UUID } from '@boardsesh/wled-ble-protocol';
-import { isSystemPickerAvailable, pickDevice } from '../../../modules/companion-pairing/src/index';
+import { forgetPicksExcept, isSystemPickerAvailable, pickDevice } from '../../../modules/companion-pairing/src/index';
+import { knownDeviceIds } from './known-device-addresses-store';
+import { noteSystemListPick } from './recent-system-list-pick';
 import type { DiscoveredDevice } from './types';
 
 /** What the climber is looking for, which decides what Android's list shows. */
@@ -46,19 +48,31 @@ export function canPickFromSystemList(): boolean {
   return isSystemPickerAvailable();
 }
 
+/**
+ * Each pick adds a companion device on the phone. Keep only the boxes this app
+ * remembers and the new one, so the list can't grow with every visit. A box
+ * that is connected is always remembered.
+ */
+async function forgetOldPicks(pickedDeviceId: string): Promise<void> {
+  const remembered = await knownDeviceIds();
+  if (remembered) {
+    await forgetPicksExcept([pickedDeviceId, ...remembered]);
+  }
+}
+
 /** Let the climber pick from Android's own list. Needs no location permission. Never rejects. */
-export async function pickFromSystemList(target: SystemListTarget): Promise<SystemListResult> {
-  const answer = await pickDevice({ ...SYSTEM_LIST_FILTERS[target], timeoutMs: SYSTEM_LIST_TIMEOUT_MS });
+export async function pickFromSystemList(target: SystemListTarget, signal?: AbortSignal): Promise<SystemListResult> {
+  const answer = await pickDevice({ ...SYSTEM_LIST_FILTERS[target], timeoutMs: SYSTEM_LIST_TIMEOUT_MS, signal });
   if (answer.status !== 'picked') {
     return answer;
   }
-  return {
-    status: 'picked',
-    device: {
-      deviceId: answer.deviceId,
-      ...(answer.name ? { name: answer.name } : {}),
-      // Android 14's association carries no signal strength: as weak as it gets.
-      rssi: answer.rssi ?? -100,
-    },
+  const device: DiscoveredDevice = {
+    deviceId: answer.deviceId,
+    ...(answer.name ? { name: answer.name } : {}),
+    // Android 14's association carries no signal strength: as weak as it gets.
+    rssi: answer.rssi ?? -100,
   };
+  noteSystemListPick(target, device);
+  void forgetOldPicks(answer.deviceId);
+  return { status: 'picked', device };
 }

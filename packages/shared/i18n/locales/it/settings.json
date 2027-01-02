@@ -577,6 +577,7 @@
       "locationOffBody": "Android non trova dispositivi Bluetooth finché la posizione è disattivata, nemmeno nel suo elenco. Attivala per vedere cosa c'è vicino.",
       "noneFound": "L'elenco di Android non ha trovato nulla nelle vicinanze. Controlla che sia acceso, avvicinati e riprova.",
       "listFailed": "L'elenco di Android non si è aperto. Riprova, oppure consenti la posizione per cercare qui.",
+      "unknownDevice": "Questo dispositivo non dice quale pannello è. Scegli prima il tuo pannello, poi connettiti: il dispositivo sarà nell'elenco.",
       "locationOnlyBody": "Android lascia cercare dispositivi Bluetooth a un'app solo se le consenti la posizione esatta. Questo telefono non ha un suo elenco da cui scegliere."
     },
     "cancel": "Annulla",

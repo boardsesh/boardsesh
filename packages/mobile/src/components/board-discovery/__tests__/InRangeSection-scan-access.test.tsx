@@ -55,6 +55,7 @@ function open(over: Partial<ScanAccess> = {}): ScanAccess {
     block: 'location_permission',
     busy: null,
     listOutcome: null,
+    locationRefused: false,
     hasSystemList: true,
     allowLocation: vi.fn(),
     turnOnLocation: vi.fn(),
@@ -108,9 +109,15 @@ describe('the picker when Android won’t let it scan', () => {
     expect(buttons()).toEqual([copy.locationHintGrant, copy.openSettings]);
   });
 
+  it('adds Settings after a no: Android may have stopped asking', () => {
+    open({ locationRefused: true });
+    expect(buttons()).toEqual([copy.locationHintGrant, copy.scanAccess.useSystemList, copy.openSettings]);
+  });
+
   it.each([
     { listOutcome: 'none_found', body: copy.scanAccess.noneFound },
     { listOutcome: 'failed', body: copy.scanAccess.listFailed },
+    { listOutcome: 'unknown_device', body: copy.scanAccess.unknownDevice },
   ] as const)('says how Android’s list ended: $listOutcome', ({ listOutcome, body }) => {
     open({ listOutcome });
     expect(screen.getByText(body)).toBeTruthy();

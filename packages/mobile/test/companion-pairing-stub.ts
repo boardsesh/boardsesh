@@ -7,5 +7,8 @@ import type { PickDeviceOptions, PickDeviceResult } from '../modules/companion-p
 export type { PickDeviceOptions, PickDeviceResult, PickedDevice } from '../modules/companion-pairing/src';
 
 export const isScanNeverForLocation = (): boolean | null => null;
+export const isCompanionPairingInstalled = (): boolean => false;
+export const cancelPick = (): void => {};
+export const forgetPicksExcept = async (_deviceIds: string[]): Promise<void> => {};
 export const isSystemPickerAvailable = (): boolean => false;
 export const pickDevice = async (_options: PickDeviceOptions): Promise<PickDeviceResult> => ({ status: 'failed' });

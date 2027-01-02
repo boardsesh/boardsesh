@@ -122,6 +122,11 @@ export function findKnownDeviceAddress(
   );
 }
 
+/** Every remembered address, or null when they can't be read. Never rejects. */
+export function knownDeviceIds(): Promise<string[] | null> {
+  return enqueue(async () => (await readAddresses()).map(({ deviceId }) => deviceId), null);
+}
+
 /** Forget every box, or only those of one kind. Never rejects. */
 export function clearKnownDeviceAddresses(kind?: SystemListTarget): Promise<void> {
   return enqueue(async () => {

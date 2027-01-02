@@ -20,6 +20,9 @@ const ANDROID_CONNECT_RETRY_BACKOFF_MS = 500;
 // count as a retry that lost without having had a fair try.
 const MIN_RETRY_CONNECT_WINDOW_MS = 2_000;
 
+/** A shorter attempt than the climber's own pick gets. */
+export type ConnectLimits = { budgetMs: number; retries: boolean };
+
 export class BoardLinkConnector {
   // GATT connect attempts made by the most recent connect, for analytics.
   // Domain is 0/1/2: the adapter is constructed per connect
@@ -55,13 +58,14 @@ export class BoardLinkConnector {
   async connect(
     selectedDeviceId: string,
     scanStopped: Promise<void>,
+    { budgetMs, retries }: ConnectLimits = { budgetMs: CONNECTION_TIMEOUT_MS, retries: this.retriesOnAndroid },
   ): Promise<{ connected: Device; retrySucceeded: boolean }> {
     // Monotonic clock so a mid-connect wall-clock correction cannot stretch or
     // collapse the budget. The deadline arithmetic here relies on Vitest faking
     // `performance.now` alongside the timers — it does by default, so never add
     // an explicit `toFake` list that omits `performance` or the boundary tests
     // silently freeze the clock and pass for the wrong reason.
-    const deadlineMs = performance.now() + CONNECTION_TIMEOUT_MS;
+    const deadlineMs = performance.now() + budgetMs;
     this.reset();
 
     // Android: let the scan stop before the connect starts. Some Android stacks
@@ -96,7 +100,7 @@ export class BoardLinkConnector {
         .catch(() => {});
     };
 
-    const firstAttempt = await attemptConnect(CONNECTION_TIMEOUT_MS);
+    const firstAttempt = await attemptConnect(budgetMs);
     if (firstAttempt.kind === 'deadline') {
       cancelWithoutWaiting();
       throw connectionTimeoutError();
@@ -106,7 +110,7 @@ export class BoardLinkConnector {
     }
 
     const firstError = firstAttempt.error;
-    if (!this.retriesOnAndroid || !isRetryableAndroidConnectError(firstError)) {
+    if (!retries || !isRetryableAndroidConnectError(firstError)) {
       throw firstError;
     }
 

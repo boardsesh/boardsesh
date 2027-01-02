@@ -52,9 +52,13 @@ class CompanionPickSession {
         if (isCurrent(pick)) settle(outcome)
     }
 
-    /** The module is going away. */
+    /** The climber left the picker, or the module is going away. True when the chooser is still on screen. */
     @Synchronized
-    fun cancel() = settle(PickOutcome.Cancelled)
+    fun cancel(): Boolean {
+        val leavesChooser = pending != null && chooserOpen
+        settle(PickOutcome.Cancelled)
+        return leavesChooser
+    }
 
     private fun isCurrent(pick: Int) = pick == generation && pending != null
 
@@ -74,6 +78,12 @@ class CompanionPickSession {
             RESULT_DISCOVERY_TIMEOUT -> PickOutcome.NoneFound
             RESULT_INTERNAL_ERROR -> PickOutcome.Failed
             else -> PickOutcome.Cancelled
+        }
+
+        /** The associated addresses nobody needs any more, as Android spells them. */
+        fun staleAssociations(associated: List<String>, keep: List<String>): List<String> {
+            val kept = keep.mapTo(HashSet()) { it.uppercase() }
+            return associated.filter { it.uppercase() !in kept }
         }
     }
 }

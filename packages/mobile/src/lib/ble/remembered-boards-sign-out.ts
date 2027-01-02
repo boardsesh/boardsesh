@@ -22,6 +22,7 @@ import { clearPendingBoardRecognition } from '../boards/pending-board-recognitio
 import { clearStoredLastConnectedBoard } from './last-connected-board-store';
 import { setStoredKnownBoardDevices } from './known-board-devices-store';
 import { clearKnownDeviceAddresses } from './known-device-addresses-store';
+import { clearRecentSystemListPick } from './recent-system-list-pick';
 import { clearRecognizedBoardDevices } from './recognized-board-devices-store';
 
 type SignOutListener = () => void;
@@ -40,6 +41,7 @@ export function subscribeRememberedBoardsSignOut(listener: SignOutListener): () 
 export async function forgetRememberedBoardsOnSignOut(): Promise<void> {
   clearPendingBoardRecognition();
   clearArrival();
+  clearRecentSystemListPick();
   for (const listener of Array.from(signOutListeners)) {
     try {
       listener();

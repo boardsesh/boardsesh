@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import {
   QUANTUM_LEGACY_SERVICE_UUID,
   QUANTUM_METADATA_CHARACTERISTIC_UUID,
@@ -122,6 +122,21 @@ it("opens Android's list when the known controller does not answer", async () =>
   expect(manager.connectToDevice.mock.calls.at(-1)?.[0]).toBe('AA:02');
   expect(manager.startDeviceScan).not.toHaveBeenCalled();
   expect(readScanAccessSession()).toBeNull();
+});
+
+it('gives a silent address 6 seconds before the list', async () => {
+  vi.useFakeTimers();
+  phone.known = [KNOWN];
+  manager.connectToDevice.mockReturnValueOnce(new Promise(() => {}));
+  const { adapter } = transport();
+  const ended = expect(adapter.requestAndConnect('m', SERIAL)).rejects.toThrow('cancelled');
+  await vi.advanceTimersByTimeAsync(5_900);
+  expect(readScanAccessSession()).toBeNull();
+  await vi.advanceTimersByTimeAsync(200);
+  expect(readScanAccessSession()).toMatchObject({ opensSystemList: true });
+  await adapter.disconnect();
+  await ended;
+  vi.useRealTimers();
 });
 
 it('explains itself for a controller it does not know', async () => {

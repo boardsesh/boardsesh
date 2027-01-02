@@ -60,6 +60,20 @@ class CompanionPairingModule : Module() {
             Unit
         }
 
+        // On the same queue as pickDevice, so a cancel never overtakes the pick it is for.
+        AsyncFunction("cancelPick") {
+            mainHandler.post { cancelPick() }
+            Unit
+        }
+
+        AsyncFunction("forgetPicksExcept") { deviceIds: List<String> -> forgetPicksExcept(deviceIds) }
+
+        // Android 12 opens the list whenever it first hears a match, which can be
+        // after the climber went to another app. An open list is left alone.
+        OnActivityEntersBackground {
+            session.settleBeforeChooser(latestPick, PickOutcome.Cancelled)
+        }
+
         OnActivityResult { _, (requestCode, resultCode, data) ->
             val pick = pickOfRequestCode(requestCode) ?: return@OnActivityResult
             val picked = if (resultCode == Activity.RESULT_OK) data?.let(::pickedDevice) else null
@@ -151,6 +165,28 @@ class CompanionPairingModule : Module() {
             builder.addDeviceFilter(BluetoothLeDeviceFilter.Builder().setScanFilter(scanFilter).build())
         }
         return builder.build()
+    }
+
+    /** Android keeps looking on its own, but a chooser it hands over after this is never opened. */
+    private fun cancelPick() {
+        if (session.cancel()) {
+            runCatching { appContext.currentActivity?.finishActivity(requestCodeOf(latestPick)) }
+        }
+    }
+
+    /**
+     * Every pick leaves the box listed as a companion device. Nothing here needs
+     * that once the address is known, and dropping it touches neither a bond nor
+     * an open connection.
+     */
+    @Suppress("DEPRECATION") // The address-based pair works on every version the picker does.
+    private fun forgetPicksExcept(deviceIds: List<String>) {
+        val manager = deviceManagerOrNull() ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val associated = runCatching { manager.associations }.getOrNull() ?: return
+        for (address in CompanionPickSession.staleAssociations(associated, deviceIds)) {
+            runCatching { manager.disassociate(address) }
+        }
     }
 
     private fun launchChooser(pick: Int, chooser: IntentSender) {

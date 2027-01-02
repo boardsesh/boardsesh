@@ -29,6 +29,7 @@ vi.mock('../../boards/pending-board-recognition', () => ({
 const gymArrival = vi.hoisted(() => ({ clear: vi.fn() }));
 vi.mock('../../gym-arrival/arrival-store', () => ({ clearArrival: gymArrival.clear }));
 
+import { noteSystemListPick, recentSystemListPick } from '../recent-system-list-pick';
 import { forgetRememberedBoardsOnSignOut, subscribeRememberedBoardsSignOut } from '../remembered-boards-sign-out';
 
 beforeEach(() => {
@@ -42,6 +43,7 @@ beforeEach(() => {
 
 describe('forgetRememberedBoardsOnSignOut', () => {
   it('clears the single record and every per-board handle with nobody listening', async () => {
+    noteSystemListPick('board', { deviceId: 'AA:01', rssi: -40 });
     await forgetRememberedBoardsOnSignOut();
     expect(mockStores.clearStoredLastConnectedBoard).toHaveBeenCalledOnce();
     expect(mockStores.setStoredKnownBoardDevices).toHaveBeenCalledExactlyOnceWith([]);
@@ -53,6 +55,7 @@ describe('forgetRememberedBoardsOnSignOut', () => {
     expect(pendingRecognition.clear).toHaveBeenCalledOnce();
     // Nor is the gym this climber was last found at anybody else's.
     expect(gymArrival.clear).toHaveBeenCalledOnce();
+    expect(recentSystemListPick('board')).toBeNull();
   });
 
   it('tells every listener, even after one throws, and stops telling one that left', async () => {

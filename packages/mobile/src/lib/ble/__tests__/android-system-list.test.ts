@@ -1,13 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PickDeviceOptions, PickDeviceResult } from '../../../../modules/companion-pairing/src';
 
-const picker = vi.hoisted(() => ({ pickDevice: vi.fn() }));
+const picker = vi.hoisted(() => ({
+  pickDevice: vi.fn(),
+  forgetPicksExcept: vi.fn(async () => {}),
+  remembered: ['AA:01'] as string[] | null,
+}));
+vi.mock('../known-device-addresses-store', () => ({ knownDeviceIds: async () => picker.remembered }));
 vi.mock('../../../../modules/companion-pairing/src/index', () => ({
   isSystemPickerAvailable: () => true,
   pickDevice: picker.pickDevice,
+  forgetPicksExcept: picker.forgetPicksExcept,
 }));
 
 import { pickFromSystemList, SYSTEM_LIST_FILTERS, type SystemListTarget } from '../android-system-list';
+import { clearRecentSystemListPick, recentSystemListPick } from '../recent-system-list-pick';
 
 /** Android searches the name with a Java regex; `(?i)` is the one piece of it JavaScript spells differently. */
 function nameIsListed(target: SystemListTarget, name: string): boolean {
@@ -62,6 +69,9 @@ describe("what Android's list shows", () => {
 describe('pickFromSystemList', () => {
   beforeEach(() => {
     picker.pickDevice.mockReset();
+    picker.forgetPicksExcept.mockClear();
+    picker.remembered = ['AA:01'];
+    clearRecentSystemListPick();
   });
 
   it('opens the list for the target and ends it if Android never answers', async () => {
@@ -86,5 +96,30 @@ describe('pickFromSystemList', () => {
       status: 'picked',
       device: { deviceId: 'AA:BB', rssi: -100 },
     });
+  });
+
+  it('holds the pick for the connect that follows, for its own kind and not for long', async () => {
+    vi.useFakeTimers();
+    picker.pickDevice.mockResolvedValue({ status: 'picked', deviceId: 'AA:BB', name: 'Kilter', rssi: -51 });
+    await pickFromSystemList('board');
+    expect(recentSystemListPick('board')).toMatchObject({ deviceId: 'AA:BB', name: 'Kilter' });
+    expect(recentSystemListPick('timer')).toBeNull();
+    vi.advanceTimersByTime(10 * 60 * 1000);
+    expect(recentSystemListPick('board')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('takes old picks off the phone, never the new one or a remembered box', async () => {
+    picker.pickDevice.mockResolvedValue({ status: 'picked', deviceId: 'AA:BB' });
+    await pickFromSystemList('board');
+    await vi.waitFor(() => expect(picker.forgetPicksExcept).toHaveBeenCalledExactlyOnceWith(['AA:BB', 'AA:01']));
+  });
+
+  it('takes nothing off when it cannot read what is remembered', async () => {
+    picker.remembered = null;
+    picker.pickDevice.mockResolvedValue({ status: 'picked', deviceId: 'AA:BB' });
+    await pickFromSystemList('board');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(picker.forgetPicksExcept).not.toHaveBeenCalled();
   });
 });

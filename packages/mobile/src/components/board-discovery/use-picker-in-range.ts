@@ -115,7 +115,8 @@ export function usePickerInRange({
   // says why and offers the fix, which rescans when it works.
   const hiddenResultsHint = useInRangeLocationHint(topView.heardNothing, start);
 
-  const needsLocation = phase === 'needs_location' ? scanBlock : null;
+  // Off screen it lets go, so Android's list can't open over the next one.
+  const needsLocation = focused && phase === 'needs_location' ? scanBlock : null;
   const scanAccess = useScanAccess(
     useMemo(
       () => needsLocation && { target: 'board' as const, block: needsLocation, onPicked: addPicked, onAccess: start },

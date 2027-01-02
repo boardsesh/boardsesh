@@ -116,6 +116,19 @@ describe('findKnownDeviceAddress', () => {
   });
 });
 
+describe('knownDeviceIds', () => {
+  it('lists every kind, and tells an unreadable list from an empty one', async () => {
+    expect(await store.knownDeviceIds()).toEqual([]);
+    await store.rememberDeviceAddress({ kind: 'board', deviceId: 'AA:01' });
+    await store.rememberDeviceAddress({ kind: 'timer', deviceId: 'AA:02' });
+    expect(await store.knownDeviceIds()).toEqual(['AA:02', 'AA:01']);
+    vi.resetModules();
+    const nextLaunch = await import('../known-device-addresses-store');
+    phone.getPreference.mockRejectedValueOnce(new Error('locked'));
+    expect(await nextLaunch.knownDeviceIds()).toBeNull();
+  });
+});
+
 describe('clearKnownDeviceAddresses', () => {
   it('forgets one kind, or all of them', async () => {
     await store.rememberDeviceAddress({ kind: 'board', deviceId: 'AA:01' });

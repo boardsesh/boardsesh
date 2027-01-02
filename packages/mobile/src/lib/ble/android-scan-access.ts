@@ -21,7 +21,7 @@
 // which runs from a button the climber taps after reading why.
 
 import { PermissionsAndroid, Platform } from 'react-native';
-import { isScanNeverForLocation } from '../../../modules/companion-pairing/src/index';
+import { isCompanionPairingInstalled, isScanNeverForLocation } from '../../../modules/companion-pairing/src/index';
 import { getAndroidLocationServicesState } from './android-location-services';
 import { bluetoothTransport } from './transport-runtime';
 
@@ -32,12 +32,24 @@ export function isAndroidScanBlock(reason: string | null): reason is AndroidScan
   return reason === 'location_permission' || reason === 'location_off';
 }
 
+const ANDROID_12 = 31;
+
 /**
  * Whether scans by this build need location at all. The native read comes
- * first: everywhere it can't say "no promise", nothing else is looked at.
+ * first: a binary without the module scans as it always has, and nothing else
+ * is looked at. One with the module was built after the promise went, so on
+ * Android 12 and newer an unreadable answer counts as "no promise": a panel
+ * beats a scan that ends in an error.
  */
 export function androidScanNeedsLocation(): boolean {
-  return isScanNeverForLocation() === false && Platform.OS === 'android' && bluetoothTransport() === undefined;
+  const promised = isScanNeverForLocation();
+  if (promised === true || (promised === null && !isCompanionPairingInstalled())) {
+    return false;
+  }
+  if (Platform.OS !== 'android' || bluetoothTransport() !== undefined) {
+    return false;
+  }
+  return promised === false || Number(Platform.Version) >= ANDROID_12;
 }
 
 /**

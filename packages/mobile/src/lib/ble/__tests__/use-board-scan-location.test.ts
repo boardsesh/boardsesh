@@ -29,6 +29,8 @@ vi.mock('../../../../modules/live-activity/src/index', () => ({ boardBleNative: 
 vi.mock('../../analytics', () => ({ track: vi.fn(), capture: vi.fn() }));
 const installed = vi.hoisted(() => ({ neverForLocation: false as boolean | null, locationOn: true }));
 vi.mock('../../../../modules/companion-pairing/src/index', () => ({
+  // No answer: a binary from before the module.
+  isCompanionPairingInstalled: () => installed.neverForLocation !== null,
   isScanNeverForLocation: () => installed.neverForLocation,
 }));
 vi.mock('../android-location-services', () => ({ getAndroidLocationServicesState: async () => installed.locationOn }));

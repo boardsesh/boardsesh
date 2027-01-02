@@ -61,6 +61,37 @@ class CompanionPickSessionTest {
     }
 
     @Test
+    fun `a chooser Android hands over after a cancel never opens`() {
+        val pick = begin()
+        assertFalse(session.cancel())
+        assertEquals(listOf<PickOutcome>(PickOutcome.Cancelled), outcomes)
+        assertFalse(session.openChooser(pick))
+        session.settleBeforeChooser(pick, PickOutcome.NoneFound)
+        assertEquals(1, outcomes.size)
+    }
+
+    @Test
+    fun `a cancel says when the chooser is still on screen`() {
+        val pick = begin()
+        session.openChooser(pick)
+        assertTrue(session.cancel())
+        session.settleChooser(pick, picked)
+        assertEquals(listOf<PickOutcome>(PickOutcome.Cancelled), outcomes)
+        assertFalse(session.cancel())
+    }
+
+    @Test
+    fun `only associations nobody kept are stale, whatever case Android writes`() {
+        assertEquals(
+            listOf("aa:00:00:00:00:02"),
+            CompanionPickSession.staleAssociations(
+                listOf("aa:00:00:00:00:01", "aa:00:00:00:00:02"),
+                listOf("AA:00:00:00:00:01", "AA:00:00:00:00:03"),
+            ),
+        )
+    }
+
+    @Test
     fun `the result code says why the chooser closed`() {
         assertEquals(PickOutcome.Cancelled, CompanionPickSession.outcomeForResult(0))
         assertEquals(PickOutcome.Cancelled, CompanionPickSession.outcomeForResult(1))

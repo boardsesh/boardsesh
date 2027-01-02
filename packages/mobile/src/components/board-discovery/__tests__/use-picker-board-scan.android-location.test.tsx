@@ -87,7 +87,7 @@ describe('the In range slot when Android wants location first', () => {
     const slot = await openPicker();
     act(() => slot.current.start());
     await flush();
-    act(() => slot.current.addPicked({ deviceId: 'AA:01', name: 'MoonBoard A1', rssi: -40 }));
+    act(() => expect(slot.current.addPicked({ deviceId: 'AA:01', name: 'MoonBoard A1', rssi: -40 })).toBe(true));
     await flush();
     expect(slot.current).toMatchObject({ phase: 'done', scanBlock: null });
     expect(slot.current.rows).toMatchObject([{ kind: 'moonboard' }]);
@@ -99,7 +99,9 @@ describe('the In range slot when Android wants location first', () => {
     const slot = await openPicker();
     act(() => slot.current.start());
     await flush();
-    act(() => slot.current.addPicked({ deviceId: 'AA:02', name: 'Galaxy Buds', rssi: -40 }));
+    // The panel says so; a box heard by its service alone has no name at all.
+    act(() => expect(slot.current.addPicked({ deviceId: 'AA:02', name: 'Galaxy Buds', rssi: -40 })).toBe(false));
+    act(() => expect(slot.current.addPicked({ deviceId: 'AA:03', rssi: -40 })).toBe(false));
     await flush();
     expect(slot.current).toMatchObject({ phase: 'needs_location', rows: [] });
   });

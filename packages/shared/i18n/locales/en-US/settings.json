@@ -577,6 +577,7 @@
       "locationOffBody": "Android finds no Bluetooth devices while Location is off, not even in its own list. Turn it on to see what's nearby.",
       "noneFound": "Android's list heard nothing nearby. Check the power is on, stand close and try again.",
       "listFailed": "Android's list didn't open. Try again, or allow location to scan here.",
+      "unknownDevice": "That device doesn't say which board it is. Choose your board first, then connect: the device will be listed there.",
       "locationOnlyBody": "Android lets an app look for Bluetooth devices only when you allow its precise location. This phone has no device list of its own to pick from."
     },
     "cancel": "Cancel",

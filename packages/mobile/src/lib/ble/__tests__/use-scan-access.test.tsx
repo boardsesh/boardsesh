@@ -109,6 +109,15 @@ describe('Allow location', () => {
     expect(asked.onAccess).not.toHaveBeenCalled();
   });
 
+  it('says it was refused, which is when Settings is worth offering', async () => {
+    phone.requestLocation.mockResolvedValue(false);
+    const { result } = open();
+    expect(result.current?.locationRefused).toBe(false);
+    act(() => result.current?.allowLocation());
+    await waitFor(() => expect(result.current?.busy).toBeNull());
+    expect(result.current?.locationRefused).toBe(true);
+  });
+
   it('goes on to the Location switch when that is what is left', async () => {
     const { result } = open();
     phone.block = 'location_off';
@@ -127,7 +136,7 @@ describe("Android's own list", () => {
     });
     expect(result.current?.busy).toBe('system_list');
     await waitFor(() => expect(result.current?.busy).toBeNull());
-    expect(phone.pick).toHaveBeenCalledExactlyOnceWith('board');
+    expect(phone.pick).toHaveBeenCalledExactlyOnceWith('board', expect.any(AbortSignal));
     expect(phone.requestLocation).not.toHaveBeenCalled();
   });
 
@@ -155,6 +164,27 @@ describe("Android's own list", () => {
   it('stays closed with Location off, when it would hear nothing', () => {
     open({ opensSystemList: true, block: 'location_off' });
     expect(phone.pick).not.toHaveBeenCalled();
+  });
+
+  it('says so when the picker has no use for the pick', async () => {
+    phone.pick.mockResolvedValue({ status: 'picked', device: PICKED } satisfies SystemListResult);
+    const { result } = open({ onPicked: () => false });
+    act(() => result.current?.openSystemList());
+    await waitFor(() => expect(result.current?.listOutcome).toBe('unknown_device'));
+  });
+
+  it.each(['unmounted', 'done with it'])('is called off when the picker is %s', (how) => {
+    phone.pick.mockReturnValue(new Promise(() => {}));
+    const { result, rerender, unmount } = open();
+    act(() => result.current?.openSystemList());
+    const signal = phone.pick.mock.calls[0]?.[1] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    if (how === 'unmounted') {
+      unmount();
+    } else {
+      rerender({ current: null });
+    }
+    expect(signal.aborted).toBe(true);
   });
 
   it('drops a pick that lands after the picker closed', async () => {
