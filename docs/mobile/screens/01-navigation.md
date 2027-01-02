@@ -12,13 +12,15 @@ search tab sits "at the trailing end"). The native iPad bar and its sidebar foll
 the same order; the JS tablet rails list Climbs last among the primary rows, with
 You pinned at the bottom. Session keeps the `/record`
 route; only its visible navigation label changes.
-An ordinary launch and untargeted post-login entry select **Climbs**, using the
-stored active board, unless the climber chose **Home** under Settings › Home ›
-"Open the app on" (#6289; it moved from General to the Home page with #6546). Selecting the initial tab does not reorder the bar.
+An ordinary launch and untargeted post-login entry select **Home**, unless the
+climber chose **Climbs** under Settings › Home › "Open the app on" (#6289; it moved
+from General to the Home page with #6546). Climbs was the default until January 2027:
+a climber who had picked a tab kept it, everyone else moved to Home. Selecting the initial tab does not reorder the bar.
 
 - **Where it lives:** `startupScreen: 'climbs' | 'home'` in the MMKV settings store,
-  default `climbs`, per device. Sign-out does not clear it. An unknown stored value
-  opens Climbs, and older bundles ignore the key, so an OTA rollback opens Climbs.
+  default `home`, per device. Sign-out does not clear it. An unknown stored value
+  opens Home. An OTA rollback to a bundle from before the change opens Climbs again
+  for anyone with nothing stored.
 - **Who reads it:** only `getAppEntryTab()` / `getAppEntryHref()` in
   `src/lib/app-entry-route.ts`, synchronously. `app/(tabs)/_layout.tsx` reads it
   once at module load for `initialRouteName`; the launcher (`app/index.tsx`), the

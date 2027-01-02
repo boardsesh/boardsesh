@@ -424,25 +424,25 @@ describe('TabLayout', () => {
     }
   });
 
-  it('selects Climbs by default without changing the tab order', () => {
-    expect(unstable_settings.initialRouteName).toBe('climbs');
+  it('selects Home by default without changing the tab order', () => {
+    expect(unstable_settings.initialRouteName).toBe('home');
   });
 
   // The navigator reads the start-up choice once, when this module loads, so
   // the next launch is a fresh module graph that finds the stored value there.
   // The bar's order is the test below; only the selected tab moves.
-  it('selects Home on the next launch once the climber chose Home', async () => {
+  it('selects Climbs on the next launch once the climber chose Climbs', async () => {
     vi.resetModules();
     const { setSetting } = await import('../../../src/settings/hooks');
-    setSetting('startupScreen', 'home');
+    setSetting('startupScreen', 'climbs');
     try {
       const nextLaunch = await import('../_layout');
 
-      expect(nextLaunch.unstable_settings.initialRouteName).toBe('home');
+      expect(nextLaunch.unstable_settings.initialRouteName).toBe('climbs');
       // The module already loaded keeps what it read at its own launch.
-      expect(unstable_settings.initialRouteName).toBe('climbs');
+      expect(unstable_settings.initialRouteName).toBe('home');
     } finally {
-      setSetting('startupScreen', 'climbs');
+      setSetting('startupScreen', 'home');
     }
   });
 

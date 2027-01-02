@@ -75,15 +75,15 @@ describe('redirectSystemPath', () => {
 
   // #6289: the start-up tab is for a plain launch. A link opens where it
   // points, cold or warm, and never detours through the launcher route.
-  it.each([true, false])('keeps a deep link on its own route with Home chosen to start (initial=%s)', (initial) => {
+  it.each([true, false])('keeps a deep link on its own route with Climbs chosen to start (initial=%s)', (initial) => {
     getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
     const climbLink = 'https://boardsesh.com/b/the-gym/40/view/crimpy-thing-0A1B2C3D4E5F60718293A4B5C6D7E8F9';
-    setSetting('startupScreen', 'home');
+    setSetting('startupScreen', 'climbs');
     try {
       expect(redirectSystemPath({ path: JOIN_LINK, initial })).toBe(JOIN_LINK);
       expect(redirectSystemPath({ path: climbLink, initial })).toBe(climbLink);
     } finally {
-      setSetting('startupScreen', 'climbs');
+      setSetting('startupScreen', 'home');
     }
   });
 

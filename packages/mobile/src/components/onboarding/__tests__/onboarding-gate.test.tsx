@@ -864,11 +864,11 @@ describe('OnboardingGate', () => {
       expect(recordShownMock.mock.invocationCallOrder[0]).toBeLessThan(pushMock.mock.invocationCallOrder[0]);
     });
 
-    // #6289: a climber can start on Home instead of Climbs. Setup is required,
+    // #6289: a climber can start on Climbs instead of Home. Setup is required,
     // so it still opens over whichever tab the launch picked.
-    it('opens the picker over Home when the climber chose to start there', async () => {
-      setSetting('startupScreen', 'home');
-      segmentsCtrl.segments = ['(tabs)', 'home'];
+    it('opens the picker over Climbs when the climber chose to start there', async () => {
+      setSetting('startupScreen', 'climbs');
+      segmentsCtrl.segments = ['(tabs)', 'climbs'];
       try {
         render(<OnboardingGate />);
 
@@ -876,7 +876,7 @@ describe('OnboardingGate', () => {
         expect(pushMock).toHaveBeenCalledWith(PICKER_OPENING);
         expect(decisions()[0]).toMatchObject({ outcome: 'presented', reason: 'new_account', topSegment: '(tabs)' });
       } finally {
-        setSetting('startupScreen', 'climbs');
+        setSetting('startupScreen', 'home');
       }
     });
 
