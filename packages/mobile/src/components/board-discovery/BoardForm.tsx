@@ -19,11 +19,12 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { useTheme } from '../../providers/theme-provider';
-import { useNavigation, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useKeyboardHeight } from '../../hooks/use-keyboard-height';
 import { useAndroidKeyboardScroll } from '../../hooks/use-android-keyboard-scroll';
 import { useHeaderActions } from '../../hooks/use-header-actions';
+import { useIsStackRoot } from '../../hooks/use-is-stack-root';
 import { useTransparentHeaderInset } from '../../hooks/use-transparent-header-inset';
 import { useForeignSerialBoard } from '../../lib/boards/use-foreign-serial-board';
 import { serialReuseDisclosure } from '../../lib/boards/serial-reuse';
@@ -354,7 +355,6 @@ export function BoardForm({
   // gym finder pushes `/boards/edit` straight into a fresh boards modal) is
   // there no way out, so Cancel takes the leading slot then.
   const router = useRouter();
-  const navigation = useNavigation();
   const { boardName: currentBoardName, layoutId: currentLayoutId, sizeId: currentSizeId } = builder;
   const openSetupList = useCallback(
     (field: SetupOptionField) => {
@@ -370,7 +370,7 @@ export function BoardForm({
     },
     [router, currentBoardName, currentLayoutId, currentSizeId, setupHandoffId],
   );
-  const isStackRoot = (navigation.getState()?.index ?? 0) === 0;
+  const isStackRoot = useIsStackRoot();
   // Counts Save taps, so a second failure with the same words still brings the
   // error into view and says it again.
   const [submitAttempt, setSubmitAttempt] = useState(0);
