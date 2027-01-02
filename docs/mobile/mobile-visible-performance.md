@@ -30,6 +30,7 @@ A probe build is a diagnostic build in the other docs' terms. Its numbers find c
 4. **Use an account with a real history** when the change touches the logbook or the queue. The slow paths scale with it.
 5. **Note the conditions**: phone model, OS, battery and charging, Low Power Mode, what else the laptop is doing. A laptop under load makes its own numbers useless; the phone's are unaffected.
 6. **Watch the phone's temperature.** A phone driven for hours on a charger gets hot, and a hot iPhone is a different phone: at a battery temperature of 47.7 C the iPhone 13 Pro ran its animations at 60 Hz instead of 120, the JS thread took 290 ms over what had taken 50, and the UI thread stalled for up to 587 ms. Nothing on screen says so. `scenario_play_swipe.py` records the temperature before and after each run and warns from 40 C; `ios.conditions()` reads it for any other script. Let the phone rest on its home screen between batches of runs, and throw away a run whose frames came at 16.7 ms.
+7. **Start the climb-list scripts on Climbs.** The app opens on Home by default. `scenario_list_and_drawer.py` and `scenario_search_pages.py` scroll whatever tab a launch opens, so set Settings › Home › Open the app on to Climbs first, and put it back afterwards.
 
 ## The probe build
 

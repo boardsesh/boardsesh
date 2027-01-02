@@ -7,6 +7,9 @@ Fresh launch, then <flicks> steady flicks down the Climbs tab, then the probes.
 Prints every page's wait as the list saw it (`search-page`) and, on a downloaded
 board, the time inside the on-device query (`offline-request`, lane `local`).
 
+The app opens on Home by default. Before the run, set Settings › Home › Open the
+app on to Climbs on the test phone, or the gestures land on Home.
+
 Marker files are pushed before the launch. That is how one build is compared
 with itself: the probe build reads a marker at startup and switches a code path
 off for that launch only.

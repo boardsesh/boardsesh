@@ -5,6 +5,8 @@ import { DEFAULT_CLIMB_FILTER_STATE, DEFAULT_CLIMB_BOARD_FILTER_STATE } from '@b
 import type { Climb } from '@boardsesh/shared-schema';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+const focus = vi.hoisted(() => ({ active: true }));
+vi.mock('expo-router', () => ({ useIsFocused: () => focus.active }));
 vi.mock('../../../lib/analytics', () => analytics);
 vi.mock('../../../components/ClimbFilterSheet', async () => {
   const { hasActiveClimbFilters } = await import('@boardsesh/climb-filters');
@@ -50,6 +52,28 @@ function renderSearchAnalytics(overrides: Partial<Options> = {}) {
 beforeEach(() => vi.clearAllMocks());
 
 describe('useClimbSearchAnalytics', () => {
+  // The iOS tab bar loads Climbs behind Home at launch, saved filters included.
+  it('reports a restored search once Climbs is opened, not while it loads behind Home', () => {
+    focus.active = false;
+    try {
+      const search = renderSearchAnalytics();
+      expect(analytics.track).not.toHaveBeenCalled();
+
+      focus.active = true;
+      search.rerender({ ...search.initialProps });
+      expect(analytics.track).toHaveBeenCalledOnce();
+
+      // Leaving and coming back is not another search.
+      focus.active = false;
+      search.rerender({ ...search.initialProps });
+      focus.active = true;
+      search.rerender({ ...search.initialProps });
+      expect(analytics.track).toHaveBeenCalledOnce();
+    } finally {
+      focus.active = true;
+    }
+  });
+
   it('reports a repeated empty search after a settled clear without tracking the default browse', () => {
     const search = renderSearchAnalytics();
     expect(analytics.track).toHaveBeenCalledOnce();

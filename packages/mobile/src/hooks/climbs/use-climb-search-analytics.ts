@@ -11,6 +11,7 @@ import {
 import { hasActiveFilters, type ClimbFilters } from '../../components/ClimbFilterSheet';
 import { track } from '../../lib/analytics';
 import type { useGradeFormat } from '../use-grade-format';
+import { useHasBeenFocused } from '../use-has-been-focused';
 
 function queryLengthBucket(query: string): 'none' | 'short' | 'medium' | 'long' {
   const queryLength = query.trim().length;
@@ -57,7 +58,13 @@ export function useClimbSearchAnalytics({
   // Keyed on the search text + filter signature so it fires when a new result
   // set lands — not on every keystroke (debounced upstream) or paginated page.
   const lastSearchTrackKeyRef = useRef<string | null>(null);
+  // The iOS tab bar loads Climbs behind Home at launch. A restored filter's
+  // results count as a search once the climber opens Climbs, not before.
+  const climbsOpened = useHasBeenFocused();
   useEffect(() => {
+    if (!climbsOpened) {
+      return;
+    }
     // Placeholder rows are the PREVIOUS search's results. Tracking them would log
     // the old result count under the new filters and burn the track key, so the
     // real result for these filters would never be logged.
@@ -143,6 +150,7 @@ export function useClimbSearchAnalytics({
       }),
     });
   }, [
+    climbsOpened,
     firstSearchPage,
     isPlaceholderData,
     showFilters,
