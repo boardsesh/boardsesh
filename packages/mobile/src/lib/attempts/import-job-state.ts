@@ -116,6 +116,23 @@ export function useImportJob(archive: ImportArchive | null) {
   const current = useSyncExternalStore(subscribeImport, importJob, () => null);
   return current && current.archive === archive ? current : null;
 }
+/** Whether it runs, or stopped without some of the videos. For a screen that doesn't show how far it is. */
+export function useImportState(archive: ImportArchive | null): 'running' | 'stopped' | null {
+  return useSyncExternalStore(
+    subscribeImport,
+    () => {
+      const current = importJob();
+      if (!current || current.archive !== archive) {
+        return null;
+      }
+      if (isImporting(current)) {
+        return 'running';
+      }
+      return hasFailed(current) ? 'stopped' : null;
+    },
+    () => null,
+  );
+}
 export const isImporting = (current: ImportJob | null) => current !== null && current.phase !== 'done';
 /** There is no room for another import. One of an account that left doesn't count. */
 export const isImportBusy = () => isImporting(job) && job?.archive.current() === true;

@@ -6,8 +6,7 @@ type ProgressiveBlurProps = {
   style?: StyleProp<ViewStyle>;
   blurAmount?: number;
   layers?: number;
-  // The native file's pinned-controls backdrop. The browser has no live blur and
-  // no caller that asks for one, so it keeps its single fade.
+  /** Solid down to this far above the bottom edge, as in the native file. */
   fadeLength?: number;
   scrim?: boolean;
   washOpacity?: number;
@@ -15,10 +14,22 @@ type ProgressiveBlurProps = {
 
 const FADE_LOCATIONS = [0, 0.55, 1] as const;
 
-export function ProgressiveBlur({ style }: ProgressiveBlurProps) {
+export function ProgressiveBlur({ style, fadeLength }: ProgressiveBlurProps) {
   const { colorScheme } = useTheme();
   const backgroundColor = colorScheme === 'dark' ? '#000000' : '#FFFFFF';
 
+  if (fadeLength != null) {
+    return (
+      <View pointerEvents="none" style={style}>
+        <View style={[styles.plateau, { backgroundColor }]} />
+        <LinearGradient
+          colors={[backgroundColor, `${backgroundColor}00`]}
+          pointerEvents="none"
+          style={{ height: fadeLength }}
+        />
+      </View>
+    );
+  }
   return (
     <View pointerEvents="none" style={style}>
       <LinearGradient
@@ -30,3 +41,5 @@ export function ProgressiveBlur({ style }: ProgressiveBlurProps) {
     </View>
   );
 }
+
+const styles = StyleSheet.create({ plateau: { flex: 1 } });

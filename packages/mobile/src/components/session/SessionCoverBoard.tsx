@@ -7,7 +7,7 @@ import { useCardAspect, useCardRender, type HomeCardClimb } from '../home/cards/
 import { CoverPlate } from '../playlist/CoverPlate';
 
 /** The climb of a log as Home's covers draw one. Nothing to draw without its holds, or on a board this app doesn't know. */
-function coverClimbOf(tick: SessionDetailTick): HomeCardClimb {
+export function coverClimbOf(tick: SessionDetailTick): HomeCardClimb {
   const { board } = describeTickRow(tick);
   const { climbUuid, climbName, frames } = tick;
   return {

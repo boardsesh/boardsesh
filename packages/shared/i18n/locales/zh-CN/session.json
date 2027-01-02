@@ -476,7 +476,22 @@
       "beta": "Beta",
       "playAll": "观看全部",
       "playAllLabel": "观看这次攀爬活动的全部视频",
-      "quotedNote": "“{{note}}”"
+      "quotedNote": "“{{note}}”",
+      "boardAtGym": "{{gym}} 的 {{board}}",
+      "sends_one": "次完攀",
+      "sends_other": "次完攀",
+      "flashes_one": "次 Flash",
+      "flashes_other": "次 Flash",
+      "tries_one": "次尝试",
+      "tries_other": "次尝试",
+      "hardest": "最高难度",
+      "people": "{{names}}和{{last}}",
+      "peopleAndOthers_one": "{{names}}和另外 {{count}} 人",
+      "peopleAndOthers_other": "{{names}}和另外 {{count}} 人",
+      "hardestSend": "最高难度完攀",
+      "crew": "岩友",
+      "climbs": "线路",
+      "opensProfile": "打开其个人主页"
     },
     "betaVideos": {
       "title": "Beta 视频",
@@ -1285,7 +1300,6 @@
   },
   "mobileDetail": {
     "notFound": "未找到攀爬活动",
-    "participants": "攀岩者",
     "title": "攀爬活动"
   },
   "mobileJoin": {

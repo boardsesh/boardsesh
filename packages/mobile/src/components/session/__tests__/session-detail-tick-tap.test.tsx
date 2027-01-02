@@ -4,7 +4,7 @@
 // any list. The list-play hook has its own suite; here the screen only has to
 // hand it the session's ticks, in order, and wire its tap onto every row.
 import { render } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createContext, createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type TickListOptions = { sourceId: string; label: string; rows: readonly { uuid: string }[] };
@@ -15,9 +15,8 @@ const mocks = vi.hoisted(() => ({
   rowProps: [] as { tick: { uuid: string }; onPress: unknown }[],
   session: null as null | Record<string, unknown>,
   routeId: 'session-1',
-  cardProps: undefined as undefined | { onEditSession?: unknown; onOpenComments?: unknown },
+  lead: undefined as undefined | { onEdit: unknown; isDaily: boolean; title: string },
   editSheetRendered: false,
-  voteArgs: undefined as undefined | unknown[],
   setOptions: vi.fn(),
   isPending: false,
 }));
@@ -39,6 +38,7 @@ vi.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ sessionId: mocks.routeId }),
   useNavigation: () => ({ setOptions: mocks.setOptions }),
 }));
+vi.mock('expo-router/react-navigation', () => ({ HeaderHeightContext: createContext(undefined) }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
     data,
@@ -56,7 +56,6 @@ vi.mock('@boardsesh/profile-stats', () => ({ formatTickAbsoluteTime: () => 'Oct 
 vi.mock('../../Text', () => ({ Text: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
-vi.mock('../../SectionHeader', () => ({ SectionHeader: () => null }));
 vi.mock('../../../lib/env', () => ({
   WEB_BASE_URL: 'https://staging.boardsesh.com',
   BACKEND_URL: 'https://backend.staging.boardsesh.com',
@@ -70,12 +69,19 @@ vi.mock('../../ShareIconButton', () => ({
     }),
 }));
 vi.mock('../../you/CommentSheet', () => ({ CommentSheet: () => null }));
-vi.mock('../SessionSummaryCard', () => ({
-  SessionSummaryCard: (props: { onEditSession?: unknown; onOpenComments?: unknown }) => {
-    mocks.cardProps = props;
+vi.mock('../page/SessionPageLead', () => ({
+  SessionPageLead: (props: NonNullable<typeof mocks.lead>) => {
+    mocks.lead = props;
     return null;
   },
-  SessionNotesCard: () => null,
+}));
+vi.mock('../../../hooks/use-header-actions', () => ({ ownHeaderRight: (headerRight: unknown) => ({ headerRight }) }));
+vi.mock('../page/SessionLight', () => ({ SessionLight: () => null, usePageColor: () => '#000000' }));
+vi.mock('../../playlist/PlaylistCollapsedHeaderBar', () => ({ PlaylistCollapsedHeaderBar: () => null }));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: () => null },
+  useSharedValue: (value: unknown) => ({ value }),
+  useAnimatedStyle: () => ({}),
 }));
 vi.mock('../SessionEditSheet', () => ({
   SessionEditSheet: () => {
@@ -83,10 +89,6 @@ vi.mock('../SessionEditSheet', () => ({
     return null;
   },
 }));
-vi.mock('../SessionAnalyticsSection', () => ({ SessionAnalyticsSection: () => null }));
-vi.mock('../beta/SessionBeta', () => ({ SessionBeta: () => null }));
-vi.mock('../../attempts/SessionVideos', () => ({ SessionVideos: () => null }));
-vi.mock('../SessionLeaderboard', () => ({ SessionLeaderboard: () => null }));
 vi.mock('../SessionTickRow', () => ({
   SessionTickRow: (props: { tick: { uuid: string }; onPress: unknown }) => {
     mocks.rowProps.push(props);
@@ -102,10 +104,6 @@ vi.mock('../workout/WorkoutClimbsListRows', () => ({
   WorkoutPlannedClimbRow: () => null,
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
-  useBulkVoteSummaries: (...args: unknown[]) => {
-    mocks.voteArgs = args;
-    return { data: [] };
-  },
   useProfile: () => ({ data: { id: 'user-1' } }),
 }));
 vi.mock('../../../lib/graphql/hooks/use-session-page', () => ({
@@ -116,7 +114,6 @@ vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
 }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 3: 12, 6: 24, 8: 32 } }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
-vi.mock('../../../lib/grade-label', () => ({ getSoleBoardType: () => 'kilter' }));
 
 import SessionDetailScreen from '../SessionDetailScreen';
 
@@ -125,9 +122,8 @@ beforeEach(() => {
   mocks.options = undefined;
   mocks.rowProps = [];
   mocks.routeId = 'session-1';
-  mocks.cardProps = undefined;
+  mocks.lead = undefined;
   mocks.editSheetRendered = false;
-  mocks.voteArgs = undefined;
   mocks.setOptions.mockReset();
   mocks.isPending = false;
   mocks.session = {
@@ -168,10 +164,8 @@ describe('SessionDetailScreen social and edit actions (#5290)', () => {
   it('offers edit, likes and comments on a real session the viewer owns', () => {
     render(createElement(SessionDetailScreen));
 
-    expect(mocks.cardProps?.onEditSession).toBeTypeOf('function');
-    expect(mocks.cardProps?.onOpenComments).toBeTypeOf('function');
+    expect(mocks.lead).toMatchObject({ onEdit: expect.any(Function), isDaily: false });
     expect(mocks.editSheetRendered).toBe(true);
-    expect(mocks.voteArgs).toEqual(['session', ['session-1'], true]);
   });
 
   it('hides edit, likes and comments on a daily group', () => {
@@ -179,10 +173,8 @@ describe('SessionDetailScreen social and edit actions (#5290)', () => {
     mocks.session = { ...mocks.session, sessionId: 'daily:user-1:2026-09-06', sessionType: 'daily_highlight' };
     render(createElement(SessionDetailScreen));
 
-    expect(mocks.cardProps?.onEditSession).toBeUndefined();
-    expect(mocks.cardProps?.onOpenComments).toBeUndefined();
+    expect(mocks.lead).toMatchObject({ onEdit: null, isDaily: true });
     expect(mocks.editSheetRendered).toBe(false);
-    expect(mocks.voteArgs).toEqual(['session', [], false]);
   });
 });
 
@@ -212,5 +204,25 @@ describe('SessionDetailScreen sharing', () => {
     render(createElement(SessionDetailScreen));
 
     expect(mocks.setOptions.mock.lastCall?.[0]).toMatchObject({ headerRight: undefined });
+  });
+});
+
+describe('SessionDetailScreen title', () => {
+  const options = () => mocks.setOptions.mock.lastCall?.[0] as Record<string, unknown>;
+
+  // The list that the scroll edge belongs to is looked up when the option changes, so it has to change after the load.
+  it('leaves the bar its title and its scroll edge until the page is there', () => {
+    const { session } = mocks;
+    Object.assign(mocks, { session: null, isPending: true });
+    const { rerender } = render(createElement(SessionDetailScreen));
+    expect(options()).toMatchObject({ headerTitle: undefined, scrollEdgeEffects: { top: 'automatic' } });
+
+    Object.assign(mocks, { session, isPending: false });
+    rerender(createElement(SessionDetailScreen, { key: 'loaded' }));
+    expect(options()).toMatchObject({
+      title: 'Tuesday',
+      headerTitle: expect.any(Function),
+      scrollEdgeEffects: { top: 'hidden' },
+    });
   });
 });

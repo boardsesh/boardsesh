@@ -11,6 +11,8 @@ const SIDE_ROOM = 64;
 /** Around the header buttons: the screen margin, iOS 26's glass on both sides of them, and a gap to the name. */
 const BUTTONS_SURROUND = spacing[4] + spacing[3] + spacing[2];
 
+const HELD_BLUR = { fadeLength: spacing[3], washOpacity: 0.6 };
+
 type PlaylistCollapsedHeaderBarProps = {
   name: string;
   /** The status-bar inset, above the row with the name. */
@@ -18,6 +20,8 @@ type PlaylistCollapsedHeaderBarProps = {
   height: number;
   /** The width of the header's trailing buttons, room for ≡ included, 0 while there are none. */
   buttonsWidth: number;
+  /** Keeps the blur strong behind the name too, on a page whose large words and pictures go under it. */
+  isHeld?: boolean;
   /** Fades the bar in once the hero has scrolled away. */
   fadeStyle: ComponentProps<typeof Animated.View>['style'];
 };
@@ -34,6 +38,7 @@ export const PlaylistCollapsedHeaderBar = memo(function PlaylistCollapsedHeaderB
   topInset,
   height,
   buttonsWidth,
+  isHeld = false,
   fadeStyle,
 }: PlaylistCollapsedHeaderBarProps) {
   const { systemColors } = useTheme();
@@ -42,7 +47,7 @@ export const PlaylistCollapsedHeaderBar = memo(function PlaylistCollapsedHeaderB
   const buttonsRoom = Math.max(SIDE_ROOM, buttonsWidth > 0 ? buttonsWidth + BUTTONS_SURROUND : 0);
   return (
     <Animated.View pointerEvents="none" style={[styles.bar, { height, paddingTop: topInset }, fadeStyle]}>
-      <ProgressiveBlur style={StyleSheet.absoluteFill} />
+      <ProgressiveBlur style={StyleSheet.absoluteFill} {...(isHeld && HELD_BLUR)} />
       <View style={styles.row}>
         <View style={[styles.buttonsRoom, { width: buttonsRoom }]} />
         <Text variant="headline" numberOfLines={1} color={systemColors.label} style={styles.name}>

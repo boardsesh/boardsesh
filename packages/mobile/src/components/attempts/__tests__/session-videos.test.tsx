@@ -26,8 +26,13 @@ vi.mock('../../../lib/attempts/use-archive', () => ({
 }));
 vi.mock('../../../lib/attempts/import-job-state', () => ({
   useImportJob: () => phone.job,
-  isImporting: (job: ImportJob | null) => !!job && job.phase !== 'done',
-  hasFailed: (job: ImportJob | null) => job?.phase === 'done' && job.slots.length > 0,
+  useImportState: () => {
+    const isStopped = phone.job?.phase === 'done';
+    if (!phone.job || (isStopped && phone.job.slots.length === 0)) {
+      return null;
+    }
+    return isStopped ? 'stopped' : 'running';
+  },
 }));
 vi.mock('../open-review', () => ({ openReview: open }));
 vi.mock('../open-attempts', () => ({ openSessionVideos: see }));

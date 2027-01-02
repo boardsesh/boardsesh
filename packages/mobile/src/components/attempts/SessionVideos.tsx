@@ -3,10 +3,11 @@ import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { useIsOffline } from '../../hooks/use-is-offline';
-import { hasFailed, isImporting, useImportJob, type ImportJob } from '../../lib/attempts/import-job-state';
+import { useImportJob, useImportState, type ImportJob } from '../../lib/attempts/import-job-state';
+import type { ReviewSession } from '../../lib/attempts/review-session';
 import type { SessionVideoCounts } from '../../lib/attempts/session-videos';
 import { validTimestamp } from '../../lib/attempts/types';
-import { useArchive } from '../../lib/attempts/use-archive';
+import { useArchive, type Archive } from '../../lib/attempts/use-archive';
 import { nowMs } from '../../lib/clock';
 import { SessionPostOffer } from '../video-post/SessionPostOffer';
 import { openSessionVideos } from './open-attempts';
@@ -15,16 +16,19 @@ import { SessionVideosView } from './SessionVideosView';
 import { useImportText } from './use-import-text';
 import { useSessionCounts } from './use-session-counts';
 
-type SessionVideosProps = {
+type SessionVideosTarget = {
   sessionId: string;
-  /** What the screen it is on calls the session. */
-  title: string;
   startedAt?: string | null;
   endedAt?: string | null;
-  /** The climber logged something here, so their videos can be matched. */
-  hasLogs: boolean;
   /** Runs before the import or the videos open over this screen. */
   onOpen?: () => void;
+};
+
+type SessionVideosProps = SessionVideosTarget & {
+  /** What the screen it is on calls the session. */
+  title: string;
+  /** The climber logged something here, so their videos can be matched. */
+  hasLogs: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -33,25 +37,60 @@ const timeOf = (time?: string | null) => {
   return validTimestamp(at) ? at : null;
 };
 
-/** The way from a session to the videos filmed during it. Nothing where private videos can't be kept. */
-export function SessionVideos({ sessionId, title, startedAt, endedAt, hasLogs, onOpen, style }: SessionVideosProps) {
+export type SessionVideosState = {
+  archive: Archive;
+  session: ReviewSession;
+  counts: SessionVideoCounts;
+  /** An import that runs, or that stopped. */
+  hasImport: boolean;
+  isOffline: boolean;
+  open: (mode: ReviewIntent['mode']) => () => void;
+  /** There is nothing to say but that videos can be imported. */
+  isFirstImport: boolean;
+};
+
+/** What there is to do with the videos filmed during a session. Null until it is known, and where none can be kept. */
+export function useSessionVideos(
+  { sessionId, startedAt, endedAt, onOpen }: SessionVideosTarget,
+  isOn = true,
+): SessionVideosState | null {
   const archive = useArchive();
   const session = useMemo(
     () => ({ id: sessionId, startedAt: timeOf(startedAt), endedAt: timeOf(endedAt) ?? nowMs() }),
     [sessionId, startedAt, endedAt],
   );
   const isOffline = useIsOffline();
-  const job = useImportJob(archive);
-  const counts = useSessionCounts(archive, session);
-  if (!archive || !counts) {
+  const hasImport = useImportState(archive) !== null;
+  const counts = useSessionCounts(archive, isOn ? session : undefined);
+  if (!isOn || !archive || !counts) {
     return null;
   }
   const open = (mode: ReviewIntent['mode']) => () => {
     onOpen?.();
     openReview(archive, mode, 'session', session);
   };
-  if (job && (isImporting(job) || hasFailed(job))) {
-    return <Importing job={job} onPress={open('resume')} style={style} />;
+  const isFirstImport = !hasImport && !isOffline && !counts.waiting && !counts.saved;
+  return { archive, session, counts, hasImport, isOffline, open, isFirstImport };
+}
+
+/** The way from a session to the videos filmed during it. Nothing where private videos can't be kept. */
+export function SessionVideos({ title, hasLogs, style, ...target }: SessionVideosProps) {
+  const state = useSessionVideos(target);
+  return state ? (
+    <SessionVideosRow state={state} title={title} hasLogs={hasLogs} onOpen={target.onOpen} style={style} />
+  ) : null;
+}
+
+/** The same as a row, for a screen that reads the state itself. */
+export function SessionVideosRow({
+  state: { archive, session, counts, hasImport, isOffline, open },
+  title,
+  hasLogs,
+  onOpen,
+  style,
+}: Pick<SessionVideosProps, 'title' | 'hasLogs' | 'onOpen' | 'style'> & { state: SessionVideosState }) {
+  if (hasImport) {
+    return <Importing archive={archive} onPress={open('resume')} style={style} />;
   }
   const seeSaved = () => {
     onOpen?.();
@@ -71,7 +110,14 @@ export function SessionVideos({ sessionId, title, startedAt, endedAt, hasLogs, o
   );
 }
 
-function Importing({ job, ...row }: { job: ImportJob; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+type ImportingProps = { onPress: () => void; style?: StyleProp<ViewStyle> };
+
+function Importing({ archive, ...row }: ImportingProps & { archive: Archive }) {
+  const job = useImportJob(archive);
+  return job ? <ImportProgress job={job} {...row} /> : null;
+}
+
+function ImportProgress({ job, ...row }: ImportingProps & { job: ImportJob }) {
   const { text, detail } = useImportText(job);
   return <SessionVideosView {...row} title={text} detail={detail} />;
 }

@@ -476,7 +476,22 @@
       "beta": "Beta",
       "playAll": "Alle ansehen",
       "playAllLabel": "Alle Videos dieser Session ansehen",
-      "quotedNote": "„{{note}}“"
+      "quotedNote": "„{{note}}“",
+      "boardAtGym": "{{board}} in {{gym}}",
+      "sends_one": "Begehung",
+      "sends_other": "Begehungen",
+      "flashes_one": "Flash",
+      "flashes_other": "Flashes",
+      "tries_one": "Versuch",
+      "tries_other": "Versuche",
+      "hardest": "schwerster",
+      "people": "{{names}} und {{last}}",
+      "peopleAndOthers_one": "{{names}} und {{count}} weitere*r",
+      "peopleAndOthers_other": "{{names}} und {{count}} weitere",
+      "hardestSend": "Schwerste Begehung",
+      "crew": "Crew",
+      "climbs": "Boulder",
+      "opensProfile": "Öffnet das Profil"
     },
     "betaVideos": {
       "title": "Beta-Videos",
@@ -1285,7 +1300,6 @@
   },
   "mobileDetail": {
     "notFound": "Session nicht gefunden",
-    "participants": "Kletterer*innen",
     "title": "Session"
   },
   "mobileJoin": {

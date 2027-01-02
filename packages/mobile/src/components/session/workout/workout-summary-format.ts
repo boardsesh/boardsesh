@@ -19,16 +19,11 @@ import {
   workoutHeadlineText as sharedHeadlineText,
   workoutRepBar,
   workoutTallyParts,
+  type WorkoutHeadlineLike,
   type WorkoutTranslate,
 } from '@boardsesh/workout-summary';
 import type { SessionSummary } from '@boardsesh/shared-schema';
-import type {
-  SessionWorkoutView,
-  WorkoutClimbView,
-  WorkoutHeadlineView,
-  WorkoutStageTally,
-  WorkoutStageView,
-} from './types';
+import type { SessionWorkoutView, WorkoutClimbView, WorkoutStageTally, WorkoutStageView } from './types';
 
 export { plannedReps, sentReps, workoutBlockName, workoutClimbOutcome, workoutGradeSpan, workoutRepBar };
 
@@ -113,7 +108,7 @@ export function workoutClimbAccessibilityLabel(
  * the same parts with a pause between them.
  */
 export function workoutHeadlineText(
-  headline: WorkoutHeadlineView,
+  headline: WorkoutHeadlineLike,
   t: WorkoutTranslate,
 ): { text: string; spoken: string } {
   const text = sharedHeadlineText(headline, t);

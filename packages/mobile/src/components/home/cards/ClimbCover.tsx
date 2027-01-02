@@ -18,6 +18,7 @@ export const ClimbCover = memo(function ClimbCover({
   grade = null,
   angle,
   inset,
+  mirrored,
   Thumbnail,
 }: {
   climb: HomeCardClimb;
@@ -28,6 +29,8 @@ export const ClimbCover = memo(function ClimbCover({
   /** Beside the grade: "40°". */
   angle?: string;
   inset?: number;
+  /** The climb was done mirrored. */
+  mirrored?: boolean;
   /** The stories' own, which reports when its art has painted. */
   Thumbnail?: ClimbArtThumbnail;
 }) {
@@ -41,7 +44,9 @@ export const ClimbCover = memo(function ClimbCover({
   return (
     <View style={[styles.cover, { width: size, height: size }]}>
       <GradeGround stops={stops} locations={COVER_STOP_LOCATIONS} />
-      {render ? <CoverPlate render={render} plate={plate} loadSprayWall Thumbnail={Thumbnail} /> : null}
+      {render ? (
+        <CoverPlate render={render} plate={plate} mirrored={mirrored} loadSprayWall Thumbnail={Thumbnail} />
+      ) : null}
       {lockup ? (
         <View style={[styles.lockup, lockup.isAcross ? styles.across : null, { width: lockup.width }]}>
           <RNText

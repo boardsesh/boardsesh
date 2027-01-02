@@ -476,7 +476,22 @@
       "beta": "Beta",
       "playAll": "Guarda tutti",
       "playAllLabel": "Guarda tutti i video di questa session",
-      "quotedNote": "«{{note}}»"
+      "quotedNote": "«{{note}}»",
+      "boardAtGym": "{{board}} a {{gym}}",
+      "sends_one": "ripetizione",
+      "sends_other": "ripetizioni",
+      "flashes_one": "flash",
+      "flashes_other": "flash",
+      "tries_one": "tentativo",
+      "tries_other": "tentativi",
+      "hardest": "il più duro",
+      "people": "{{names}} e {{last}}",
+      "peopleAndOthers_one": "{{names}} e {{count}} altro climber",
+      "peopleAndOthers_other": "{{names}} e altri {{count}}",
+      "hardestSend": "Il blocco più duro chiuso",
+      "crew": "Crew",
+      "climbs": "Blocchi",
+      "opensProfile": "Apre il suo profilo"
     },
     "betaVideos": {
       "title": "Video della beta",
@@ -1285,7 +1300,6 @@
   },
   "mobileDetail": {
     "notFound": "Session non trovata",
-    "participants": "Climber",
     "title": "Session"
   },
   "mobileJoin": {
