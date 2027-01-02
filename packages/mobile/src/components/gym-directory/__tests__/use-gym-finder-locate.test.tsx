@@ -46,10 +46,10 @@ const PARIS: PlaceSuggestion = {
 const request = vi.fn(async (): Promise<LocationPermission> => 'granted');
 
 /** The data, search and ⌖ hooks together, over a camera that flies as the real selection's does. */
-function renderFinder(fix: Coords | null) {
+function renderFinder(fix: Coords | null, lastKnown: Coords | null = null) {
   const hook = renderHook(
     ({ coords }: { coords: Coords | null }) => {
-      const data = useGymFinderData({ deviceCoords: coords });
+      const data = useGymFinderData({ deviceCoords: coords ?? lastKnown });
       const selection = {
         clearSelection: vi.fn(),
         openGym: vi.fn(),
@@ -59,7 +59,12 @@ function renderFinder(fix: Coords | null) {
       };
       const search = useGymFinderSearch({ deviceCoords: coords, distanceLabel: String, data, selection });
       const location = { coords, permission: (coords ? 'granted' : 'ask') as LocationPermission, request };
-      const locate = useGymFinderLocate({ location, showDeviceArea: search.showDeviceArea });
+      const locate = useGymFinderLocate({
+        location,
+        hasLastKnown: (coords ?? lastKnown) !== null,
+        followDevice: search.followDevice,
+        showDeviceArea: search.showDeviceArea,
+      });
       return { data, search, locate };
     },
     { initialProps: { coords: fix } },
@@ -123,5 +128,37 @@ describe('⌖ on the map card', () => {
     settle(LONDON);
     expect(result.current.data.center).toEqual(LONDON);
     expect(lastRead().center).toEqual(LONDON);
+  });
+
+  it('goes to the last position at once, then to the fix', () => {
+    const { result, settle, rerender } = renderFinder(null, BERLIN);
+    act(() => result.current.locate());
+    settle(BERLIN);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result.current.data.center).toEqual(BERLIN);
+
+    rerender({ coords: LONDON });
+    settle(LONDON);
+    expect(lastRead().center).toEqual(LONDON);
+  });
+
+  it('drops a town and a typed name on the way to the last position', () => {
+    const { result } = renderFinder(null, BERLIN);
+    act(() => result.current.search.onSelectPlace(PARIS));
+    act(() => result.current.data.filterByName('crux'));
+    act(() => result.current.locate());
+    expect(result.current.data.center).toEqual(BERLIN);
+    expect(result.current.data.viewCenter).toBeNull();
+    expect(result.current.data.appliedFilter.name).toBeUndefined();
+    expect(result.current.search.searchLabel).toBeNull();
+  });
+
+  it('leaves a town searched since alone when the fix lands', () => {
+    const { result, settle, rerender } = renderFinder(null, BERLIN);
+    act(() => result.current.locate());
+    settle(BERLIN);
+    act(() => result.current.search.onSelectPlace(PARIS));
+    rerender({ coords: LONDON });
+    expect(result.current.data.center).toEqual({ latitude: PARIS.latitude, longitude: PARIS.longitude });
   });
 });

@@ -119,6 +119,19 @@ export function useGymFinderSearch({ deviceCoords, distanceLabel, data, selectio
     [lookAt, moveCameraTo],
   );
 
+  // ⌖ while the fix is still on its way: the last position, as on opening. No
+  // view is chosen, so the map moves on to the fix unless the climber steps in.
+  const followDevice = useCallback(() => {
+    searchGenerationRef.current += 1;
+    setInputText('');
+    setPicked(null);
+    clearSelection();
+    const lastKnown = leaveView({ clearFilters: false, clearName: true });
+    if (lastKnown) {
+      moveCameraTo(lastKnown);
+    }
+  }, [clearSelection, leaveView, moveCameraTo]);
+
   const onSelectPlace = useCallback(
     (place: PlaceSuggestion) => {
       searchGenerationRef.current += 1;
@@ -219,6 +232,7 @@ export function useGymFinderSearch({ deviceCoords, distanceLabel, data, selectio
       onSelectGym,
       clearSearch,
       showDeviceArea,
+      followDevice,
     }),
     [
       inputText,
@@ -232,6 +246,7 @@ export function useGymFinderSearch({ deviceCoords, distanceLabel, data, selectio
       onSelectGym,
       clearSearch,
       showDeviceArea,
+      followDevice,
     ],
   );
 }

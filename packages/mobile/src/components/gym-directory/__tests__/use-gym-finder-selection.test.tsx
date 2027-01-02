@@ -78,12 +78,16 @@ const NO_FILTER = {};
 
 const camera = { setCenter: vi.fn(), showWorld: vi.fn() };
 const expectCameraSettle = vi.fn();
+const holdView = vi.fn();
+const hasMovedCamera = vi.fn(() => false);
+const noteMapLoaded = vi.fn();
 const revealRow = vi.fn();
 
 type Props = {
   route?: GymFinderRoute;
   coords?: Coords | null;
   status?: LocationStatus;
+  openWithoutFix?: boolean;
   center?: Coords | null;
   viewCenter?: Coords | null;
   committedFilter?: { boardTypes?: ('kilter' | 'tension')[] };
@@ -95,6 +99,7 @@ function renderSelection(initial: Props = {}) {
       route = {},
       coords = LONDON,
       status = 'granted',
+      openWithoutFix = false,
       center,
       viewCenter = null,
       committedFilter = NO_FILTER,
@@ -104,12 +109,17 @@ function renderSelection(initial: Props = {}) {
         mapAvailableOnOpen: true,
         route,
         location: { coords, status },
+        openWithoutFix,
         data: {
           center: center === undefined ? (viewCenter ?? coords) : center,
           viewCenter,
           gyms: [CRUX, ARCH],
           committedFilter,
           expectCameraSettle,
+          holdView,
+          hasMovedCamera,
+          noteMapLoaded,
+          searchingEverywhere: false,
         },
       }),
     { initialProps: initial },
@@ -124,6 +134,7 @@ const pickEvents = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   routerMock.canGoBack.mockReturnValue(true);
+  hasMovedCamera.mockReturnValue(false);
   captured.activateOptions = null;
   captured.analyticsOptions = null;
   captured.roster = { data: undefined, isPending: true };
@@ -242,6 +253,34 @@ describe('useGymFinderSelection', () => {
     rerender({ coords: LONDON, status: 'granted' });
     expect(camera.setCenter).toHaveBeenCalledWith(LONDON);
     expect(expectCameraSettle).toHaveBeenCalledWith(LONDON);
+  });
+
+  it('opens on the world while a slow fix is on its way, then flies to it', () => {
+    const { result, rerender } = renderSelection({ coords: null, status: 'loading', openWithoutFix: true });
+    expect(result.current.showMap).toBe(true);
+    expect(camera.setCenter).not.toHaveBeenCalled();
+
+    rerender({ coords: LONDON, status: 'granted' });
+    expect(camera.setCenter).toHaveBeenCalledExactlyOnceWith(LONDON);
+  });
+
+  it('follows the fix only when it lands far from the position the map opened on', () => {
+    const { result, rerender } = renderSelection({ status: 'loading' });
+    expect(result.current.showMap).toBe(true);
+    rerender({ coords: { latitude: 51.51, longitude: -0.12 } });
+    expect(camera.setCenter).not.toHaveBeenCalled();
+
+    const brighton = { latitude: 50.8225, longitude: -0.1372 };
+    rerender({ coords: brighton });
+    expect(camera.setCenter).toHaveBeenCalledExactlyOnceWith(brighton);
+  });
+
+  it('leaves the camera on a picked gym when the fix lands', () => {
+    const { result, rerender } = renderSelection({ status: 'loading' });
+    act(() => result.current.onPressGym(CRUX));
+    camera.setCenter.mockClear();
+    rerender({ coords: { latitude: 50.8225, longitude: -0.1372 } });
+    expect(camera.setCenter).not.toHaveBeenCalled();
   });
 
   it('does not fly to a late fix once a search has chosen a view', () => {

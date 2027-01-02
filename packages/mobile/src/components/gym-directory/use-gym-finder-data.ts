@@ -28,6 +28,7 @@ import {
   toggleSizeFilter,
   type WallFinderFilter,
 } from '../../lib/wall-finder-filter';
+import { createCameraMoveWatch } from './camera-move-watch';
 import { zoomedInToSearch } from './map-search-zoom';
 import { boardTypesFromSummaries, gymMapMarkers, type FinderGym } from './gym-list-rows';
 
@@ -60,7 +61,10 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
   // The chosen view (a searched place, a picked gym or a settled pan) wins;
   // without one, the device fix.
   const [viewCenter, setViewCenter] = useState<Coords | null>(null);
-  const center = viewCenter ?? deviceCoords ?? null;
+  // A name searched with no centre looks everywhere, and keeps doing so when a
+  // position arrives: its results must not shrink to the climber's own area.
+  const [searchingEverywhere, setSearchingEverywhere] = useState(false);
+  const center = viewCenter ?? (searchingEverywhere ? null : deviceCoords);
 
   // Refs mirror state so the stable, debounced handlers read fresh values
   // without being torn down and rebuilt on every pan.
@@ -70,6 +74,8 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
   viewCenterRef.current = viewCenter;
   const deviceCoordsRef = useRef(deviceCoords);
   deviceCoordsRef.current = deviceCoords;
+  const centerRef = useRef(center);
+  centerRef.current = center;
   // The target of the last camera flight we asked for (a search, a row tap, a
   // reset). The settle near it must NOT be read as a user pan.
   const programmaticTargetRef = useRef<Coords | null>(null);
@@ -98,13 +104,24 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
   });
   // The camera as the map last reported it: Expand hands it to the full-screen map.
   const lastCameraRef = useRef<{ center: Coords; zoom?: number } | null>(null);
+  // The climber took over the map: keep the list on the area it is on, so a fix
+  // that lands later does not move it.
+  const holdView = useCallback(() => {
+    setViewCenter((current) => current ?? centerRef.current);
+  }, []);
+  const [cameraWatch] = useState(createCameraMoveWatch);
   const handleRegionChange = useCallback(
     (coords: Coords, zoom?: number) => {
       cameraZoomRef.current = zoom;
       lastCameraRef.current = { center: coords, zoom };
+      const hadMoved = cameraWatch.hasMoved();
+      cameraWatch.report({ center: coords, zoom }, programmaticTargetRef.current !== null);
+      if (!hadMoved && cameraWatch.hasMoved()) {
+        holdView();
+      }
       cameraMoved(coords);
     },
-    [cameraMoved],
+    [cameraMoved, cameraWatch, holdView],
   );
   const readCamera = useCallback(
     (): { center: Coords | null; zoom?: number } =>
@@ -112,9 +129,13 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
     [],
   );
   /** The camera is flying to `coords` (null: somewhere untracked, the world view). */
-  const expectCameraSettle = useCallback((coords: Coords | null) => {
-    programmaticTargetRef.current = coords;
-  }, []);
+  const expectCameraSettle = useCallback(
+    (coords: Coords | null) => {
+      programmaticTargetRef.current = coords;
+      cameraWatch.flew();
+    },
+    [cameraWatch],
+  );
 
   // Gyms only: standalone boards left the finder (the picker's Near you shelf
   // lists them), so a pan no longer spends the 20-a-minute board search.
@@ -162,6 +183,7 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       const unnamed = { ...appliedFilterRef.current, name: undefined };
       const filter = fitFilter ? fitFilter(unnamed) : unnamed;
       setViewCenter(coords);
+      setSearchingEverywhere(false);
       setAppliedFilter(filter);
       resetSearch({ center: coords, filter });
     },
@@ -172,13 +194,15 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
     (name: string) => {
       const filter = { ...appliedFilterRef.current, name };
       setAppliedFilter(filter);
-      resetSearch({ center: viewCenterRef.current ?? deviceCoordsRef.current ?? null, filter });
+      setSearchingEverywhere(centerRef.current === null);
+      resetSearch({ center: centerRef.current, filter });
     },
     [resetSearch],
   );
   /** Enter on an empty field: every filter off, around wherever the view is now. */
   const resetFilter = useCallback(() => {
     setAppliedFilter(DEFAULT_WALL_FINDER_FILTER);
+    setSearchingEverywhere(false);
     resetSearch({
       center: viewCenterRef.current ?? deviceCoordsRef.current ?? null,
       filter: DEFAULT_WALL_FINDER_FILTER,
@@ -189,13 +213,16 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
    * Returns the fix it went back to, for the camera to follow.
    */
   const leaveView = useCallback(
-    ({ clearFilters }: { clearFilters: boolean }): Coords | null => {
-      if (clearFilters) {
-        setAppliedFilter(DEFAULT_WALL_FINDER_FILTER);
+    ({ clearFilters, clearName = false }: { clearFilters: boolean; clearName?: boolean }): Coords | null => {
+      let filter = clearFilters ? DEFAULT_WALL_FINDER_FILTER : appliedFilterRef.current;
+      if (clearName) {
+        filter = { ...filter, name: undefined };
       }
+      setAppliedFilter(filter);
+      setSearchingEverywhere(false);
       const fix = deviceCoordsRef.current ?? null;
       setViewCenter(null);
-      resetSearch({ center: fix, filter: clearFilters ? DEFAULT_WALL_FINDER_FILTER : appliedFilterRef.current });
+      resetSearch({ center: fix, filter });
       return fix;
     },
     [resetSearch],
@@ -249,6 +276,12 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       handleRegionChange,
       readCamera,
       expectCameraSettle,
+      holdView,
+      /** The climber has moved the map since it opened or we last flew it. */
+      hasMovedCamera: cameraWatch.hasMoved,
+      /** Google Maps has loaded: what it reports next is our own last flight. */
+      noteMapLoaded: cameraWatch.mapLoaded,
+      searchingEverywhere,
       lookAt,
       filterByName,
       resetFilter,
@@ -277,6 +310,9 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       handleRegionChange,
       readCamera,
       expectCameraSettle,
+      holdView,
+      cameraWatch,
+      searchingEverywhere,
       lookAt,
       filterByName,
       resetFilter,

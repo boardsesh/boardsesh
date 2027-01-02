@@ -9,9 +9,15 @@ import type { Coords, DeviceLocation } from '../../lib/use-device-location';
 
 export function useGymFinderLocate({
   location,
+  hasLastKnown,
+  followDevice,
   showDeviceArea,
 }: {
   location: Pick<DeviceLocation, 'coords' | 'permission' | 'request'>;
+  /** The phone's last position is known: somewhere to go while the fix is on its way. */
+  hasLastKnown: boolean;
+  /** Go there, and on to the fix when it lands. */
+  followDevice: () => void;
   showDeviceArea: (coords: Coords) => void;
 }) {
   const { coords, permission, request } = location;
@@ -22,11 +28,14 @@ export function useGymFinderLocate({
     track(event.name, event.properties);
     if (coords) {
       showDeviceArea(coords);
+    } else if (hasLastKnown) {
+      followDevice();
+      void request();
     } else if (permission !== 'blocked') {
       pendingLocate.current = true;
       void request();
     }
-  }, [coords, permission, request, showDeviceArea]);
+  }, [coords, hasLastKnown, permission, request, showDeviceArea, followDevice]);
   useEffect(() => {
     if (pendingLocate.current && coords) {
       pendingLocate.current = false;
