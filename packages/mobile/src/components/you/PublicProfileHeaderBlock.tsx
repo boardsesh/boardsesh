@@ -65,7 +65,7 @@ export function PublicProfileHeaderBlock({
       <View style={styles.identityRow}>
         <Avatar uri={profile.avatarUrl} name={profile.displayName} size={AVATAR_SIZE} />
         <View style={styles.identityText}>
-          <Text variant="title2" numberOfLines={2} style={styles.name}>
+          <Text variant="title2" emphasized numberOfLines={2}>
             {displayName}
           </Text>
           {profile.canViewActivity !== false ? (
@@ -238,9 +238,6 @@ const styles = StyleSheet.create({
   identityText: {
     flex: 1,
     gap: spacing[1],
-  },
-  name: {
-    fontWeight: '700',
   },
   countsRow: {
     flexDirection: 'row',

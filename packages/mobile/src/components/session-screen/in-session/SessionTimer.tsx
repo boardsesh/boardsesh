@@ -45,7 +45,7 @@ export function SessionTimer({ startedAt, color }: SessionTimerProps) {
   }
 
   return (
-    <Text variant="title2" color={color} style={{ fontVariant: ['tabular-nums'], fontWeight: '700' }}>
+    <Text variant="title2" numeric color={color}>
       {format(now - start)}
     </Text>
   );

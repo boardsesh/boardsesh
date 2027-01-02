@@ -158,8 +158,6 @@ const createStyles = (textStyles: TypographyScale) =>
     },
     barText: {
       fontWeight: '800',
-      textTransform: 'uppercase',
-      letterSpacing: 0.4,
     },
     barDetail: {
       opacity: 0.85,
@@ -178,8 +176,6 @@ const createStyles = (textStyles: TypographyScale) =>
     onWallLabel: {
       fontSize: textStyles.caption1.fontSize,
       fontWeight: '700',
-      textTransform: 'uppercase',
-      letterSpacing: 0.3,
     },
     onWallName: {
       flexShrink: 1,

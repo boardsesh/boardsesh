@@ -342,7 +342,7 @@ describe('SessionFeedCard hero board art', () => {
       />,
     );
     const isArt = () => container.querySelector('[data-thumb]') !== null;
-    const isVideo = () => container.textContent?.includes('SESSIONFEEDCARD.BETAEYEBROW');
+    const isVideo = () => container.textContent?.includes('sessionFeedCard.betaEyebrow');
     expect([isArt(), isVideo()]).toEqual([false, true]);
     act(() => goneVideos.hide([linkId(reel)]));
     expect([isArt(), isVideo()]).toEqual([true, false]);

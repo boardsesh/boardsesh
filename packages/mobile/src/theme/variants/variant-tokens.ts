@@ -269,9 +269,8 @@ export const sectionCaptionByVariant = {
 
 /**
  * Apply a section-caption treatment to a label: returns the (possibly uppercased)
- * text plus the style fragment, so `SectionHeader` and `FeedSectionLabel` stay
- * branch-free and identical. No variant uppercases today. If one ever does,
- * use `toLocaleUpperCase(locale)`: a plain `.toUpperCase()` is locale-blind (it
+ * text plus the style fragment, so `SectionHeader` stays branch-free. No
+ * variant uppercases today. If one ever does, use `toLocaleUpperCase(locale)`: a plain `.toUpperCase()` is locale-blind (it
  * turns Turkish `i` into `I`, and German `ß` into `SS`).
  */
 export function applySectionCaption(

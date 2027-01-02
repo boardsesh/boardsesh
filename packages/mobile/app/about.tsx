@@ -239,7 +239,6 @@ const styles = StyleSheet.create({
   },
   heroTitle: {
     textAlign: 'center',
-    fontWeight: '800',
   },
   heroBody: {
     marginTop: spacing[3],

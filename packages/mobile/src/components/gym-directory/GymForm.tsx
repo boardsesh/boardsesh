@@ -332,7 +332,6 @@ const createStyles = (textStyles: TypographyScale) =>
     sectionLabel: {
       marginTop: spacing[3],
       marginBottom: spacing[1],
-      textTransform: 'uppercase',
     },
     input: {
       paddingHorizontal: spacing[3],

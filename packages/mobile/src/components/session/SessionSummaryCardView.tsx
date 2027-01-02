@@ -113,7 +113,7 @@ export function SessionSummaryCardView({
 
       <View style={styles.headlineStats}>
         <View style={styles.headlineStat}>
-          <Text variant="largeTitle" style={styles.statNumber}>
+          <Text variant="largeTitle" numeric>
             {session.totalSends}
           </Text>
           <Text variant="subheadline" color={systemColors.secondaryLabel}>
@@ -126,7 +126,7 @@ export function SessionSummaryCardView({
               <View
                 style={[styles.gradeAccent, { backgroundColor: gradeChartColor(session.hardestGrade, colorScheme) }]}
               />
-              <Text variant="largeTitle" color={systemColors.label} style={[styles.statNumber, styles.gradeNumber]}>
+              <Text variant="largeTitle" numeric color={systemColors.label} style={styles.gradeNumber}>
                 {displayHardestGrade ?? session.hardestGrade}
               </Text>
             </View>
@@ -139,13 +139,13 @@ export function SessionSummaryCardView({
       <View style={styles.secondaryStats}>
         <View style={styles.metaItem}>
           <Icon name="flash.fill" size={14} color={systemColors.secondaryLabel} />
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.secondaryNumber}>
+          <Text variant="footnote" emphasized numeric color={systemColors.secondaryLabel}>
             {tSession('detail.flashesCount', { count: session.totalFlashes })}
           </Text>
         </View>
         <View style={styles.metaItem}>
           <Icon name="circle" size={14} color={systemColors.secondaryLabel} />
-          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.secondaryNumber}>
+          <Text variant="footnote" emphasized numeric color={systemColors.secondaryLabel}>
             {tSession('detail.attemptsCount', { count: session.totalAttempts })}
           </Text>
         </View>
@@ -202,8 +202,6 @@ const styles = StyleSheet.create({
   gradeValue: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], minWidth: 0 },
   gradeAccent: { width: spacing[1], height: spacing[6], borderRadius: spacing[1], flexShrink: 0 },
   gradeNumber: { flexShrink: 1, minWidth: 0 },
-  statNumber: { fontWeight: '700', fontVariant: ['tabular-nums'] },
-  secondaryNumber: { fontWeight: '600', fontVariant: ['tabular-nums'] },
   secondaryStats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing[4], marginTop: spacing[3] },
   social: { marginTop: spacing[2] },
 });

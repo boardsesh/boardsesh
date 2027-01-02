@@ -109,8 +109,6 @@ const styles = StyleSheet.create({
   },
   previewTagText: {
     fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
   },
   gradeChip: {
     borderRadius: borderRadius.md,

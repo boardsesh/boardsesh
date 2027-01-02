@@ -44,6 +44,7 @@ import {
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { BoardName, BoardPresenceClimb, Climb, UserBoard } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
+import { SectionHeaderText } from '../SectionHeaderText';
 import { GymWallSwitcher } from './GymWallSwitcher';
 
 import { SprayWallActions } from '../board-discovery/SprayWallActions';
@@ -953,9 +954,7 @@ function NowOnTheWallPanelComponent(
           // wall history has landed, and this block is on screen at the top of the
           // sheet (the history rows below are virtualized and off-screen).
           <View testID="board-sheet-stats" style={styles.statsBlock}>
-            <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionHeader}>
-              {t('mobile.boardPresence.statsHeader')}
-            </Text>
+            <SectionHeaderText style={styles.sectionHeader}>{t('mobile.boardPresence.statsHeader')}</SectionHeaderText>
             <View style={styles.statTiles}>
               <StatTile
                 value={String(stats.climbsSentCount)}
@@ -1001,11 +1000,11 @@ function NowOnTheWallPanelComponent(
         ) : null}
         {combinedHistory.length > 0 ? (
           <ShowcaseAnchorView name="wall-history" enabled={variant === 'sheet'}>
-            <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionHeader}>
+            <SectionHeaderText style={styles.sectionHeader}>
               {t('mobile.boardPresence.historyHeader')}
               {' · '}
               {t('mobile.boardPresence.historyWindow')}
-            </Text>
+            </SectionHeaderText>
           </ShowcaseAnchorView>
         ) : null}
       </View>
@@ -1048,9 +1047,7 @@ function NowOnTheWallPanelComponent(
   const listEmpty = useMemo(
     () => (
       <View>
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionHeader}>
-          {t('mobile.boardPresence.historyWindow')}
-        </Text>
+        <SectionHeaderText style={styles.sectionHeader}>{t('mobile.boardPresence.historyWindow')}</SectionHeaderText>
         {currentClimb ? null : (
           <View style={styles.empty}>
             {/* secondaryLabel, not tertiary: on a glass sheet this sits over the

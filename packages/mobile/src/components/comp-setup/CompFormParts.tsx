@@ -12,6 +12,7 @@ import { PressableSurface } from '../PressableSurface';
 import type { AppMenuAction } from '../AppMenu.types';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { Text } from '../Text';
+import { SectionHeaderText } from '../SectionHeaderText';
 
 // The pieces every comp setup form is built from: a keyboard-aware scroll, a
 // labelled text field with an optional counter, and a row whose value opens a
@@ -198,12 +199,7 @@ export function CompGroup({ children, footnote }: { children: ReactNode; footnot
 
 /** A plain label above a group. */
 export function CompGroupLabel({ children }: { children: string }) {
-  const { systemColors } = useTheme();
-  return (
-    <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.groupLabel} accessibilityRole="header">
-      {children}
-    </Text>
-  );
+  return <SectionHeaderText style={styles.groupLabel}>{children}</SectionHeaderText>;
 }
 
 const styles = StyleSheet.create({
@@ -211,14 +207,14 @@ const styles = StyleSheet.create({
   content: { padding: spacing[4], gap: spacing[4] },
   field: { gap: spacing[1] },
   labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  label: { textTransform: 'uppercase', flexShrink: 1 },
+  label: { flexShrink: 1 },
   footnote: { marginTop: spacing[1] },
   menuRow: { flexWrap: 'wrap', justifyContent: 'space-between' },
   menuLabel: { flexShrink: 1 },
   valueRow: { justifyContent: 'space-between' },
   value: { flexShrink: 1, textAlign: 'right' },
   group: { gap: spacing[1] },
-  groupLabel: { textTransform: 'uppercase', marginBottom: -spacing[2] },
+  groupLabel: { marginBottom: -spacing[2] },
 });
 
 const createFieldStyles = (textStyles: TypographyScale) =>

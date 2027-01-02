@@ -142,7 +142,7 @@ describe.each(heroes)('the bookmark beside $hero', ({ video }) => {
     ['two lines', 'The long way\nround'],
   ])('stands by the first line of a name on %s', (_lines, climbName) => {
     const { height, text, name, climb, area } = measure({ climbName, video });
-    expect(text?.includes('sessionFeedCard.betaEyebrow'.toUpperCase())).toBe(video !== undefined);
+    expect(text?.includes('sessionFeedCard.betaEyebrow')).toBe(video !== undefined);
     expect(text?.includes('sessionFeedCard.betaBy')).toBe(video?.uploader ?? false);
     expect(text?.includes('@lena.climbs')).toBe(video?.handle ?? false);
 

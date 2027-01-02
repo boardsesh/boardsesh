@@ -29,6 +29,9 @@ vi.mock('react-i18next', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
+vi.mock('../../SectionHeaderText', () => ({
+  SectionHeaderText: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+}));
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../you/AvatarGroup', () => ({ AvatarGroup: () => null }));

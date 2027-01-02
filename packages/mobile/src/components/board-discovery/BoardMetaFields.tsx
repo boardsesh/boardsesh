@@ -71,7 +71,7 @@ export type BoardVisibilityBuilder = {
   selectedGym?: { uuid: string } | null;
 };
 
-/** Uppercase caption above a field group. Exported so both forms label alike. */
+/** Caption above a field group. Exported so both forms label alike. */
 export function SectionLabel({ children }: { children: string }) {
   const styles = useTypographyStyles(createStyles);
   const { systemColors } = useTheme();
@@ -466,7 +466,6 @@ const createStyles = (textStyles: TypographyScale) =>
     sectionLabel: {
       marginTop: spacing[3],
       marginBottom: spacing[1],
-      textTransform: 'uppercase',
     },
     input: {
       paddingHorizontal: spacing[3],

@@ -100,7 +100,7 @@
     "topPercent": "Top {{value}}%",
     "moreSentThan": "More problems sent than {{value}}% of climbers",
     "activity": "Activity",
-    "gradeDistribution": "Grade Distribution",
+    "gradeDistribution": "Grade distribution",
     "gradeDots": {
       "summary_one": "{{count}} send so far · hardest {{grade}}",
       "summary_other": "{{count}} sends so far · hardest {{grade}}",

@@ -25,7 +25,7 @@ vi.mock('react-i18next', () => ({
         case 'detail.hardestLabel':
           return `Hardest: ${grade}`;
         case 'detail.gradeDistribution':
-          return 'Grade Distribution';
+          return 'Grade distribution';
         case 'detail.sessionGradeDistribution':
           return 'Session grade distribution';
         case 'overview.goal':
@@ -123,7 +123,7 @@ describe('SessionOverviewPanel', () => {
     render(<SessionOverviewPanel {...props} />);
 
     expect(screen.getByTestId('css-bar-chart')).toBeTruthy();
-    expect(screen.getByText('Grade Distribution')).toBeTruthy();
+    expect(screen.getByText('Grade distribution')).toBeTruthy();
   });
 
   it('does not render grade distribution chart when gradeDistribution is empty', () => {

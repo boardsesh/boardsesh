@@ -276,19 +276,16 @@ vi.mock('../../ClimbListRow', () => ({
 vi.mock('../../queue-control/AccessoryClimbThumbnail', () => ({
   AccessoryClimbThumbnail: () => createElement('div', { 'data-thumb': 'true' }),
 }));
-vi.mock('../../../providers/theme-provider', () => ({
-  useOptionalTheme: () => null,
-  useTheme: () => ({
-    systemColors: {
-      label: '#000',
-      secondaryLabel: '#666',
-      tertiaryLabel: '#999',
-      secondaryBackground: cardSurface.background,
-      separator: '#ccc',
-    },
-    brandColors: { warning: '#B45309', primary: '#6D28D9' },
-  }),
-}));
+vi.mock('../../../providers/theme-provider', async () => {
+  const { wallPanelTheme } = await import('./wall-panel-theme');
+  return {
+    useOptionalTheme: () => null,
+    useTheme: () => ({
+      ...wallPanelTheme,
+      systemColors: { ...wallPanelTheme.systemColors, secondaryBackground: cardSurface.background },
+    }),
+  };
+});
 vi.mock('../../../providers/toast-provider', () => ({
   useToast: () => ({ showToast: toast.showToast }),
 }));

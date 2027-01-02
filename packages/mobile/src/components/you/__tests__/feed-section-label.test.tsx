@@ -3,9 +3,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
-// FeedSectionLabel keys on `theme.sectionCaption` (variant, not Platform.OS).
-// Both variants are sentence case in secondaryLabel now (HIG Lists and tables);
-// the old Liquid Glass caption uppercased, dimmed and tracked out.
+// FeedSectionLabel takes its type from the UI variant, not Platform.OS, as SectionHeader does:
+// footnote semibold in secondaryLabel on Liquid Glass, titleSmall (14/500) in onSurfaceVariant
+// on Material. Sentence case on both.
 const ctrl = vi.hoisted(() => ({ variant: 'liquidGlass' as 'liquidGlass' | 'material' }));
 
 vi.mock('react-native', () => ({
@@ -15,33 +15,52 @@ vi.mock('react-native', () => ({
   PlatformColor: (name: string) => name,
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ children, color }: { children?: ReactNode; color?: string }) =>
-    createElement('span', { 'data-color': color }, children),
+  Text: ({
+    children,
+    color,
+    variant,
+    accessibilityRole,
+    style,
+  }: {
+    children?: ReactNode;
+    color?: string;
+    variant?: string;
+    accessibilityRole?: string;
+    style?: Array<{ fontWeight?: string } | undefined>;
+  }) =>
+    createElement(
+      'span',
+      {
+        'data-color': color,
+        'data-variant': variant,
+        'data-weight': style?.[0]?.fontWeight,
+        'data-role': accessibilityRole,
+      },
+      children,
+    ),
 }));
-vi.mock('../../../providers/theme-provider', async () => {
-  const { sectionCaptionByVariant } = await import('../../../theme/variants/variant-tokens');
-  return {
-    useTheme: () => ({
-      variant: ctrl.variant,
-      systemColors: { secondaryLabel: 'secondaryLabel' },
-      sectionCaption: sectionCaptionByVariant[ctrl.variant],
-    }),
-  };
-});
+vi.mock('../../../providers/theme-provider', () => ({
+  useTheme: () => ({
+    variant: ctrl.variant,
+    systemColors: { secondaryLabel: 'secondaryLabel' },
+    m3: { onSurfaceVariant: 'onSurfaceVariant' },
+  }),
+}));
 
 import { FeedSectionLabel } from '../FeedSectionLabel';
 
-describe('FeedSectionLabel caption casing', () => {
-  it('keeps sentence case in secondaryLabel on Liquid Glass, even on Android', () => {
-    ctrl.variant = 'liquidGlass';
-    const { getByText, queryByText } = render(createElement(FeedSectionLabel, { label: 'Today' }));
-    expect(queryByText('TODAY')).toBeNull();
-    expect(getByText('Today').getAttribute('data-color')).toBe('secondaryLabel');
-  });
-
-  it('keeps sentence case on Material (was wrongly uppercased on iOS)', () => {
-    ctrl.variant = 'material';
+describe('FeedSectionLabel', () => {
+  it.each([
+    ['liquidGlass', 'footnote', '600', 'secondaryLabel'],
+    ['material', 'subheadline', '500', 'onSurfaceVariant'],
+  ] as const)('is a sentence-case header on %s', (variant, textVariant, weight, color) => {
+    ctrl.variant = variant;
     const { getByText } = render(createElement(FeedSectionLabel, { label: 'Today' }));
-    expect(getByText('Today')).toBeTruthy();
+    expect(Object.fromEntries(Object.entries(getByText('Today').dataset))).toEqual({
+      variant: textVariant,
+      weight,
+      color,
+      role: 'header',
+    });
   });
 });

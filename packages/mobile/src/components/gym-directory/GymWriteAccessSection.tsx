@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { GymMemberRole } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
+import { SectionHeaderText } from '../SectionHeaderText';
 import { Icon } from '../Icon';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
@@ -214,9 +215,7 @@ export function GymWriteAccessSection({ gymUuid }: { gymUuid: string }) {
   };
   return (
     <View style={styles.section}>
-      <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.sectionLabel}>
-        {t('mobile.gymGrant.sectionTitle')}
-      </Text>
+      <SectionHeaderText style={styles.sectionLabel}>{t('mobile.gymGrant.sectionTitle')}</SectionHeaderText>
       <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.description}>
         {t('mobile.gymGrant.description')}
       </Text>
@@ -254,9 +253,9 @@ export function GymWriteAccessSection({ gymUuid }: { gymUuid: string }) {
         </View>
       ) : null}
 
-      <Text variant="footnote" color={systemColors.secondaryLabel} style={[styles.sectionLabel, styles.rosterLabel]}>
+      <SectionHeaderText style={[styles.sectionLabel, styles.rosterLabel]}>
         {t('mobile.gymGrant.membersTitle')}
-      </Text>
+      </SectionHeaderText>
       {renderGrantedMembers()}
     </View>
   );
@@ -269,7 +268,6 @@ const createStyles = (textStyles: TypographyScale) =>
     },
     sectionLabel: {
       marginBottom: spacing[1],
-      textTransform: 'uppercase',
     },
     rosterLabel: {
       marginTop: spacing[5],

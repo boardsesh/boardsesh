@@ -620,7 +620,6 @@ const styles = StyleSheet.create({
   },
   newPillLabel: {
     fontWeight: '700',
-    textTransform: 'uppercase',
   },
 });
 
