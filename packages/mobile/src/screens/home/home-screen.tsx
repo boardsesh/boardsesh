@@ -2,7 +2,6 @@ import type { CrewFeedItem } from '@boardsesh/shared-schema';
 import { type FlashListRef } from '@shopify/flash-list';
 import { useCallback, useRef } from 'react';
 import { HomeBoardPill } from '../../components/home/board-pill/HomeBoardPill';
-import { HomeBoardSwitcher } from '../../components/home/board-switcher/HomeBoardSwitcher';
 import { HomeCustomizeSheet } from '../../components/home/HomeCustomizeSheet';
 import { HomeView } from '../../components/home/HomeView';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
@@ -97,7 +96,6 @@ export function HomeScreen() {
       overlays={
         <>
           {threadSheet}
-          <HomeBoardSwitcher />
           {layout.mountCustomizeSheet ? (
             <HomeCustomizeSheet visible={layout.customizeOpen} onClose={layout.handleCloseCustomize} />
           ) : null}

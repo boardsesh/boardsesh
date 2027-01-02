@@ -1,5 +1,4 @@
 // Install Sentry before PostHog and worklet error handlers wrap it.
-import { boardPickerRouteOptions } from './lib/boards/board-picker-sheet';
 import { wrapWithSentry } from './lib/sentry';
 // Configure Observe before the router reads isInitialized() on first mount.
 import './lib/observe-bootstrap';
@@ -13,6 +12,7 @@ import { initializeUserDataExportDownloads } from './lib/user-data-export-downlo
 import { startHoldShapeSystemDefaultSync } from './lib/hold-shape-system-default';
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet } from 'react-native';
+import { boardPickerRouteOptions } from './lib/boards/board-picker-sheet';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
 import { fullScreenCovers } from './components/navigation/full-screen-covers';

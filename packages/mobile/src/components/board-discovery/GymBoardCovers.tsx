@@ -1,14 +1,13 @@
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { useTheme } from '../../../providers/theme-provider';
-import { borderRadius, spacing } from '../../../theme/tokens';
-import { BoardThumbnail } from '../../boards/BoardThumbnail';
-import { PressableSurface } from '../../PressableSurface';
-import { Text } from '../../Text';
-import type { SwitcherBoard } from './home-switcher-boards';
-import { switcherBoardLabel } from './switcher-board-label';
-import { SwitcherBoardDetail } from './SwitcherBoardDetail';
+import { useTheme } from '../../providers/theme-provider';
+import { borderRadius, spacing } from '../../theme/tokens';
+import { BoardThumbnail } from '../boards/BoardThumbnail';
+import { Icon } from '../Icon';
+import { PressableSurface } from '../PressableSurface';
+import { Text } from '../Text';
+import type { GymBoardCover } from './gym-board-covers';
 
 const GUTTER = spacing[4];
 const GAP = spacing[3];
@@ -22,6 +21,9 @@ const COVER_RATIO = 1.1;
 const RING_WIDTH = 2.5;
 const RING_GAP = 2;
 const RING_OUTSET = RING_WIDTH + RING_GAP;
+const CHECK_SIZE = 16;
+/** Two lines of name and one of detail. */
+const WORDS_HEIGHT = 2 * 20 + 18;
 
 export function coverWidthFor(listWidth: number, coverCount: number): number {
   const hasMore = coverCount > COVERS_IN_VIEW;
@@ -30,39 +32,43 @@ export function coverWidthFor(listWidth: number, coverCount: number): number {
 }
 
 const coverArtHeight = (width: number) => Math.round(width * COVER_RATIO);
-/** The name and the angle under the art, on a line each. */
-const COVER_WORDS_HEIGHT = spacing[2] + 20 + 18;
-/** The row of covers in a list this wide. */
-export const coversHeightFor = (listWidth: number) =>
-  Math.ceil(RING_OUTSET) + coverArtHeight(coverWidthFor(listWidth, COVERS_IN_VIEW)) + COVER_WORDS_HEIGHT;
 
-const keyExtractor = ({ board }: SwitcherBoard) => board.uuid;
+const keyExtractor = ({ board }: GymBoardCover) => board.uuid;
 const Gap = () => <View style={styles.gap} />;
 
-/** This gym's boards, side by side. */
-export const SwitcherCovers = memo(function SwitcherCovers({
-  boards,
+/** A gym's boards side by side, each shown whole. */
+export const GymBoardCovers = memo(function GymBoardCovers({
+  covers,
   isLoading,
+  holdsHeight,
   onSelect,
 }: {
-  boards: SwitcherBoard[];
+  covers: GymBoardCover[];
+  /** More may join at the end. */
   isLoading: boolean;
-  onSelect: (board: UserBoard) => void;
+  /** As tall, and its covers as wide, as with any boards in it. */
+  holdsHeight: boolean;
+  onSelect: (board: UserBoard, position: number) => void;
 }) {
   const window = useWindowDimensions();
   // A sheet is narrower than the window on iOS 26 and on a tablet, so the row is measured.
   const [listWidth, setListWidth] = useState(window.width);
   const onLayout = useCallback((event: LayoutChangeEvent) => setListWidth(event.nativeEvent.layout.width), []);
-  const width = coverWidthFor(listWidth, boards.length);
+  const width = coverWidthFor(listWidth, holdsHeight ? COVERS_IN_VIEW + 1 : covers.length);
+  const minHeight = holdsHeight
+    ? Math.ceil(RING_OUTSET) + coverArtHeight(width) + spacing[2] + Math.ceil(WORDS_HEIGHT * window.fontScale)
+    : undefined;
   const renderItem = useCallback(
-    ({ item }: { item: SwitcherBoard }) => <BoardCover board={item} width={width} onSelect={onSelect} />,
+    ({ item, index }: { item: GymBoardCover; index: number }) => (
+      <Cover cover={item} position={index} width={width} onSelect={onSelect} />
+    ),
     [width, onSelect],
   );
   return (
-    <View onLayout={onLayout}>
+    <View onLayout={onLayout} style={{ minHeight }}>
       <FlatList
         horizontal
-        data={boards}
+        data={covers}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
         ItemSeparatorComponent={Gap}
@@ -77,44 +83,62 @@ export const SwitcherCovers = memo(function SwitcherCovers({
   );
 });
 
-const BoardCover = memo(function BoardCover({
-  board,
+const Cover = memo(function Cover({
+  cover: { board, name, size, angle, isCurrent },
+  position,
   width,
   onSelect,
 }: {
-  board: SwitcherBoard;
+  cover: GymBoardCover;
+  position: number;
   width: number;
-  onSelect: (board: UserBoard) => void;
+  onSelect: (board: UserBoard, position: number) => void;
 }) {
   const { systemColors } = useTheme();
-  const handlePress = useCallback(() => onSelect(board.board), [onSelect, board.board]);
+  const handlePress = useCallback(() => onSelect(board, position), [onSelect, board, position]);
   const artSize = useMemo(() => ({ width, height: coverArtHeight(width) }), [width]);
+  const detail = [size, angle].filter(Boolean).join(' · ');
   return (
     <PressableSurface
       onPress={handlePress}
       feedback="opacity"
       accessibilityRole="button"
-      accessibilityLabel={switcherBoardLabel(board)}
-      accessibilityState={{ selected: board.isCurrent }}
+      accessibilityLabel={[name, detail].filter(Boolean).join(', ')}
+      accessibilityState={{ selected: isCurrent }}
       style={{ width }}
-      testID="home-board-switcher-cover"
+      testID="gym-board-cover"
     >
       <View>
-        <BoardThumbnail board={board.board} size={artSize} shape="cover" />
-        {board.isCurrent ? (
-          <View pointerEvents="none" style={[styles.ring, { borderColor: systemColors.accent }]} />
-        ) : null}
+        <BoardThumbnail board={board} size={artSize} shape="cover" />
+        {isCurrent ? <View pointerEvents="none" style={[styles.ring, { borderColor: systemColors.accent }]} /> : null}
       </View>
       <Text
         variant="subheadline"
         emphasized
-        color={board.isCurrent ? systemColors.accent : systemColors.label}
+        color={isCurrent ? systemColors.accent : systemColors.label}
         numberOfLines={2}
         style={styles.name}
       >
-        {board.name}
+        {name}
       </Text>
-      <SwitcherBoardDetail board={board} variant="footnote" hasCheck />
+      <View style={styles.detail}>
+        {size ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.size}>
+            {size}
+          </Text>
+        ) : null}
+        {/* Its own text, so it never shortens. A browser drops a plain space at the start of one. */}
+        {angle ? (
+          <Text variant="footnote" color={systemColors.secondaryLabel} numberOfLines={1} style={styles.angle}>
+            {size ? `\u00a0· ${angle}` : angle}
+          </Text>
+        ) : null}
+        {isCurrent ? (
+          <View style={styles.check}>
+            <Icon name="check.small" size={CHECK_SIZE} color={systemColors.accent} />
+          </View>
+        ) : null}
+      </View>
     </PressableSurface>
   );
 });
@@ -151,6 +175,21 @@ const styles = StyleSheet.create({
   },
   name: {
     marginTop: spacing[2],
+  },
+  detail: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  size: {
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  angle: {
+    flexShrink: 0,
+  },
+  check: {
+    marginStart: spacing[1],
+    flexShrink: 0,
   },
   skeletons: {
     flexDirection: 'row',

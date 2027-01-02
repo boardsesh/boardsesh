@@ -9,12 +9,7 @@ vi.mock('../../preference-store', () => ({
   setPreference: setPreferenceMock,
 }));
 
-import {
-  getStoredBoardAngle,
-  getStoredBoardAngles,
-  resolveBoardAngle,
-  setStoredBoardAngle,
-} from '../board-angle-store';
+import { getStoredBoardAngle, setStoredBoardAngle, resolveBoardAngle } from '../board-angle-store';
 
 describe('board-angle-store', () => {
   beforeEach(() => {
@@ -31,13 +26,6 @@ describe('board-angle-store', () => {
     await Promise.all([setStoredBoardAngle('kilter', 25), setStoredBoardAngle('tension', 40)]);
     expect(await getStoredBoardAngle('kilter')).toBe(25);
     expect(await getStoredBoardAngle('tension')).toBe(40);
-  });
-
-  it('names every board’s angle at once, with the saves on their way', async () => {
-    expect(await getStoredBoardAngles()).toEqual({});
-    void setStoredBoardAngle('kilter', 25);
-    void setStoredBoardAngle('tension', 40);
-    expect(await getStoredBoardAngles()).toEqual({ kilter: 25, tension: 40 });
   });
 
   it('waits for requested saves before resolving a switch-back angle', async () => {

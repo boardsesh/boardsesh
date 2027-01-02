@@ -1810,7 +1810,7 @@ describe('DrawerHostProvider play drawer board overrides', () => {
     expect(routes.at(-1)?.playTarget?.nonce).not.toBe(firstNonce);
     expect(routes.at(-1)?.activeBoardConfig).toMatchObject(override);
 
-    // A switch outside the host (Home's board sheet) lets go of it.
+    // A switch outside the host lets go of it.
     act(() => hosts.at(-1)?.clearBoardOverride());
     expect(routes.at(-1)?.activeBoardConfig?.boardName).toBe(hosts.at(-1)?.boardConfig?.boardName);
   });

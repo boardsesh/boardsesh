@@ -181,18 +181,8 @@ const gymBoard = board({
   canEdit: true,
 } as Partial<UserBoard> & { uuid: string; name: string });
 
-vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
-  View: ({ children }: Children) => createElement('div', null, children),
-  ScrollView: ({ children }: Children) => createElement('div', null, children),
-  Pressable: ({ children, onPress }: Children & { onPress?: () => void }) =>
-    createElement('button', { onClick: onPress, type: 'button' }, children),
-  StyleSheet: {
-    flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
-    create: (styles: Record<string, unknown>) => styles,
-    hairlineWidth: 1,
-  },
-}));
+vi.mock('react-native', async () => (await import('../../../test/picker-react-native')).pickerReactNative);
+vi.mock('../../../src/components/board-discovery/GymBoardCovers', () => ({ GymBoardCovers: () => null }));
 
 vi.mock('../../../src/providers/queue-provider', () => ({
   useQueueActions: () => ({ clearSession: clearSessionMock }),

@@ -214,7 +214,7 @@ waits up to `LATE_DISMISS_HOLD_MS` more (`providers/sheet-settle.ts`) for the na
 starts during a dismiss. SwiftUI then counts that sheet as up, so a second tap does nothing and it never shows.
 
 An `onFullyDismissed` that changes a native bar or pushes a screen wraps that in `useSheetPresentation().whenGone(run)`,
-as Home's board sheet does, because both can hang iOS during a dismiss (#6619). `run` is called at once after a dismiss
+because both can hang iOS during a dismiss (#6619). `run` is called at once after a dismiss
 that was on time, and after that same wait otherwise. Android and web never wait longer than the ceiling.
 
 Call `managed.dismissAndWait()` when the next step must not begin until that settle point. It
@@ -410,6 +410,31 @@ Paper `Portal` mounts in that root, so whatever it holds paints behind the sheet
 | **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb**, **`post-video`** and **`share-video`** on a regular-width iPad and on Android (see the worked example), except a **`post-video`** on Android that opens the photo picker itself |
 | **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb**, **`post-video`** and **`share-video`** on a phone (each with an opaque backing to read as full-screen). A **`post-video`** that opens the photo picker itself is one on Android too, and paints its backing once the picker covers it |
 | **`fullScreenModal`**  | Opaque full-screen cover                             | An immersive full-screen flow that is **not** presented over the iOS 26 native tab bar                                                   | no tab-root editing flow; nothing on a phone (`onboarding` moved to `transparentModal` in #5654) |
+| **`formSheet`** with detents | A native sheet over the live screen, half high at first | A route that is usually a modal, when it is opened as a quick switch from the screen under it. iPhone only | `boards`, from Home's board pill ([below](#the-half-height-board-picker)) |
+
+#### The half-height board picker
+
+From Home's pill the board picker is a `formSheet` that opens at 57% and drags up to the full
+height (`src/lib/boards/board-picker-sheet.ts`). It is the same route as everywhere else, with its
+own stack, and the screens pushed in it ("See all") stay in the sheet. Every other way in, and every
+other device, gets the modal.
+
+- **The opener asks for it in a module variable, not in a route param.** `/boards` is a nested
+  stack, and the router puts a push's params on the screen inside it. The route that is presented is
+  the root's, which gets empty ones (`resolveNavigationDestination` in expo-router), and its `options`
+  can't see nested state. Params for the screen itself (`returnTo`, the gym's row) are ordinary route
+  params.
+- **The request lives as long as the push.** `useOpenHalfPicker` takes it back when the opener loses
+  focus or unmounts, and it runs out after a second. So a push that goes nowhere can't turn the next
+  picker, from Climbs or Session, into the sheet. While a request waits, a second tap does nothing.
+  Use the hook; don't push `/boards` next to `requestHalfPicker` yourself.
+- **Each picker keeps what it came up as.** A screen can't change its presentation while it is up, so
+  the answer is kept by route key until that route is gone.
+- **The ground is transparent only with real Liquid Glass** (`useNativeGlass`), where UIKit draws the
+  glass. On iOS 18, with Reduce Transparency, and in the Material look it is the page's own background.
+- **Not on an iPad or an open iPhone Duo.** A form sheet there is a small card in the middle, and half
+  of that has no room for a list. The window decides (`currentCreateClimbPresentation`), at the moment
+  of the tap.
 
 ### Play drawer section controls
 
@@ -539,10 +564,6 @@ Android's Compose form drew no hosted row on a real phone, so there each section
 switch with native ↑/↓ buttons (the toggle row's Android-only `actions`). Its layout lives in `homeSectionsStore`
 (`homeSectionsV2`, via `settingsLayoutStorage`); see `docs/mobile/screens/02-home.md`.
 
-Home's board sheet (`HomeBoardSwitcher`) is opened from UIKit's title view, out of reach of any
-context on the screen, so its phase (open, closing, closed) is a module store. Search, + and Sign in
-in it open a route, each from `onFullyDismissed`.
-
 ## The decision tree
 
 ```
@@ -560,6 +581,7 @@ Is it a secondary surface OVER the current screen, or its own full surface?
      ├─ Full-screen interactive board (pan/pinch)?→ pushed route  (NOT a modal — rule 3)
      │    (a modal TASK with a board, like New climb → transparentModal + opaque backing, gestureEnabled: false)
      ├─ Self-contained card flow from a tab?      → modal (pageSheet)
+     │    (the board picker as a quick switch on an iPhone → formSheet with detents)
      ├─ Drawer that shows the live screen behind? → transparentModal
      └─ Immersive cover hosting many sub-sheets?  → transparentModal + opaque backing
                                                     (NOT fullScreenModal over NativeTabs — rule 2)

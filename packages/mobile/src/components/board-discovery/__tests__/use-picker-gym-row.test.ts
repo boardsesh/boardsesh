@@ -1,0 +1,130 @@
+// @vitest-environment jsdom
+import { cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { UserBoard } from '@boardsesh/shared-schema';
+
+const phone = vi.hoisted(() => ({
+  params: {} as Record<string, string>,
+  fontScale: 1,
+  gymBoards: undefined as unknown[] | undefined,
+  isGymError: false,
+  askedFor: [] as (string | null)[],
+}));
+vi.mock('react-native', () => ({ useWindowDimensions: () => ({ fontScale: phone.fontScale }) }));
+vi.mock('expo-router', () => ({ useLocalSearchParams: () => phone.params }));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useGymBoards: (gymUuid: string | null) => {
+    phone.askedFor.push(gymUuid);
+    return {
+      data: gymUuid ? phone.gymBoards : undefined,
+      isLoading: gymUuid !== null && !phone.gymBoards && !phone.isGymError,
+      isPlaceholderData: false,
+      isFetching: false,
+    };
+  },
+}));
+
+import { usePickerGymRow } from '../use-picker-gym-row';
+
+const AT_CRUX = { gymUuid: 'crux', gymName: 'Crux' };
+const board = (uuid: string, more: Partial<UserBoard> = AT_CRUX) =>
+  ({ uuid, name: uuid, boardType: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40, ...more }) as UserBoard;
+const KILTER = board('kilter');
+const MOON = board('moon');
+const TENSION = board('tension');
+const GARAGE = board('garage', {});
+
+const show = (more: Partial<Parameters<typeof usePickerGymRow>[0]> = {}) =>
+  renderHook(() =>
+    usePickerGymRow({
+      isAvailable: true,
+      activeBoard: KILTER,
+      ownBoards: [GARAGE, KILTER],
+      touched: { current: false },
+      ...more,
+    }),
+  );
+const uuids = (row: ReturnType<typeof usePickerGymRow>) => row?.covers.map((cover) => cover.board.uuid);
+
+beforeEach(() => {
+  phone.params = { rowGym: 'crux', rowBoards: 'kilter' };
+  phone.fontScale = 1;
+  phone.gymBoards = [MOON, KILTER, TENSION];
+  phone.isGymError = false;
+  phone.askedFor = [];
+});
+afterEach(cleanup);
+
+it('has the gym’s boards, the one you’re on first, and says which the rest should leave out', () => {
+  const { current } = show().result;
+  expect(current).toMatchObject({ gymUuid: 'crux', gymName: 'Crux', isLoading: false, holdsHeight: false });
+  expect(uuids(current)).toEqual(['kilter', 'moon', 'tension']);
+  expect([...(current?.boardUuids ?? [])]).toEqual(['kilter', 'moon', 'tension']);
+});
+
+describe('no row', () => {
+  it('when what opened the picker asked for none, and it doesn’t ask the gym either', () => {
+    phone.params = { returnTo: '/(tabs)/climbs' };
+    expect(show().result.current).toBeNull();
+    expect(new Set(phone.askedFor)).toEqual(new Set([null]));
+  });
+
+  it('at a gym with one board', () => {
+    phone.gymBoards = [KILTER];
+    expect(show().result.current).toBeNull();
+  });
+
+  it('on a board at no gym', () => {
+    phone.params = { rowBoards: 'garage' };
+    expect(show({ activeBoard: GARAGE }).result.current).toBeNull();
+  });
+
+  it('offline, signed out or after a failed read', () => {
+    expect(show({ isAvailable: false }).result.current).toBeNull();
+  });
+
+  it('at large text, where At Crux lists the boards in rows', () => {
+    phone.fontScale = 1.5;
+    expect(show().result.current).toBeNull();
+  });
+});
+
+it('finds the gym from the boards to lead with when the opener didn’t know it', () => {
+  phone.params = { rowBoards: 'kilter' };
+  expect(show().result.current?.gymUuid).toBe('crux');
+});
+
+describe('while the gym’s list is out', () => {
+  it('has the boards it knows and holds its height, and more only join at the end', () => {
+    phone.gymBoards = undefined;
+    const { result, rerender } = show({ ownBoards: [KILTER, TENSION] });
+    expect(result.current).toMatchObject({ isLoading: true, holdsHeight: true });
+    expect(uuids(result.current)).toEqual(['kilter', 'tension']);
+    phone.gymBoards = [MOON, KILTER, TENSION];
+    rerender();
+    expect(result.current).toMatchObject({ isLoading: false, holdsHeight: false });
+    expect(uuids(result.current)).toEqual(['kilter', 'tension', 'moon']);
+  });
+
+  it.each([
+    ['goes when the board you’re on is the only one', false, null],
+    ['stays as tall as it was when a finger has been on the picker', true, ['kilter']],
+  ])('%s', (_what, current, covers) => {
+    phone.gymBoards = undefined;
+    const { result, rerender } = show({ touched: { current } });
+    expect(uuids(result.current)).toEqual(['kilter']);
+    phone.gymBoards = [KILTER];
+    rerender();
+    expect(uuids(result.current) ?? null).toEqual(covers);
+    expect(result.current?.holdsHeight ?? false).toBe(current);
+  });
+
+  it('keeps the climber’s own boards there when the list can’t be read', () => {
+    phone.gymBoards = undefined;
+    const { result, rerender } = show({ ownBoards: [KILTER, TENSION] });
+    phone.isGymError = true;
+    rerender();
+    expect(result.current).toMatchObject({ isLoading: false });
+    expect(uuids(result.current)).toEqual(['kilter', 'tension']);
+  });
+});

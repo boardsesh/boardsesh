@@ -43,12 +43,6 @@ export async function getStoredBoardAngle(boardUuid: string): Promise<number | n
   return entry?.angle ?? null;
 }
 
-/** What every board was last set to on this device, for a list that names them all. */
-export async function getStoredBoardAngles(): Promise<Record<string, number>> {
-  await angleWriteQueue;
-  return Object.fromEntries(Object.entries(await readAll()).map(([uuid, { angle }]) => [uuid, angle]));
-}
-
 /**
  * Record the angle a board is now set to. `now` is injected so tests don't
  * depend on the clock; callers pass nothing.

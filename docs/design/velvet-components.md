@@ -150,7 +150,7 @@ and no tile behind it; an unknown config shows the boards glyph and a spray wall
 photo, or a camera glyph until the photo is on disk. It renders at 400px so it shares the raster
 cache with board discovery. `shape="circle"` is a round window onto the middle of the board, twice as
 close, for a picture so small that the whole board would be a smudge (Home's board pill). `shape="cover"` is a hairline tile with a 12pt corner and the
-whole board in the middle of it, never cropped, for boards that stand in a row at one size (Home's board sheet). `BoardThumbnailView` is the same slot with the art passed in, for
+whole board in the middle of it, never cropped, for boards that stand in a row at one size (the gym's row in the board picker). `BoardThumbnailView` is the same slot with the art passed in, for
 stories.
 
 ## `Avatar`

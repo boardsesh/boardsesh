@@ -38,6 +38,8 @@ import { BoardSelectorView } from '../../src/components/board-discovery/BoardSel
 import { DiscoveryBoardArt } from '../../src/components/board-discovery/DiscoveryBoardArt';
 import { FirstBoardChoice } from '../../src/components/board-discovery/FirstBoardChoice';
 import { gymPageHref } from '../../src/components/gym-page/gym-page-route';
+import { PickerGymRowSection } from '../../src/components/board-discovery/PickerGymRowSection';
+import { PickerOfflineNotice } from '../../src/components/board-discovery/PickerOfflineNotice';
 import { InRangeSection } from '../../src/components/board-discovery/InRangeSection';
 import { nearbyListTitle } from '../../src/components/board-discovery/nearby-board-type-copy';
 import { LocationAskCard } from '../../src/components/location/LocationAskCard';
@@ -52,6 +54,7 @@ import {
 } from '../../src/components/board-discovery/picker-top-view';
 import { useBoardOfflineState } from '../../src/components/board-discovery/use-board-offline-state';
 import { useInRangeActions } from '../../src/components/board-discovery/use-in-range-actions';
+import { usePickerGymRow } from '../../src/components/board-discovery/use-picker-gym-row';
 import { usePickerInRange } from '../../src/components/board-discovery/use-picker-in-range';
 import { Button } from '../../src/components/Button';
 import { EmptyState } from '../../src/components/EmptyState';
@@ -481,11 +484,15 @@ export default function BoardSelection() {
   // or what the scan needs). Only the online layout draws it: the offline list
   // and the error state have no top to fill. See use-picker-in-range.ts.
   const isFocused = useIsFocused();
+  const showsTop = isAuthenticated && !isLocalOnly && !isError;
+  const touched = useRef(false);
+  const gymRow = usePickerGymRow({ isAvailable: showsTop, activeBoard, ownBoards: myBoards, touched });
   const inRange = usePickerInRange({
     focused: isFocused,
-    showsTop: isAuthenticated && !isLocalOnly && !isError,
+    showsTop,
     knownBoards: myBoards,
     activeBoard,
+    shownAbove: gymRow?.boardUuids,
   });
   const { scan: pickerScan, topView, topBoardUuids, topPicks } = inRange;
   const stopScan = pickerScan.stop;
@@ -1788,15 +1795,6 @@ export default function BoardSelection() {
   // No usable network list: offer what this device downloaded instead of In
   // range, Near you and the ways to add a board, which all need a connection.
   if (isLocalOnly) {
-    const resolveBoardPickerNotice = () => {
-      if (noticeKey === 'pickerNoticeOfflineMode') {
-        return t('mobile.offline.pickerNoticeOfflineMode');
-      }
-      if (noticeKey === 'pickerNoticeUnreachable') {
-        return t('mobile.offline.pickerNoticeUnreachable');
-      }
-      return t('mobile.offline.pickerNotice');
-    };
     return (
       <ScrollView
         onScroll={offlineViewport.onScroll}
@@ -1805,12 +1803,7 @@ export default function BoardSelection() {
         contentContainerStyle={[styles.container, { paddingBottom: scrollBottomPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* "No signal" is only true when the phone is the thing that is down.
-            Offline mode and a Boardsesh outage each get their own line — literal
-            `t()` keys, because the i18n linter rejects a computed one. */}
-        <Text variant="subheadline" tone="secondary" style={styles.offlineNotice}>
-          {resolveBoardPickerNotice()}
-        </Text>
+        <PickerOfflineNotice noticeKey={noticeKey} style={styles.offlineNotice} />
         {offlineItems.length > 0 ? (
           <ShelfSection title={t('mobile.discovery.yourBoardsTitle')} action={manageAction}>
             <BoardRowList
@@ -1881,6 +1874,10 @@ export default function BoardSelection() {
   return (
     <BoardSelectorView
       scrollBottomPadding={scrollBottomPadding}
+      touched={touched}
+      gymRowSection={
+        gymRow ? <PickerGymRowSection row={gymRow} onPick={pickBoard} onSeeGym={onSeeTopGym} /> : undefined
+      }
       activeSprayName={activeBoard?.boardType === 'spray' ? activeBoard.name : undefined}
       onActiveBoardDetails={onActiveBoardDetails}
       showFirstBoardChoice={showFirstBoardChoice}

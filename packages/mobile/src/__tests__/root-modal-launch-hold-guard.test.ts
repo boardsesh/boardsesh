@@ -20,9 +20,10 @@ import { describe, expect, it } from 'vitest';
 //
 // What a text guard cannot see. It trusts `presentation` to be a string literal,
 // or a ternary between two, inside the `<Stack.Screen>` it belongs to, and the wrap to be written as
-// `export default holdUntilLaunchReady(`. A route that takes its presentation
-// from a variable, or re-exports a wrapped component under another shape, needs
-// this guard updated alongside it.
+// `export default holdUntilLaunchReady(`. A route that takes its options from a
+// function of its own is listed in NAMED_OPTIONS. One that takes its
+// presentation from a variable, or re-exports a wrapped component under another
+// shape, needs this guard updated alongside it.
 
 const APP_DIR = new URL('../../app/', import.meta.url);
 const layoutSource = readFileSync(new URL('../src/application-root.tsx', APP_DIR), 'utf8');
@@ -40,6 +41,12 @@ const SEPARATE_VIEW_CONTROLLER_PRESENTATIONS = [
   'formSheet',
   'pageSheet',
 ];
+
+/** `options={name}` functions the root stack uses, with what they present as. */
+const NAMED_OPTIONS: Record<string, string> = {
+  // A modal, or a `formSheet` from Home (src/lib/boards/board-picker-sheet.ts).
+  boardPickerRouteOptions: 'modal',
+};
 
 /** Drop block and line comments so prose that NAMES a presentation cannot trip the guard. */
 function stripComments(source: string): string {
@@ -64,7 +71,9 @@ function declaredScreens(source: string): DeclaredScreen[] {
     }
     // A conditional presentation (`cond ? 'fullScreenModal' : 'modal'`) is read
     // by its first branch: every branch the app writes is a modal kind.
-    const presentation = /\bpresentation:\s*(?:[^,{}]*?\?\s*)?'([A-Za-z]+)'/.exec(element)?.[1] ?? null;
+    const literal = /\bpresentation:\s*(?:[^,{}]*?\?\s*)?'([A-Za-z]+)'/.exec(element)?.[1];
+    const optionsName = /\boptions=\{(\w+)\}/.exec(element)?.[1];
+    const presentation = literal ?? (optionsName ? NAMED_OPTIONS[optionsName] : undefined) ?? null;
     screens.push({ name, presentation });
   });
   return screens;
