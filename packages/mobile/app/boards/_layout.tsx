@@ -11,6 +11,7 @@ import { noteFirstBoardCloseTapped } from '../../src/lib/onboarding/first-board-
 import { holdUntilLaunchReady } from '../../src/components/launch-update/hold-until-launch-ready';
 import { GymRouteStackContext } from '../../src/components/gym-page/use-gym-route-stack';
 import { sprayFlowScreenOptions } from '../../src/lib/spray/spray-flow-presentation';
+import { readPickerGymRow } from '../../src/lib/boards/picker-gym-row-params';
 import { HomePickerContext } from '../../src/lib/boards/home-picker-context';
 import { usePickerSheet } from '../../src/lib/boards/use-picker-sheet';
 
@@ -19,7 +20,7 @@ import { usePickerSheet } from '../../src/lib/boards/use-picker-sheet';
  * is untyped here, and a malformed value must fall back to the ordinary picker
  * rather than throw.
  */
-function readPickerEntry(params: object | undefined): 'first_board' | 'no_board' | 'ordinary' {
+function readPickerEntry(params: object | undefined): 'first_board' | 'no_board' | 'which_board' | 'ordinary' {
   if (!params) {
     return 'ordinary';
   }
@@ -28,7 +29,10 @@ function readPickerEntry(params: object | undefined): 'first_board' | 'no_board'
   if (isFirstBoardMode({ source: sourceParam, firstBoard: typeof firstBoard === 'string' ? firstBoard : undefined })) {
     return 'first_board';
   }
-  return isNoBoardEntry({ source: sourceParam }) ? 'no_board' : 'ordinary';
+  if (isNoBoardEntry({ source: sourceParam })) {
+    return 'no_board';
+  }
+  return readPickerGymRow(params)?.asks ? 'which_board' : 'ordinary';
 }
 
 /**
@@ -69,9 +73,16 @@ function BoardsStack() {
           options={({ route }) => {
             const entry = readPickerEntry(route.params);
             const firstBoard = entry === 'first_board';
-            return {
+            const titles = {
+              ordinary: t('userDrawer.changeBoard'),
+              // Opened by the app, where several boards fit (docs/product/gym-arrival.md).
+              which_board: tBoards('mobile.gymArrival.whichBoard'),
               // A climber with no board yet has nothing to change.
-              title: entry === 'ordinary' ? t('userDrawer.changeBoard') : t('mobile.nav.boards'),
+              no_board: t('mobile.nav.boards'),
+              first_board: t('mobile.nav.boards'),
+            };
+            return {
+              title: titles[entry],
               // A modal now, not a tab: give it an explicit close button (iOS
               // swipe-to-dismiss alone isn't discoverable for a primary entry point).
               headerLeft: () => {

@@ -5,14 +5,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { gymArrivalAsked, gymArrivalAutoSwitched, gymArrivalUndone } from '@boardsesh/analytics';
-import { openHomeBoardSwitcher } from '../../components/home/board-switcher/home-board-switcher-store';
 import { getSetting } from '../../settings';
 import { track } from '../analytics';
 import { useAdoptFoundBoard } from '../board-discovery/use-adopt-found-board';
 import { reportError } from '../error-reporting';
 import { useActiveBoard, useReadActiveBoard, useSetActiveBoard } from '../graphql/use-active-board';
 import { applyArrivalBoard } from './apply-arrival';
-import { registerArrivalPerformer, type ArrivalActed } from './arrival-actions';
+import { arrivalAskerOf, registerArrivalPerformer, type ArrivalActed } from './arrival-actions';
 import {
   getArrival,
   isBoundByArrival,
@@ -34,7 +33,7 @@ export function useArrivalActions(
   const { data: activeBoard } = useActiveBoard();
   const readActiveBoard = useReadActiveBoard();
   const setActiveBoard = useSetActiveBoard();
-  // As in Home's board sheet: followed, and no question about a download. Quiet, because it comes after Undo is over.
+  // As a pick in the board picker, without its question about a download. Quiet, because it comes after Undo is over.
   const adoptFoundBoard = useAdoptFoundBoard({ offerOffline: false, quiet: true });
   // A climber is never moved in a session, while a stored one may still come back,
   // or with a board link up or on its way.
@@ -78,7 +77,7 @@ export function useArrivalActions(
       } else {
         noteExplicitBoardPick(board);
       }
-      // A board they took goes to Your boards, like a pick in Home's sheet, but only once Undo is over:
+      // A board they took goes to Your boards, like a pick in the picker, but only once Undo is over:
       // Undo would leave it there.
       const onKept = isAutomatic ? undefined : () => void latest.current.adoptFoundBoard(board);
       if (previous === null) {
@@ -104,12 +103,13 @@ export function useArrivalActions(
           track(event.name, event.properties);
           return { kind: 'switched', board };
         }
-        const anchor = readActiveBoard();
-        if (arrival.outcome !== 'ask' || anchor === null) {
+        const ask = await arrivalAskerOf(host);
+        // A session, a pick or another finding may have come between.
+        const asked = findingToActOn();
+        if (asked?.outcome !== 'ask' || !ask?.(asked)) {
           return NOTHING;
         }
-        openHomeBoardSwitcher(anchor, { arrival, host });
-        const event = gymArrivalAsked(arrival);
+        const event = gymArrivalAsked(asked);
         track(event.name, event.properties);
         return { kind: 'asked' };
       },

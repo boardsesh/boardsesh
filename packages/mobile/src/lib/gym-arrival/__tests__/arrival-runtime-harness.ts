@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { RecognizedBoardDevices } from '../../ble/recognized-board-devices-store';
+import type { Arrival } from '../arrival-store';
 
 // Everything around ArrivalRuntime, by hand. The scan itself is the real one
 // (use-board-scan.ts) over a fake radio, and so are the slot, the cooldown and
@@ -41,7 +42,8 @@ export const boards = {
   set: vi.fn<(board: UserBoard, isStillAllowed: () => boolean) => Promise<boolean>>(),
   /** What is kept of the climber's angles. Holds the switch open until it answers. */
   angleOf: vi.fn<(board: UserBoard) => Promise<number>>(),
-  openSheet: vi.fn(),
+  /** The screen in front opens the picker with the boards it can be. False when it can't. */
+  ask: vi.fn<(host: string, arrival: Arrival) => boolean>(),
   /** A board taken for good: followed, and kept offline if they want that of every board. */
   adopt: vi.fn<(board: UserBoard) => Promise<void>>(),
   /** What the Undo bar was last given. */
@@ -112,7 +114,7 @@ export function resetWorld(overrides: Partial<typeof world>): void {
     return true;
   });
   boards.angleOf.mockReset().mockImplementation(async ({ angle }) => angle);
-  boards.openSheet.mockReset();
+  boards.ask.mockReset().mockReturnValue(true);
   boards.adopt.mockReset().mockResolvedValue(undefined);
   appState.currentState = 'active';
   radio.state.mockReset().mockResolvedValue('PoweredOn');

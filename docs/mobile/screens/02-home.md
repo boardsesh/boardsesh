@@ -113,7 +113,8 @@ A pick in this picker also does what a move between two boards of one gym does e
 
 - **Covered:** every list in the picker (the gym's row, At {gym}, Your boards, Near you, Friends' boards) and the pick in a board's details, a gym page pushed anywhere in this picker, and a friend's board picked in the add-a-board steps.
 - **Not covered:** Manage boards, a board picked on the gym map, and the forms that add a board or a Spraywall. They bind with `useActivateBoard` as before.
-- **Opened from Climbs, Session or Discover,** the picker binds as before, and so does a gym page opened anywhere else. `HomePickerContext` in `app/boards/_layout.tsx` tells the pushed screens which opening they are in.
+- **"Which board?"** is the same picker, opened by Climb or on Climbs when a gym's boards can't be told apart ([gym arrival](../../product/gym-arrival.md)). A pick there does the same and goes on to Climbs. Closing it is a no for the visit.
+- **Opened by the climber from Climbs, Session or Discover,** the picker binds as before, and so does a gym page opened anywhere else. `HomePickerContext` in `app/boards/_layout.tsx` tells the pushed screens which opening they are in.
 
 ### Jump back in
 

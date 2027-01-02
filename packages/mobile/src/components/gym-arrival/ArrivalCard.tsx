@@ -10,6 +10,7 @@ import {
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
+import { useRememberedBoardAngles } from '../../lib/boards/use-remembered-board-angles';
 import { takeArrivalBoard } from '../../lib/gym-arrival/arrival-actions';
 import {
   arrivalBoardIds,
@@ -19,8 +20,7 @@ import {
   type Arrival,
 } from '../../lib/gym-arrival/arrival-store';
 import { useToast } from '../../providers/toast-provider';
-import { describeGymBoards } from '../home/board-switcher/home-switcher-boards';
-import { useRememberedAngles } from '../home/board-switcher/use-remembered-angles';
+import { arrivalCovers } from './arrival-covers';
 import { GymArrivalCardView } from './GymArrivalCardView';
 
 /** The card moves what is under it. A tap meant for that lands within this long, and does nothing. */
@@ -46,11 +46,8 @@ function LiveArrivalCard({ arrival, surface, onAnswered }: ArrivalCardProps) {
   const { showToast } = useToast();
   const isFocused = useIsFocused();
   const { evidence, outcome, place } = arrival;
-  const rememberedAngles = useRememberedAngles();
-  const boards = useMemo(
-    () => describeGymBoards(arrivalBoards(arrival), rememberedAngles),
-    [arrival, rememberedAngles],
-  );
+  const rememberedAngles = useRememberedBoardAngles(true);
+  const covers = useMemo(() => arrivalCovers(arrivalBoards(arrival), rememberedAngles), [arrival, rememberedAngles]);
 
   const isArmed = useRef(false);
   useEffect(() => {
@@ -61,7 +58,7 @@ function LiveArrivalCard({ arrival, surface, onAnswered }: ArrivalCardProps) {
   }, []);
 
   // Once it has stood there for a moment with its screen in front.
-  const heading = place.gymName ?? boards[0]?.name ?? '';
+  const heading = place.gymName ?? covers[0]?.name ?? '';
   const spoken = t('mobile.gymArrival.youAreAtPlace', { place: heading });
   useEffect(() => {
     if (!isFocused || countedIn[surface] === arrivalOpening()) {
@@ -108,7 +105,7 @@ function LiveArrivalCard({ arrival, surface, onAnswered }: ArrivalCardProps) {
   return (
     <GymArrivalCardView
       gymName={place.gymName}
-      boards={boards}
+      covers={covers}
       evidence={evidence}
       onSwitch={onSwitch}
       onDismiss={onDismiss}

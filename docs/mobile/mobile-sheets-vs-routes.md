@@ -406,11 +406,12 @@ Paper `Portal` mounts in that root, so whatever it holds paints behind the sheet
 | **`modal`**            | pageSheet card with a top gap, dimmed parent behind  | A self-contained flow launched from a tab; a card is fine                                                                                | `boards`, `share-beta`, `join`; **New climb**, **`post-video`** and **`share-video`** on a regular-width iPad and on Android (see the worked example), except a **`post-video`** on Android that opens the photo picker itself |
 | **`transparentModal`** | Transparent — the live screen behind stays visible   | A drawer-as-route that should show the screen behind it, **or** a full-screen cover that must NOT disturb the screen behind (see rule 2) | the **player**, **`onboarding`**, **`compare`**, **`video`**, and **New climb**, **`post-video`** and **`share-video`** on a phone (each with an opaque backing to read as full-screen). A **`post-video`** that opens the photo picker itself is one on Android too, and paints its backing once the picker covers it |
 | **`fullScreenModal`**  | Opaque full-screen cover                             | An immersive full-screen flow that is **not** presented over the iOS 26 native tab bar                                                   | no tab-root editing flow; nothing on a phone (`onboarding` moved to `transparentModal` in #5654) |
-| **`formSheet`** with detents | A native sheet over the live screen, half high at first | A route that is usually a modal, when it is opened as a quick switch from the screen under it. iOS, in a window the size of an iPhone's | `boards`, from Home's board pill ([below](#the-half-height-board-picker)) |
+| **`formSheet`** with detents | A native sheet over the live screen, half high at first | A route that is usually a modal, when it is opened as a quick switch from the screen under it. iOS, in a window the size of an iPhone's | `boards`, from Home's board pill and for "Which board?" ([below](#the-half-height-board-picker)) |
 
 #### The half-height board picker
 
-From Home's pill the board picker is a `formSheet` that opens at 57% and drags up to the full
+From Home's pill, and when the app asks "Which board?" on Home or Climbs
+([gym arrival](../product/gym-arrival.md)), the board picker is a `formSheet` that opens at 57% and drags up to the full
 height (`src/lib/boards/board-picker-sheet.ts`). It is the same route as everywhere else, with its
 own stack, and the screens pushed in it ("See all") stay in the sheet. Every other way in, every wider
 window and every other platform gets the modal.
@@ -418,12 +419,14 @@ window and every other platform gets the modal.
 - **The opener asks for it in a module variable, not in a route param.** `/boards` is a nested
   stack, and the router puts a push's params on the screen inside it. The route that is presented is
   the root's, which gets empty ones (`resolveNavigationDestination` in expo-router), and its `options`
-  can't see nested state. Params for the screen itself (`returnTo`, the gym's row) are ordinary route
+  can't see nested state. Params for the screen itself (`returnTo`, the gym's row, the title) are ordinary route
   params.
 - **The request lives as long as the push.** `useOpenHalfPicker` takes it back when the opener loses
   focus or unmounts, and it runs out after a second. So a push that goes nowhere can't turn the next
-  picker, from Climbs or Session, into the sheet. Use the hook; don't push `/boards` next to
+  picker, from Session or Discover, into the sheet. Use the hook; don't push `/boards` next to
   `requestHalfPicker` yourself.
+- **Nothing tells the opener that the picker closed.** expo-router has no `beforeRemove`. An opener that
+  has to know reads which route is in front (`useSegmentsInSight`, as in `ArrivalPickerHost`).
 - **One tap, one picker.** While a push waits for its picker a second tap does nothing, on every
   platform and for the modal too. A tap on the opener while the picker slides over it, when the opener
   no longer has focus, does nothing either.

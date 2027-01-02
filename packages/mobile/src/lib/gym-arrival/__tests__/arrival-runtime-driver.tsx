@@ -104,10 +104,6 @@ vi.mock('../../../hooks/use-screen-reader-enabled', async () => {
   const { world } = await import('./arrival-runtime-harness');
   return { useScreenReaderEnabled: () => world.screenReader };
 });
-vi.mock('../../../components/home/board-switcher/home-board-switcher-store', async () => {
-  const { boards } = await import('./arrival-runtime-harness');
-  return { openHomeBoardSwitcher: boards.openSheet };
-});
 vi.mock('../../../components/gym-arrival/ArrivalUndoBar', async () => {
   const { boards } = await import('./arrival-runtime-harness');
   return {
@@ -190,18 +186,24 @@ vi.mock('../../schedule-idle-task', () => ({
 }));
 
 import { ArrivalRuntime } from '../ArrivalRuntime';
+import { registerArrivalAsker, type ArrivalAskHost } from '../arrival-actions';
 import { getArrival, resetArrivalStoreForTests } from '../arrival-store';
 import { FIRST_ANSWER_HOLD_MS } from '../use-arrival-scan';
 import { SERIAL_SETTLE_MS } from '../use-arrival-lookup';
 import { currentBleScanOwner, releaseBleScan } from '../../ble/ble-scan-slot';
 import { resetRecentBoardScansForTests } from '../../ble/recent-board-scan';
-import { appState, location, radio, resetWorld, world } from './arrival-runtime-harness';
+import { appState, boards, location, radio, resetWorld, world } from './arrival-runtime-harness';
 import { GYM_A, GYM_B, testBoard } from './arrival-test-boards';
 
 export const mine = testBoard('mine', GYM_A, { serialNumber: '111' });
 export const boardAtB = testBoard('b1', GYM_B, { serialNumber: '222' });
 export const secondAtB = testBoard('b2', GYM_B, { serialNumber: '333' });
 
+/** That screen is in front, and can open the picker. */
+export const showScreen = (host: ArrivalAskHost): (() => void) =>
+  registerArrivalAsker(host, (arrival) => boards.ask(host, arrival));
+
+let leaveScreens: (() => void)[] = [];
 let view: ReturnType<typeof render>;
 let queryClient: QueryClient;
 
@@ -262,6 +264,7 @@ export function setUpArrivalRuntimeWorld(): void {
     resetWorld({ activeBoard: mine, myBoards: [mine], lookup: { boards: [boardAtB], failed: false } });
     resetArrivalStoreForTests(null);
     queryClient = new QueryClient();
+    leaveScreens = [showScreen('home'), showScreen('climbs')];
     resetRecentBoardScansForTests();
     const owner = currentBleScanOwner();
     if (owner) {
@@ -271,6 +274,7 @@ export function setUpArrivalRuntimeWorld(): void {
 
   afterEach(() => {
     view.unmount();
+    leaveScreens.forEach((leave) => leave());
     queryClient.clear();
     // In no test here may anything ask, or read where the phone was before.
     expect(location.requestForegroundPermissionsAsync).not.toHaveBeenCalled();

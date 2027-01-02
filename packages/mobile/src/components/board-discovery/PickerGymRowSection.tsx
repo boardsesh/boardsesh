@@ -11,6 +11,8 @@ import type {
 } from './board-card-menu';
 import { pickerTopBoardsToItems } from './board-items';
 import type { BoardCardMenu, DiscoveryBoardItem } from './BoardDiscoveryCardView';
+import { BoardRowList } from './BoardRowList';
+import { DiscoveryBoardArt } from './DiscoveryBoardArt';
 import { GymBoardCovers, type GymRowBoard } from './GymBoardCovers';
 import { useBoardCardMenuLabels } from './use-board-card-menu-labels';
 import type { PickerGymRow } from './use-picker-gym-row';
@@ -22,9 +24,9 @@ type GymRowPick = {
 };
 const pickAt = (position: number): GymRowPick => ({ pickSource: 'gym_walls', section: 'gym_row', position });
 
-/** The picker's first row: this gym's boards, side by side. */
+/** The picker's first row: this gym's boards, side by side, or as rows with large text. */
 export function PickerGymRowSection({
-  row: { gymUuid, gymName, covers, isLoading, holdsHeight },
+  row: { gymUuid, gymName, covers, isLoading, holdsHeight, isStacked },
   itemOptions,
   menuCapabilities,
   onPick,
@@ -65,25 +67,29 @@ export function PickerGymRowSection({
   }, [covers, itemOptions]);
 
   const menuLabels = useBoardCardMenuLabels();
+  const runMenuAction = useCallback<BoardCardMenu['onAction']>(
+    (item, action, via) => {
+      const position = boards.findIndex((rowBoard) => rowBoard.item.key === item.key);
+      if (position >= 0) {
+        onMenuAction(item, action, via, {
+          section: 'gym_row',
+          select: () => onPick(boards[position].cover.board, pickAt(position)),
+          openDetails: (opened) => onDetails(opened, pickAt(position)),
+        });
+      }
+    },
+    [boards, onPick, onDetails, onMenuAction],
+  );
   const menu = useMemo<BoardCardMenu | undefined>(
-    () =>
-      menuCapabilities && {
-        capabilities: menuCapabilities,
-        labels: menuLabels,
-        onAction: (item, action, via) => {
-          const position = boards.findIndex((rowBoard) => rowBoard.item.key === item.key);
-          if (position >= 0) {
-            onMenuAction(item, action, via, {
-              section: 'gym_row',
-              select: () => onPick(boards[position].cover.board, pickAt(position)),
-              openDetails: (opened) => onDetails(opened, pickAt(position)),
-            });
-          }
-        },
-      },
-    [menuCapabilities, menuLabels, boards, onPick, onDetails, onMenuAction],
+    () => menuCapabilities && { capabilities: menuCapabilities, labels: menuLabels, onAction: runMenuAction },
+    [menuCapabilities, menuLabels, runMenuAction],
   );
   const onSelect = useCallback((board: UserBoard, position: number) => onPick(board, pickAt(position)), [onPick]);
+  const items = useMemo(() => boards.map(({ item }) => item), [boards]);
+  const onSelectRow = useCallback(
+    (_item: DiscoveryBoardItem, position: number) => onSelect(boards[position].cover.board, position),
+    [boards, onSelect],
+  );
   const seeGym = useMemo(
     () =>
       gymName
@@ -101,14 +107,25 @@ export function PickerGymRowSection({
       action={seeGym}
       testID="picker-gym-row"
     >
-      <GymBoardCovers
-        boards={boards}
-        menu={menu}
-        menuKeys={itemOptions?.climbersBoardKeys}
-        isLoading={isLoading}
-        holdsHeight={holdsHeight}
-        onSelect={onSelect}
-      />
+      {isStacked ? (
+        <BoardRowList
+          items={items}
+          onSelect={onSelectRow}
+          menuCapabilities={menuCapabilities}
+          onMenuAction={runMenuAction}
+          menuKeys={itemOptions?.climbersBoardKeys}
+          BoardArt={DiscoveryBoardArt}
+        />
+      ) : (
+        <GymBoardCovers
+          boards={boards}
+          menu={menu}
+          menuKeys={itemOptions?.climbersBoardKeys}
+          isLoading={isLoading}
+          holdsHeight={holdsHeight}
+          onSelect={onSelect}
+        />
+      )}
     </ShelfSection>
   );
 }

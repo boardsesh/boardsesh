@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Opening Climbs by any way but Home's Climb: the tab, a rail, a link, starting there.
 import { act } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   boardAtB,
   change,
@@ -12,9 +12,11 @@ import {
   SCAN_MS,
   secondAtB,
   setUpArrivalRuntimeWorld,
+  showScreen,
   TO_FIRST_ANSWER_MS,
   wait,
 } from './arrival-runtime-driver';
+import { ASKER_WAIT_MS } from '../arrival-actions';
 import { beginClimbsVisit, isClimbsTouched, noteClimbsTouched } from '../arrival-climbs-visit';
 import { ARRIVAL_MAX_AGE_MS } from '../arrival-store';
 import { boards, world } from './arrival-runtime-harness';
@@ -42,13 +44,46 @@ describe('a finding that was ready', () => {
     expect(written()).toEqual(['b1']);
   });
 
-  it('asks in the sheet on Climbs when several boards fit', async () => {
-    world.segments = HOME;
-    world.lookup.boards = [boardAtB, secondAtB];
-    await open();
-    await listen('222', '333');
-    await visit(CLIMBS);
-    expect(boards.openSheet.mock.calls.map(([, question]) => question.host)).toEqual(['climbs']);
+  describe('when several boards fit', () => {
+    let leaveClimbs: () => void;
+    beforeEach(async () => {
+      // Climbs itself comes to the front a moment after the route says so.
+      leaveClimbs = showScreen('climbs');
+      leaveClimbs();
+      world.segments = HOME;
+      world.lookup.boards = [boardAtB, secondAtB];
+      await open();
+      await listen('222', '333');
+      await visit(CLIMBS);
+      expect(boards.ask).not.toHaveBeenCalled();
+    });
+    afterEach(() => leaveClimbs());
+    const comeToTheFront = async () => {
+      leaveClimbs = showScreen('climbs');
+      await wait(0);
+    };
+
+    it('asks on Climbs, once that is in front', async () => {
+      await comeToTheFront();
+      expect(boards.ask.mock.calls).toEqual([['climbs', found()]]);
+      await wait(ASKER_WAIT_MS);
+      expect(boards.ask).toHaveBeenCalledOnce();
+      expect(isClimbsTouched()).toBe(false);
+    });
+
+    it('asks nothing when a session started in that moment', async () => {
+      await change({ sessionId: 'session-1' });
+      await comeToTheFront();
+      expect(boards.ask).not.toHaveBeenCalled();
+    });
+
+    it('leaves it to the card when Climbs is not in front in time', async () => {
+      await wait(ASKER_WAIT_MS);
+      await comeToTheFront();
+      expect(boards.ask).not.toHaveBeenCalled();
+      expect(isClimbsTouched()).toBe(true);
+      expect(found()).toMatchObject({ outcome: 'ask' });
+    });
   });
 
   it('leaves a climb link and a page inside Climbs alone, and the list they go back to', async () => {
@@ -105,12 +140,12 @@ describe('an answer that lands with Climbs open', () => {
     expect(found()).toMatchObject({ outcome: 'switch', settled: true });
   });
 
-  it('never opens the sheet over the list', async () => {
+  it('never opens the picker over the list', async () => {
     world.lookup.boards = [boardAtB, secondAtB];
     await open();
     await listen('222', '333');
     expect(found()).toMatchObject({ outcome: 'ask', settled: true });
-    expect(boards.openSheet).not.toHaveBeenCalled();
+    expect(boards.ask).not.toHaveBeenCalled();
   });
 
   it('leaves the list to somebody who has it read to them', async () => {

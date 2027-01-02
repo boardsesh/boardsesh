@@ -2,6 +2,7 @@
 import { createElement, Fragment, type ComponentProps, type ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DiscoveryBoardItem } from '../../board-discovery/BoardDiscoveryCardView';
 
 const look = vi.hoisted(() => ({ fontScale: 1, width: 390 }));
 type ButtonProps = { title?: string; accessibilityLabel: string; onPress: () => void; testID?: string };
@@ -25,8 +26,14 @@ vi.mock('react-native', () => ({
     testID?: string;
     accessibilityLabel?: string;
   }) => createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
-  FlatList: ({ data, renderItem }: { data: { board: { uuid: string } }[]; renderItem: (info: object) => ReactNode }) =>
-    data.map((item) => createElement(Fragment, { key: item.board.uuid }, renderItem({ item }))),
+  FlatList: (props: {
+    data: object[];
+    renderItem: (info: object) => ReactNode;
+    keyExtractor: (item: object) => string;
+  }) =>
+    props.data.map((item, index) =>
+      createElement(Fragment, { key: props.keyExtractor(item) }, props.renderItem({ item, index })),
+    ),
 }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ variant: 'liquidGlass', systemColors: {}, brandColors: {} }),
@@ -60,11 +67,16 @@ vi.mock('../../PressableSurface', () => ({
       children,
     ),
 }));
+vi.mock('../../board-discovery/BoardRow', () => ({
+  BoardRow: ({ item, onPress }: { item: DiscoveryBoardItem; onPress: (item: DiscoveryBoardItem) => void }) =>
+    createElement('button', { onClick: () => onPress(item), 'aria-label': `${item.title}, ${item.subtitle}` }),
+}));
+vi.mock('../../board-discovery/DiscoveryBoardArt', () => ({ DiscoveryBoardArt: () => null }));
 vi.mock('../../boards/BoardThumbnail', () => ({
   BoardThumbnail: () => createElement('img', { 'data-testid': 'art', alt: '' }),
 }));
 
-import { describeGymBoards } from '../../home/board-switcher/home-switcher-boards';
+import { arrivalCovers } from '../arrival-covers';
 import { GymArrivalCardView } from '../GymArrivalCardView';
 import { FIRST, SECOND } from './arrival-card-fixture';
 
@@ -73,13 +85,13 @@ const show = (more: Partial<ComponentProps<typeof GymArrivalCardView>> = {}) =>
   render(
     createElement(GymArrivalCardView, {
       gymName: 'Bravo',
-      boards: describeGymBoards([FIRST], { b1: 25 }),
+      covers: arrivalCovers([FIRST], { b1: 25 }),
       evidence: 'serial',
       ...taps,
       ...more,
     }),
   );
-const several = describeGymBoards([FIRST, SECOND], {});
+const several = arrivalCovers([FIRST, SECOND], {});
 
 beforeEach(() => Object.assign(look, { fontScale: 1, width: 390 }));
 afterEach(() => {
@@ -133,17 +145,18 @@ describe('one board', () => {
 
 describe('several boards', () => {
   it('has each of them to tap, and no Switch', () => {
-    show({ boards: several });
+    show({ covers: several });
     expect(screen.queryByTestId('gym-arrival-switch')).toBeNull();
     expect(screen.getByLabelText('youAreAtPlace Bravo. whichBoard')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('The cave, 40°'));
-    expect(taps.onSwitch.mock.calls).toEqual([[SECOND]]);
+    expect(taps.onSwitch.mock.calls.map(([board]) => board)).toEqual([SECOND]);
   });
 
   it('has them under each other with large text', () => {
     look.fontScale = 2;
-    show({ boards: several });
-    expect(screen.getAllByTestId('home-board-switcher-row')).toHaveLength(2);
-    expect(screen.queryByTestId('home-board-switcher-cover')).toBeNull();
+    show({ covers: several });
+    expect(screen.queryByTestId('gym-board-cover')).toBeNull();
+    fireEvent.click(screen.getByLabelText('The cave, 40°'));
+    expect(taps.onSwitch.mock.calls.map(([board]) => board)).toEqual([SECOND]);
   });
 });

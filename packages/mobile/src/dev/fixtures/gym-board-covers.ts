@@ -1,8 +1,8 @@
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { STORY_BOARDS } from './boards';
 
-/** A board of the story gym, with the art of a story board. */
-function storyUserBoard(
+/** A board with the art of a story board. */
+export function storyUserBoard(
   fixture: string,
   board: Pick<UserBoard, 'uuid' | 'name' | 'angle'> & Partial<UserBoard>,
 ): UserBoard {

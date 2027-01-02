@@ -131,6 +131,7 @@ vi.mock('../../../components/PressableSurface', () => ({
     createElement('button', { onClick: pressable.onPress, 'data-testid': pressable.testID }, pressable.children),
 }));
 vi.mock('../../../components/gym-arrival/HomeArrivalCard', () => ({ HomeArrivalCard: () => null }));
+vi.mock('../../../components/gym-arrival/ArrivalPickerHost', () => ({ ArrivalPickerHost: () => null }));
 vi.mock('../../../components/home/HomeNotices', () => ({ HomeNotices: () => null }));
 vi.mock('../../../components/home/FreshBetaGate', () => ({
   FreshBetaGate: (props: unknown) => void recorded.gateProps.push(props),

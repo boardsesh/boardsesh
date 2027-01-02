@@ -1,6 +1,7 @@
 import type { CrewFeedItem } from '@boardsesh/shared-schema';
 import { type FlashListRef } from '@shopify/flash-list';
 import { useCallback, useRef } from 'react';
+import { ArrivalPickerHost } from '../../components/gym-arrival/ArrivalPickerHost';
 import { HomeBoardPill } from '../../components/home/board-pill/HomeBoardPill';
 import { HomeCustomizeSheet } from '../../components/home/HomeCustomizeSheet';
 import { HomeView } from '../../components/home/HomeView';
@@ -96,6 +97,7 @@ export function HomeScreen() {
       overlays={
         <>
           {threadSheet}
+          <ArrivalPickerHost host="home" />
           {layout.mountCustomizeSheet ? (
             <HomeCustomizeSheet visible={layout.customizeOpen} onClose={layout.handleCloseCustomize} />
           ) : null}

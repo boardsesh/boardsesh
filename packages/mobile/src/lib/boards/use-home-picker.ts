@@ -6,7 +6,10 @@ import { useSessionBoardBroadcast } from '../../providers/use-session-board-broa
 import { HomePickerContext } from './home-picker-context';
 import { readPickerGymRow, type PickerGymRowParams } from './picker-gym-row-params';
 
-/** Home's opening of the picker, recognised by its request for a gym's row, and what a pick in it can reach. */
+/**
+ * Home's opening of the picker, recognised by its request for a gym's row, and what a pick in it can reach. "Which
+ * board?" asks for a row too, also from Climbs (`ArrivalPickerHost`), and its picks do the same.
+ */
 export function useHomePicker() {
   const asksForRow = readPickerGymRow(useLocalSearchParams<PickerGymRowParams>()) !== null;
   const openedFromHome = useContext(HomePickerContext);

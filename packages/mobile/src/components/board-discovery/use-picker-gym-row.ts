@@ -2,13 +2,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'reac
 import { useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import type { UserBoard } from '@boardsesh/shared-schema';
-import { readPickerGymRow, type PickerGymRowParams } from '../../lib/boards/picker-gym-row-params';
+import { loadedRowBoards, readPickerGymRow, type PickerGymRowParams } from '../../lib/boards/picker-gym-row-params';
 import { useRememberedBoardAngles } from '../../lib/boards/use-remembered-board-angles';
 import { useGymBoards } from '../../lib/graphql/hooks';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { gymBoardCovers, inShownOrder, type GymBoardCover } from './gym-board-covers';
 
-/** Above this text size a name under a cover is a letter or two a line. At {gym}'s rows list the boards instead. */
+/** Above this text size a name under a cover is a letter or two a line. Rows list the boards then. */
 const LARGEST_FONT_SCALE = 1.4;
 
 export type PickerGymRow = {
@@ -20,13 +20,22 @@ export type PickerGymRow = {
   isLoading: boolean;
   /** Keep the height it has while loading, as a finger may be on its way to what is under it. */
   holdsHeight: boolean;
+  /** Under each other, for large text. */
+  isStacked: boolean;
   /** The rest of the picker leaves these out, so a board shows once. */
   boardUuids: ReadonlySet<string>;
 };
 
+/** A board that fits can be listed at the gym next door, so this gym's own say its name first. */
+function gymNameOf(covers: readonly GymBoardCover[], gymUuid: string): string | null {
+  const named = covers.map(({ board }) => board).filter(({ gymName }) => gymName?.trim());
+  return (named.find((board) => board.gymUuid === gymUuid) ?? named[0])?.gymName?.trim() ?? null;
+}
+
 /**
  * The picker's first row, when what opened it asked for one (`picker-gym-row-params.ts`): the gym's boards side by
- * side. Null when nobody did, when the gym has one board, and where the picker can't ask the gym (`showsTop`).
+ * side. Null when nobody did, when the gym has one board, and where the picker can't ask the gym (`showsTop`). A picker
+ * that asks "Which board?" has the row for one board and for large text too: there it is what the climber has to answer.
  *
  * It sits above the scan's section, so nothing that answers late can move it. Its own late answer adds boards at the
  * end. When that answer is that there are no more, the row goes, but only while the picker is untouched: after a touch
@@ -47,10 +56,13 @@ export function usePickerGymRow({
   isMyBoardsLoading: boolean;
   touched: RefObject<boolean>;
 }): PickerGymRow | null {
-  const { rowGym, rowBoards } = useLocalSearchParams<PickerGymRowParams>();
+  const { rowGym, rowBoards, rowAsks } = useLocalSearchParams<PickerGymRowParams>();
   const fontScale = useWindowDimensions().fontScale;
-  const request = useMemo(() => readPickerGymRow({ rowGym, rowBoards }), [rowGym, rowBoards]);
-  const isWanted = request !== null && showsTop && fontScale <= LARGEST_FONT_SCALE;
+  const request = useMemo(() => readPickerGymRow({ rowGym, rowBoards, rowAsks }), [rowGym, rowBoards, rowAsks]);
+  const loadedBoards = useMemo(() => loadedRowBoards(request?.leadUuids ?? []), [request]);
+  const asks = request?.asks === true;
+  const isLargeText = fontScale > LARGEST_FONT_SCALE;
+  const isWanted = request !== null && showsTop && (asks || !isLargeText);
   const gymUuid = useMemo(() => {
     if (!isWanted) {
       return null;
@@ -86,28 +98,32 @@ export function usePickerGymRow({
         leadUuids: request.leadUuids,
         activeBoard,
         ownBoards,
-        gymBoards: gymBoards?.filter((board) => isBoardConfigVisible(board)),
+        gymBoards: [...loadedBoards, ...(gymBoards ?? [])].filter((board) => isBoardConfigVisible(board)),
         rememberedAngles,
       }),
       shownUuids.current,
     );
     const holdsHeight = isWaiting || staysPut;
-    if (covers.length < 2 && !holdsHeight) {
+    if (covers.length < (asks ? 1 : 2) && !holdsHeight) {
       return null;
     }
     return {
       gymUuid,
-      gymName: covers.find(({ board }) => board.gymName?.trim())?.board.gymName?.trim() ?? null,
+      gymName: gymNameOf(covers, gymUuid),
       covers,
       isLoading: isWaiting,
       holdsHeight,
+      isStacked: isLargeText,
       boardUuids: new Set(covers.map(({ board }) => board.uuid)),
     };
   }, [
     gymUuid,
     request,
+    asks,
+    isLargeText,
     activeBoard,
     ownBoards,
+    loadedBoards,
     gymBoards,
     isBoardConfigVisible,
     rememberedAngles,

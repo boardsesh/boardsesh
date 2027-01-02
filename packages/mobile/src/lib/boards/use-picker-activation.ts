@@ -24,13 +24,13 @@ type PickerActivationOptions = ActivateBoardOptions & {
 };
 
 /**
- * The picker's bind. Opened from Home's pill it is also how a climber moves between the boards of one gym, so a pick
- * there does what such a move does elsewhere (`use-switch-board.ts`): the board comes back at its last angle on this
- * phone, a board that a climb was opened on is let go of, a crew hears of a move inside the gym, and "Download X?"
- * doesn't come up in a session.
+ * The picker's bind. Opened from Home's pill, or to ask "Which board?", it is also how a climber moves between the
+ * boards of one gym, so a pick there does what such a move does elsewhere (`use-switch-board.ts`): the board comes back
+ * at its last angle on this phone, a board that a climb was opened on is let go of, a crew hears of a move inside the
+ * gym, and "Download X?" doesn't come up in a session.
  *
- * The list, the gym page and a friend's board bind with this. Opened from anywhere else than Home, and on a gym page
- * outside the picker, it is `useActivateBoard`.
+ * The list, the gym page and a friend's board bind with this. In any other opening, and on a gym page outside the
+ * picker, it is `useActivateBoard`.
  *
  * Resolves to whether the board was bound. False when the pick was dropped, for a newer one or while another runs,
  * or when its write was refused: nothing may follow it.

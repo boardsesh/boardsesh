@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { UserBoard } from '@boardsesh/shared-schema';
 
 const phone = vi.hoisted(() => ({ isFocused: true, hasGlass: true }));
 const push = vi.hoisted(() => vi.fn());
@@ -13,9 +14,11 @@ vi.mock('../../../hooks/use-native-glass', () => ({ useNativeGlass: () => phone.
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: { background: 'ground' } }) }));
 
 import { boardPickerRouteOptions, cancelHalfPicker } from '../board-picker-sheet';
+import { loadedRowBoards } from '../picker-gym-row-params';
 import { useOpenHalfPicker } from '../use-open-half-picker';
 
 const ROW = { gymUuid: 'crux', leadUuids: ['kilter', 'moon'] };
+const KILTER = { uuid: 'kilter' } as UserBoard;
 let pickers = 0;
 const nextPicker = () => boardPickerRouteOptions({ route: { key: `boards-${(pickers += 1)}` } });
 const mount = () => renderHook(() => useOpenHalfPicker('/(tabs)/home'));
@@ -46,9 +49,11 @@ it('gives it an opaque ground without Liquid Glass', () => {
 
 it('pushes once for two quick taps', () => {
   const { result } = mount();
-  result.current(ROW);
-  result.current(ROW);
+  expect(result.current(ROW, [KILTER])).toBe(true);
+  expect(result.current(ROW, [])).toBe(false);
   expect(push).toHaveBeenCalledOnce();
+  // What the one that opened has in hand.
+  expect(loadedRowBoards(['kilter', 'moon'])).toEqual([KILTER]);
 });
 
 it('pushes nothing for a tap that lands while the picker comes up over it', () => {

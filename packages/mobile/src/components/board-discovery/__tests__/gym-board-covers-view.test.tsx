@@ -95,6 +95,19 @@ vi.mock('../../boards/BoardThumbnail', () => ({
   BoardThumbnail: ({ shape }: { shape: string }) => createElement('img', { alt: '', 'data-shape': shape }),
 }));
 
+vi.mock('../DiscoveryBoardArt', () => ({ DiscoveryBoardArt: () => null }));
+vi.mock('../BoardRowList', () => ({
+  BoardRowList: ({ items, onSelect }: Pick<ComponentProps<typeof BoardRowList>, 'items' | 'onSelect'>) =>
+    items.map((item, index) =>
+      createElement(
+        'button',
+        { key: item.key, 'data-testid': 'row', onClick: () => onSelect(item, index) },
+        item.title,
+      ),
+    ),
+}));
+
+import type { BoardRowList } from '../BoardRowList';
 import { coverWidthFor } from '../GymBoardCovers';
 import { PickerGymRowSection } from '../PickerGymRowSection';
 import type { PickerGymRow } from '../use-picker-gym-row';
@@ -112,6 +125,7 @@ const ROW: PickerGymRow = {
   ],
   isLoading: false,
   holdsHeight: false,
+  isStacked: false,
   boardUuids: new Set(['slab', 'cave']),
 };
 const onPick = vi.fn();
@@ -207,6 +221,15 @@ it('says where an unfinished Spraywall’s import is, not a size and an angle no
 it('shows every board whole', () => {
   show();
   expect([...document.querySelectorAll('img')].map((art) => art.dataset.shape)).toEqual(['cover', 'cover']);
+});
+
+it('has the boards under each other when asked for rows, and a tap there picks as on a cover', () => {
+  show({ isStacked: true });
+  expect(screen.queryByTestId('gym-board-cover')).toBeNull();
+  const rows = screen.getAllByTestId('row');
+  expect(rows.map(({ textContent }) => textContent)).toEqual(['The slab', 'The cave']);
+  fireEvent.click(rows[1]);
+  expect(onPick.mock.calls).toEqual([[CAVE, { pickSource: 'gym_walls', section: 'gym_row', position: 1 }]]);
 });
 
 it('names the gym, and leads to its page', () => {

@@ -27,8 +27,8 @@ them to tap instead of Switch.
 
 | Way in | `switch` | `ask` |
 | --- | --- | --- |
-| Home's Climb | The board changes first, then Climbs opens, so the old list never shows | The [board sheet](../mobile/screens/02-home.md#the-board-sheet) opens on Home as "Which board?", the boards that fit first. A pick goes on to Climbs |
-| The Climbs tab, a tablet's rail, a link in the app, starting on Climbs | The board changes as the list comes to the front | The same sheet, on Climbs |
+| Home's Climb | The board changes first, then Climbs opens, so the old list never shows | The [board picker](../mobile/screens/04-board-selection.md#a-gyms-boards-first) opens on Home as "Which board?", with the boards that fit first in its top row, the best fit in front. A pick goes on to Climbs |
+| The Climbs tab, a tablet's rail, a link in the app, starting on Climbs | The board changes as the list comes to the front | The same picker, on Climbs |
 | Climbs is open already when the finding settles | The board changes if the list is untouched. Otherwise the card, above the list | The card, above the list |
 
 - **Nobody waits for it.** A tap on Climb while the finding isn't settled opens Climbs at
@@ -39,8 +39,13 @@ them to tap instead of Switch.
 - **With a screen reader on**, a late answer always gives the card: a list being read out
   is in use, and the app can't tell.
 - The card comes above the list only while that rests at its top.
-- Closing "Which board?" without a pick is a no for the visit, like ✕.
-- When a link opens another screen, the sheet closes by itself, and that is no answer.
+- "Which board?" is the ordinary board picker with another title, so it has every other board
+  too, and any pick in it settles the visit. `ArrivalPickerHost` opens it. Home and Climbs each
+  have one, as the picker opens from the screen in front.
+- Coming back to the screen that asked without a pick is a no for the visit, like ✕. Ending up
+  on any other screen, as when a link opens one, is no answer.
+- Without a signal the picker lists only the boards on this phone, so it isn't opened: Climbs
+  opens as it is, with the card above the list. The card has its boards already.
 - A climb link that opens the player, and a screen where they just picked a board, are
   left alone.
 
@@ -58,14 +63,14 @@ write, and once more before the new board shows (`apply-arrival.ts`). Nothing wa
 turn either: a pick or a session join that is on its way, or starts meanwhile, wins.
 
 **The setting** is Settings › Board › "Switch boards when I'm at another gym", on by
-default (`switchBoardsAtGyms`). Off, the board never changes by itself and no sheet
+default (`switchBoardsAtGyms`). Off, the board never changes by itself and no picker
 opens. The card stays.
 
 A board the app switched them to by itself is not followed for them
 (`use-active-board-follow-heal.ts`) and not recorded as opened (`BoardOpenRecorder`), so it
 doesn't move up in Your boards: nobody chose it. That holds until they pick a board
 themselves. **Switch** on the card is such a pick, so it is recorded at once, and followed
-as in Home's sheet, without a message, once Undo is over. Followed any sooner, Undo would leave it behind in
+as after a pick in the picker, without a message, once Undo is over. Followed any sooner, Undo would leave it behind in
 Your boards.
 
 ## When it listens
@@ -287,10 +292,10 @@ it ended and three counts, for 10% of sessions
 | Event | When |
 | --- | --- |
 | `Gym Arrival Card Shown { evidence, outcome, surface }` | The card stood there for half a second with its screen in front. Once an app opening, on Home and above the climbs each |
-| `Gym Arrival Switched { evidence, surface }` | Switch, or a board on the card or in the sheet |
-| `Gym Arrival Dismissed { evidence, surface }` | ✕, or the sheet closed without a pick |
+| `Gym Arrival Switched { evidence, surface }` | Switch, or a board that fits picked on the card or in the picker (`surface: 'sheet'`) |
+| `Gym Arrival Dismissed { evidence, surface }` | ✕, or the picker closed without a pick (`surface: 'sheet'`) |
 | `Gym Arrival Auto Switched { evidence }` | The board changed on the way into Climbs |
-| `Gym Arrival Asked { evidence }` | The sheet opened on the way into Climbs |
+| `Gym Arrival Asked { evidence }` | The picker opened on the way into Climbs |
 | `Gym Arrival Undone { evidence, automatic }` | Undo. `automatic` is false after Switch on the card |
 
 **The number to watch** is `Gym Arrival Undone` with `automatic` over `Gym Arrival Auto

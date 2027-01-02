@@ -152,6 +152,18 @@ it.each([
   expect(seen).toHaveBeenLastCalledWith(isFromHome);
 });
 
+it.each([
+  ['Change board', { returnTo: '/(tabs)/home', rowGym: 'crux', rowBoards: 'kilter' }],
+  ['Change board', undefined],
+  ['Which board?', { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'kilter,moon', rowAsks: '1' }],
+  ['Boards', { source: 'no_board' }],
+  ['Boards', { source: 'onboarding', firstBoard: '1' }],
+])('is called "%s" when opened with %o', (title, params) => {
+  render(createElement(BoardsLayout));
+  const options = screens.byName.get('index')?.options;
+  expect(typeof options === 'function' && options({ route: { params } }).title).toBe(title);
+});
+
 describe('the board picker header X', () => {
   it('reads "Not now" in first-board mode and lands on Climbs', () => {
     renderIndexHeaderLeft({ source: 'onboarding', firstBoard: '1' });

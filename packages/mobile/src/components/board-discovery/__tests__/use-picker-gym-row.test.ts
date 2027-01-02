@@ -37,6 +37,7 @@ vi.mock('../../../lib/boards/use-remembered-board-angles', () => ({
   useRememberedBoardAngles: () => phone.angles,
 }));
 
+import { keepLoadedRowBoards } from '../../../lib/boards/picker-gym-row-params';
 import { usePickerGymRow } from '../use-picker-gym-row';
 
 const AT_CRUX = { gymUuid: 'crux', gymName: 'Crux' };
@@ -67,7 +68,10 @@ beforeEach(() => {
   phone.isGymError = false;
   phone.askedFor = [];
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  keepLoadedRowBoards([]);
+});
 
 it('has the gym’s boards, the one you’re on first, and says which the rest should leave out', () => {
   const { current } = show().result;
@@ -193,4 +197,48 @@ it('puts the climber’s own boards first also when the gym’s list was there b
   // And from then on they stay.
   rerender({ isMyBoardsLoading: false, ownBoards: [KILTER, MOON, TENSION] });
   expect(uuids(result.current)).toEqual(['kilter', 'tension', 'moon']);
+});
+
+describe('a picker that asks “Which board?”', () => {
+  const HOME = board('home', { gymUuid: 'far', gymName: 'Far gym' });
+  const ask = (boards: UserBoard[]) => {
+    phone.params = { rowGym: 'crux', rowBoards: boards.map(({ uuid }) => uuid).join(','), rowAsks: '1' };
+    keepLoadedRowBoards(boards);
+  };
+
+  it('has the boards that fit from its first frame, the best fit first, and the rest of the gym after them', () => {
+    phone.gymBoards = undefined;
+    ask([TENSION, MOON]);
+    const { result, rerender } = show({ activeBoard: HOME, ownBoards: [HOME] });
+    expect(result.current).toMatchObject({ gymUuid: 'crux', gymName: 'Crux', isLoading: true });
+    expect(uuids(result.current)).toEqual(['tension', 'moon']);
+    phone.gymBoards = [MOON, KILTER, TENSION];
+    rerender();
+    expect(uuids(result.current)).toEqual(['tension', 'moon', 'kilter']);
+  });
+
+  it('has the row for one board', () => {
+    phone.gymBoards = [MOON];
+    ask([MOON]);
+    expect(uuids(show({ activeBoard: HOME, ownBoards: [HOME] }).result.current)).toEqual(['moon']);
+  });
+
+  it('has a board that fits but is listed at the gym next door, under this gym’s name', () => {
+    const nextDoor = board('next-door', { gymUuid: 'crux-2', gymName: 'Crux Annex' });
+    ask([nextDoor, MOON]);
+    const { current } = show({ activeBoard: HOME, ownBoards: [HOME, nextDoor] }).result;
+    expect(uuids(current)).toEqual(['next-door', 'moon', 'kilter', 'tension']);
+    expect(current?.gymName).toBe('Crux');
+  });
+
+  it('has the boards as rows at large text', () => {
+    phone.fontScale = 1.5;
+    ask([MOON, TENSION]);
+    expect(show({ activeBoard: HOME }).result.current).toMatchObject({ isStacked: true });
+  });
+});
+
+it('reads no boards of an opening before this one', () => {
+  keepLoadedRowBoards([board('stale', { gymUuid: 'far', gymName: 'Far gym' })]);
+  expect(uuids(show().result.current)).toEqual(['kilter', 'moon', 'tension']);
 });

@@ -245,6 +245,7 @@ vi.mock('../../../src/offline/use-offline-catalog-state', () => ({ useOfflineCat
 vi.mock('../../../src/offline/use-remember-downloaded-boards', () => ({ useRememberDownloadedBoards: vi.fn() }));
 
 const { default: BoardSelection } = await import('../index');
+const { keepLoadedRowBoards } = await import('../../../src/lib/boards/picker-gym-row-params');
 
 const AT_CRUX = { gymUuid: 'crux', gymName: 'Crux' };
 const board = (uuid: string, name: string, more: Partial<UserBoard> = {}): UserBoard =>
@@ -358,4 +359,17 @@ it('has no row without a signal: that list is the boards on this phone', () => {
   state.isOffline = true;
   show();
   expect(coversProps()).toBeNull();
+});
+
+it('asks “Which board?” with the board that fits at a gym with one, and goes on to Climbs after a pick', async () => {
+  state.params = { returnTo: '/(tabs)/climbs', rowGym: 'crux', rowBoards: 'tension', rowAsks: '1' };
+  state.activeBoard = FAR;
+  state.myBoards = [GARAGE, FAR];
+  state.gymBoards = undefined;
+  keepLoadedRowBoards([TENSION]);
+  show();
+  expect(coverUuids()).toEqual(['tension']);
+  act(() => coversProps()?.onSelect(TENSION, 0));
+  await waitFor(() => expect(taps.dismissTo.mock.calls).toEqual([['/(tabs)/climbs']]));
+  expect(taps.setActiveBoard).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'tension' }));
 });
