@@ -112,6 +112,7 @@ vi.mock('../use-story-sheet-visible', () => ({ useStorySheetVisible: () => true 
 // A story that draws another locale clones the app's instance.
 vi.mock('../../../lib/i18n', () => ({ i18n: { cloneInstance: () => ({}) } }));
 vi.mock('@shopify/flash-list', () => ({
+  useMappingHelper: () => ({ getMappingKey: (_itemKey: string, index: number) => index }),
   FlashList: ({
     data,
     renderItem,
@@ -172,6 +173,7 @@ vi.mock('../../../components/feed/HomeTopChromeView', () => ({ HomeTopChromeView
 // Board art and the scenes of other screens, with their gestures and GPU.
 vi.mock('../StoryClimbRow', () => ({ StoryClimbArtObserverProvider: passthrough, StoryClimbThumbnail: () => null }));
 vi.mock('../VideoPageScene', () => ({ useAllThere: () => () => {} }));
+vi.mock('../../../components/FrostedBokeh', () => ({ FrostedBokeh: () => null }));
 vi.mock('../../../components/boards/BoardThumbnail', () => ({ BoardThumbnail: () => null }));
 vi.mock('../use-story-photos', () => ({ useStoryPhotos: () => [] }));
 

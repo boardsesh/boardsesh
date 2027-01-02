@@ -66,5 +66,6 @@ export const CoverPlate = memo(function CoverPlate({
 });
 
 const styles = StyleSheet.create({
+  // The art is floored to whole points: sit it on the plate's bottom edge, not a hair above.
   plate: { position: 'absolute', alignItems: 'center', justifyContent: 'flex-end' },
 });

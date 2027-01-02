@@ -7,8 +7,8 @@ import { logDay } from '../climb-videos/log-words';
 import { ShelfSection } from '../ShelfHeader';
 import type { ActivityTick } from '../../db/queries/get-activity-ticks-local';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import { useToday } from '../../hooks/use-today';
 import { track } from '../../lib/analytics';
-import { nowMs } from '../../lib/clock';
 import { hapticLight } from '../../lib/haptics';
 import type { PlaylistBoardConfig } from '../../lib/playlists/board-details-for-playlist';
 import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigation';
@@ -48,6 +48,7 @@ export const HomeProjectsSection = memo(function HomeProjectsSection() {
   const { openPlayDrawer } = useDrawerHost();
   const shown = useShownProjects(true) ?? NO_PROJECTS;
   const climbViews = useProjectClimbs(shown);
+  const today = useToday();
 
   const openProject = useCallback(
     (project: Project, boardConfig: PlaylistBoardConfig) => {
@@ -65,19 +66,28 @@ export const HomeProjectsSection = memo(function HomeProjectsSection() {
   }, [router]);
 
   return shown.length > 0 ? (
-    <HomeProjectsSectionView projects={shown} climbViews={climbViews} onOpenProject={openProject} onOpenAll={openAll} />
+    <HomeProjectsSectionView
+      projects={shown}
+      climbViews={climbViews}
+      today={today}
+      onOpenProject={openProject}
+      onOpenAll={openAll}
+    />
   ) : null;
 });
 
 export const HomeProjectsSectionView = memo(function HomeProjectsSectionView({
   projects,
   climbViews,
+  today,
   onOpenProject,
   onOpenAll,
   Thumbnail,
 }: {
   projects: readonly Project[];
   climbViews: ReadonlyMap<string, ProjectClimbView>;
+  /** Midnight of the day the cards say "Today" for (`useToday`). */
+  today: Date;
   onOpenProject: (project: Project, boardConfig: PlaylistBoardConfig) => void;
   onOpenAll: () => void;
   /** The stories' own, which reports when its art has painted. */
@@ -95,7 +105,7 @@ export const HomeProjectsSectionView = memo(function HomeProjectsSectionView({
     }),
     [seeAll, onOpenAll, title],
   );
-  const cards = useProjectCards(projects, climbViews);
+  const cards = useProjectCards(projects, climbViews, today);
   const openAt = useCallback(
     (position: number) => {
       const { project, boardConfig } = cards[position] ?? {};
@@ -144,6 +154,7 @@ const keyOfCard = ({ key }: ProjectCardModel) => key;
 function useProjectCards(
   projects: readonly Project[],
   climbViews: ReadonlyMap<string, ProjectClimbView>,
+  today: Date,
 ): ProjectCardModel[] {
   const { t } = useTranslation('feed');
   const { t: tSession } = useTranslation('session');
@@ -162,7 +173,7 @@ function useProjectCards(
         const difficulty = latest.difficulty ?? view?.difficulty ?? null;
         const grade = difficulty === null ? null : (formatGradeByDifficultyId(difficulty, latest.boardType) ?? null);
         const tries = t('mobile.home.sections.projects.tries', { count: project.tries });
-        const lastTried = logDay(latest.climbedAt, nowMs(), tSession);
+        const lastTried = logDay(latest.climbedAt, today.getTime(), tSession);
         return [
           {
             key,
@@ -181,6 +192,6 @@ function useProjectCards(
           },
         ];
       }),
-    [projects, climbViews, t, tSession, formatGradeByDifficultyId],
+    [projects, climbViews, today, t, tSession, formatGradeByDifficultyId],
   );
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { ActivityTick } from '../../../db/queries/get-activity-ticks-local';
 
@@ -13,9 +13,12 @@ const state = vi.hoisted(() => ({
   art: undefined as unknown[] | undefined,
   attempts: undefined as unknown[] | undefined,
   queriedKeys: [] as string[],
+  now: '',
 }));
 
+vi.mock('expo-router', () => ({ useFocusEffect: () => {} }));
 vi.mock('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove: () => {} }) },
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
@@ -69,8 +72,9 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
 vi.mock('../../ShelfHeader', () => import('../../../../test/shelf-section-stub'));
 vi.mock('../cards/HomeCardShelf', () => import('./home-card-stubs'));
 vi.mock('../cards/ProjectCard', () => import('./home-card-stubs'));
-vi.mock('../../../lib/clock', () => ({ nowMs: () => new Date('2026-11-11T12:00:00').getTime() }));
+vi.mock('../../../lib/clock', () => ({ nowDate: () => new Date(state.now) }));
 
+import { refreshToday, resetTodayForTests } from '../../../hooks/use-today';
 import { HomeProjectsSection } from '../HomeProjectsSection';
 
 function tick(
@@ -101,6 +105,8 @@ beforeEach(() => {
   state.art = undefined;
   state.attempts = undefined;
   state.queriedKeys = [];
+  state.now = '2026-11-11T12:00:00';
+  resetTodayForTests();
   router.push.mockClear();
   drawer.openClimb.mockClear();
   analytics.track.mockClear();
@@ -184,6 +190,17 @@ describe('HomeProjectsSection', () => {
     expect(screen.getByTestId('home-project-a').textContent).toBe(
       'Name a | V6 | 1 tries | mobile.logbook.dayYesterday',
     );
+  });
+
+  it('says Yesterday the morning after, with the app left open and nothing new logged', () => {
+    state.ticks = [tick('a', noonOn('2026-11-11'), 'attempt')];
+    render(createElement(HomeProjectsSection));
+    const card = screen.getByTestId('home-project-a');
+    expect(card.textContent).toContain('mobile.logbook.dayToday');
+    state.now = '2026-11-12T08:00:00';
+    act(() => refreshToday());
+    expect(card.textContent).toContain('mobile.logbook.dayYesterday');
+    expect(card.getAttribute('aria-label')).toContain('mobile.logbook.dayYesterday');
   });
 
   it('drops a climb once it is sent', () => {

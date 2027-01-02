@@ -18,6 +18,7 @@ vi.mock('react-native', () => ({
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({ data, renderItem, keyExtractor }: FakeListProps) =>
     data.map((item) => createElement('section', { key: keyExtractor(item) }, renderItem({ item }))),
+  useMappingHelper: () => ({ getMappingKey: (_itemKey: string, index: number) => index }),
 }));
 
 import { HomeCardShelf, shelfColumns } from '../HomeCardShelf';

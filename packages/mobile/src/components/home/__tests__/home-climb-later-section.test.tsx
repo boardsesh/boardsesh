@@ -234,19 +234,20 @@ describe('the cards', () => {
     expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(12)');
   });
 
-  it('lose a climb once it is sent, with no request', async () => {
-    const climbs = [homewallClimb, otherHomewallClimb, tensionClimb, moonboardClimb];
+  it('lose a climb once it is sent, and the next save takes its place, with no request', async () => {
+    const climbs = Array.from({ length: 11 }, (_, index) => ({ ...homewallClimb, uuid: `saved-${index}` }));
+    const uuids = climbs.map((climb) => climb.uuid);
     await Promise.all(climbs.map((climb) => onPhone(climb)));
-    hold(...climbs.map((climb, index) => saveOf(climb, 10 - index)));
+    hold(...climbs.map((climb, index) => saveOf(climb, 20 - index)));
     show();
-    await waitFor(() => expect(rows()).toHaveLength(4));
-    act(() => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid: homewallClimb.uuid }, { status: 'send' }));
+    await waitFor(() => expect(rows()).toEqual(uuids.slice(0, 10)));
+    act(() => climbLaterStore.noteTick({ boardType: 'kilter', climbUuid: uuids[0] }, { status: 'send' }));
     // At once: the climbs were read already.
-    expect(rows()).toEqual([otherHomewallClimb.uuid, tensionClimb.uuid, moonboardClimb.uuid]);
-    // See all still opens on all four: the sent climb stays on the list.
-    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(4)');
+    expect(rows()).toEqual(uuids.slice(1));
+    // See all still opens on all eleven: the sent climb stays on the list.
+    expect(screen.getByTestId('home-climb-later-all').textContent).toBe('seeAllCount(11)');
     await settle();
-    expect(rows()).toHaveLength(3);
+    expect(rows()).toEqual(uuids.slice(1));
     expect(mocks.request).not.toHaveBeenCalled();
   });
 

@@ -491,7 +491,6 @@ const styles = StyleSheet.create({
     height: '100%',
     opacity: GRAIN_OPACITY,
   },
-  // The art is floored to whole points: sit it on the plate's bottom edge, not a hair above.
   lockup: { position: 'absolute' },
   // Full white: at 92% the kicker fell to 4.1:1 on the lightest grade grounds, under the 4.5:1 small type needs.
   kicker: { color: iosSystemColors.white, fontWeight: '800', letterSpacing: KICKER_LETTER_SPACING },

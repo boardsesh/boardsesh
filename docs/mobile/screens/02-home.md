@@ -246,7 +246,7 @@ A card opens the climb in the play drawer. See all, beside the title, opens the 
 
 - Each card is drawn on the climber's own board when the climb goes on it, else on the climb's, with its name and nothing else: the climber knows why they saved it. VoiceOver also reads the grade, the board and the angle it was saved at.
 - A tap opens the climb itself in the play drawer: at the board's angle on the climber's own board, at the saved angle on any other. That is the angle the list opens it at too.
-- Climbs Back to your projects shows are left out, while that section is on Home.
+- The eight climbs tried last and never sent are left out while Back to your projects is on Home, as that is their shelf. That includes one Back to your projects itself leaves out because nothing knows its board. It is on neither shelf until the phone or the server does, and See all has it.
 - Beside the title is "See all", or "See all 12" when there are more than the cards show. The number is the whole list's, sent climbs included, as the list opens with those too.
 - Nothing saved, every saved climb sent, signed out, or a server without the list: nothing is drawn, read or asked for.
 - Which climbs are saved comes from the store the save buttons read, so a send or a removal takes a card off at once. Names and holds come from this phone (`['localSavedClimbs']`). Next come the list's cached pages, however old. Only when one of the first ten is in neither does Home ask the server, for the first page alone, into the list's own cache entry (`useClimbLaterFirstPage`). It never refetches the pages the climber scrolled through.
