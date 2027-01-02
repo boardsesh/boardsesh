@@ -29,7 +29,6 @@ vi.mock('../../../task-progress/ProgressTrack', async () => ({
   ProgressTrack: (await import('./home-import-parts')).ProgressTrack,
 }));
 
-import { HomeBoardCardView } from '../HomeBoardCardView';
 import { HomeImportHeroView, type HomeImportHeroViewProps } from '../HomeImportHeroView';
 
 const taps = { onOpen: vi.fn(), onRetry: vi.fn(), onPost: vi.fn(), onHide: vi.fn() };
@@ -161,21 +160,10 @@ describe('once it is over', () => {
   });
 });
 
-const noop = () => {};
-it.each(Object.entries(STATES))('leaves Climb the only filled button: %s', (_, state) => {
-  render(
-    createElement(HomeBoardCardView, {
-      state: { kind: 'board', summary: { name: 'Kilter', detail: '40°' }, session: null, climbingHere: 0 },
-      onClimb: noop,
-      onSwitchBoard: noop,
-      onFindBoard: noop,
-      onStartSession: noop,
-      onOpenSession: noop,
-      onJoinHere: noop,
-      onRetry: noop,
-    }),
-  );
-  show(state);
-  const filled = [...document.querySelectorAll('[data-variant="filled"]')];
-  expect(filled.map((button) => button.getAttribute('data-testid'))).toEqual(['home-board-climb']);
-});
+it.each(Object.entries(STATES))(
+  'has no filled button, as Climb right above is the one of the first screen: %s',
+  (_, state) => {
+    show(state);
+    expect(document.querySelectorAll('[data-variant="filled"]')).toHaveLength(0);
+  },
+);

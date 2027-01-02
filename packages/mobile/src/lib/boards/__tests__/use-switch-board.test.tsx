@@ -126,6 +126,24 @@ describe('useSwitchBoard', () => {
     expect(trackMock).toHaveBeenCalledWith('Board Swap Failed', expect.objectContaining({ reason: 'write_failed' }));
   });
 
+  it.each(['rejected', 'superseded'])(
+    'lets a sheet say that a %s write failed, in the place of a toast',
+    async (how) => {
+      if (how === 'rejected') {
+        setActiveBoardMock.mockRejectedValue(new Error('storage full'));
+      } else {
+        setActiveBoardMock.mockResolvedValue(false);
+      }
+      const onFailed = vi.fn();
+      const result = switcher({ source: 'home_switcher', onFailed });
+
+      expect(await result.current(TENSION, KILTER)).toBe('failed');
+      expect(onFailed.mock.calls).toEqual([[TENSION]]);
+      expect(showToastMock).not.toHaveBeenCalled();
+      expect(trackMock).toHaveBeenCalledWith('Board Swap Failed', expect.objectContaining({ source: 'home_switcher' }));
+    },
+  );
+
   // The write queue resolves false when a newer write took over before this one
   // committed, e.g. a crew roster's angle-follow landing mid-switch. The board
   // never changed, so nothing downstream may act as if it had: the connect that

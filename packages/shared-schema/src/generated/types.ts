@@ -6341,6 +6341,12 @@ export type Gym = {
   uuid: Scalars['ID']['output'];
   /** Whether the viewer can post this gym's notice: its own staff, at a gym they run. False while the gym-notices flag is off. */
   viewerCanPostGymNotice: Scalars['Boolean']['output'];
+  /**
+   * Whether the viewer can share this gym's guest Wi-Fi: its own staff, at a gym they run. For 14
+   * days after a claim that approved itself, false for the claimant and for the gym's admins and
+   * editors, whoever owns the gym now. False while the gym-guest-wifi flag is off.
+   */
+  viewerCanShareGuestWifi: Scalars['Boolean']['output'];
   /** Website URL (used for domain-verified ownership claims) */
   website?: Maybe<Scalars['String']['output']>;
 };
@@ -6675,6 +6681,39 @@ export type GymGradeInventoryStatus =
   | 'OWNER_ONLY'
   | 'READY'
   | 'WALL_UNAVAILABLE';
+
+export type GymGuestWifi = {
+  __typename?: 'GymGuestWifi';
+  /** A merged gym's old uuid answers with the gym that is left. */
+  gymUuid: Scalars['ID']['output'];
+  passwordAccess: GymGuestWifiPasswordAccess;
+  /** 1 to 32 bytes, exactly as staff wrote it. Spaces at either end belong to the name. */
+  ssid: Scalars['String']['output'];
+  updatedAt: Scalars['String']['output'];
+  /** Whether the viewer can take it down with removeGymGuestWifi. */
+  viewerCanRemove: Scalars['Boolean']['output'];
+};
+
+/** What a phone needs to join. Don't store, log or track it. */
+export type GymGuestWifiPassword = {
+  __typename?: 'GymGuestWifiPassword';
+  gymUuid: Scalars['ID']['output'];
+  password: Scalars['String']['output'];
+  ssid: Scalars['String']['output'];
+};
+
+export type GymGuestWifiPasswordAccess =
+  /** It has one, and the gym chose not to share it here. Climbers ask at the desk. */
+  | 'ASK_STAFF'
+  /** The network has no password. */
+  | 'OPEN'
+  /** Climbers at the gym can read it with revealGymGuestWifiPassword. */
+  | 'SHARED';
+
+export type GymGuestWifiPositionInput = {
+  latitude: Scalars['Float']['input'];
+  longitude: Scalars['Float']['input'];
+};
 
 /**
  * A gym kiosk: a preset-based smart-TV wall dashboard, addressed publicly as
@@ -8620,6 +8659,11 @@ export type Mutation = {
    */
   removeFavorite: Scalars['Boolean']['output'];
   removeFollower: Scalars['Boolean']['output'];
+  /**
+   * Delete the network and its password. For whoever can edit the gym, our admins and community
+   * leaders included, also while the flag is off. False when there was none.
+   */
+  removeGymGuestWifi: Scalars['Boolean']['output'];
   /** Remove a member from a gym. */
   removeGymMember: Scalars['Boolean']['output'];
   /** Take the notice down. For whoever can edit the gym, our admins and community leaders included. False when there was none. */
@@ -8898,6 +8942,16 @@ export type Mutation = {
   retryAppBugReportMessage: AppBugReportMessage;
   retrySprayWallDetection: SprayWallDetection;
   /**
+   * The password, for a climber at the gym. A mutation because every read counts, and so that
+   * no cache or URL keeps it. The gym's own staff need no heardBoards and no position.
+   * Null whenever there is nothing to give. It never says why: no password, or not at the gym.
+   * Ask only when the climber taps, because each gym asked about counts: at most 3 different gyms
+   * an hour, 5 a UTC day and 20 in 30 days, and 30 tries an hour. RATE_LIMITED (with
+   * retryAfterSeconds) over that, and SERVICE_UNAVAILABLE when we can't count. The gym's own staff
+   * get GYM_WIFI_PASSWORD_UNREADABLE when they have to save the password again.
+   */
+  revealGymGuestWifiPassword?: Maybe<GymGuestWifiPassword>;
+  /**
    * Take back an approved gym claim (global admin only): the gym goes back to
    * the SYSTEM account, every approved claim on it becomes `revoked`, the sync
    * freeze set at approval is cleared so the location sync curates the listing
@@ -8941,6 +8995,14 @@ export type Mutation = {
    * are sent again: it shows how far the phone's clock is off.
    */
   saveClimbVideoWatches: Scalars['Boolean']['output'];
+  /**
+   * Save the gym's guest network over the one before. Anything but SHARED erases the stored password.
+   * FORBIDDEN for everybody but the gym's owner, admins and editors, also for our own admins.
+   * GYM_HAS_NO_STAFF at a gym its own staff don't run, GYM_CLAIM_PROBATION (with endsAt) for
+   * staff who have to wait (see viewerCanShareGuestWifi), GYM_WIFI_NAME and GYM_WIFI_PASSWORD for one that can't be used,
+   * SERVICE_UNAVAILABLE when we can't encrypt, and FEATURE_DISABLED while the flag is off.
+   */
+  saveGymGuestWifi: GymGuestWifi;
   /** Save a new MoonBoard climb. */
   saveMoonBoardClimb: SaveClimbResult;
   /**
@@ -10062,6 +10124,11 @@ export type MutationRemoveFollowerArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveGymGuestWifiArgs = {
+  gymUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveGymMemberArgs = {
   input: RemoveGymMemberInput;
 };
@@ -10349,6 +10416,11 @@ export type MutationRetrySprayWallDetectionArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRevealGymGuestWifiPasswordArgs = {
+  input: RevealGymGuestWifiPasswordInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRevertGymClaimArgs = {
   input: RevertGymClaimInput;
 };
@@ -10404,6 +10476,11 @@ export type MutationSaveClimbArgs = {
 export type MutationSaveClimbVideoWatchesArgs = {
   sentAt: Scalars['String']['input'];
   watches: Array<ClimbVideoWatchInput>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSaveGymGuestWifiArgs = {
+  input: SaveGymGuestWifiInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -13510,6 +13587,13 @@ export type Query = {
   /** Compare current inventory and attributable sends. Requires live gym staff access. */
   gymGradeComparison: GymGradeComparison;
   /**
+   * The gym's guest network, without its password. Null when there is none, signed out, for a
+   * gym the viewer cannot see or that its own staff don't run, while the gym-guest-wifi flag is
+   * off, and when the viewer and whoever saved it are in a block. Whoever can edit the gym sees
+   * it in the last case as well.
+   */
+  gymGuestWifi?: Maybe<GymGuestWifi>;
+  /**
    * A gym's public kiosk (smart-TV wall dashboard) by gym slug, with an optional
    * kiosk slug. Public read, rate-limited, no login: a public gym's kiosks are
    * visible to anyone; a private gym's are visible only to a viewer who can edit
@@ -14902,6 +14986,11 @@ export type QueryGymGradeCollectionOptionsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymGradeComparisonArgs = {
   input: GymStatsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymGuestWifiArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -16344,6 +16433,14 @@ export type ResourcePrivacySettings = {
   revision: Scalars['Int']['output'];
 };
 
+export type RevealGymGuestWifiPasswordInput = {
+  gymUuid: Scalars['ID']['input'];
+  /** Boards the phone heard over Bluetooth, at most 10: send the nearest. One that is linked to this gym is enough. */
+  heardBoards?: InputMaybe<Array<ObservedBoardSerialInput>>;
+  /** Where the phone is. Within 150 m of the gym is enough. */
+  position?: InputMaybe<GymGuestWifiPositionInput>;
+};
+
 /** Input for taking back an approved gym claim (global admin only). */
 export type RevertGymClaimInput = {
   /** The approved claim to take back (the id the admin queue and the daily digest use) */
@@ -16456,6 +16553,15 @@ export type SaveClimbResult = {
   replayed?: Maybe<Scalars['Boolean']['output']>;
   synced: Scalars['Boolean']['output'];
   uuid: Scalars['ID']['output'];
+};
+
+export type SaveGymGuestWifiInput = {
+  gymUuid: Scalars['ID']['input'];
+  /** 8 to 63 letters, numbers, symbols and spaces (printable ASCII). Needed for SHARED, refused with OPEN and ASK_STAFF. */
+  password?: InputMaybe<Scalars['String']['input']>;
+  passwordAccess: GymGuestWifiPasswordAccess;
+  /** 1 to 32 bytes in UTF-8. Nothing is trimmed. */
+  ssid: Scalars['String']['input'];
 };
 
 export type SaveMoonBoardClimbInput = {
@@ -20952,6 +21058,10 @@ export type ResolversTypes = ResolversObject<{
   GymGradeInventoryBoard: ResolverTypeWrapper<GymGradeInventoryBoard>;
   GymGradeInventoryKind: GymGradeInventoryKind;
   GymGradeInventoryStatus: GymGradeInventoryStatus;
+  GymGuestWifi: ResolverTypeWrapper<GymGuestWifi>;
+  GymGuestWifiPassword: ResolverTypeWrapper<GymGuestWifiPassword>;
+  GymGuestWifiPasswordAccess: GymGuestWifiPasswordAccess;
+  GymGuestWifiPositionInput: GymGuestWifiPositionInput;
   GymKiosk: ResolverTypeWrapper<GymKiosk>;
   GymKioskBoard: ResolverTypeWrapper<GymKioskBoard>;
   GymListingState: GymListingState;
@@ -21266,6 +21376,7 @@ export type ResolversTypes = ResolversObject<{
   ResolveProposalInput: ResolveProposalInput;
   ResolvedBoard: ResolverTypeWrapper<ResolvedBoard>;
   ResourcePrivacySettings: ResolverTypeWrapper<ResourcePrivacySettings>;
+  RevealGymGuestWifiPasswordInput: RevealGymGuestWifiPasswordInput;
   RevertGymClaimInput: RevertGymClaimInput;
   RevertGymClaimResult: ResolverTypeWrapper<RevertGymClaimResult>;
   ReviewGymClaimInput: ReviewGymClaimInput;
@@ -21274,6 +21385,7 @@ export type ResolversTypes = ResolversObject<{
   SaveAuroraCredentialInput: SaveAuroraCredentialInput;
   SaveClimbInput: SaveClimbInput;
   SaveClimbResult: ResolverTypeWrapper<SaveClimbResult>;
+  SaveGymGuestWifiInput: SaveGymGuestWifiInput;
   SaveMoonBoardClimbInput: SaveMoonBoardClimbInput;
   SavePlaylistInput: SavePlaylistInput;
   SaveSprayWallLedSetupInput: SaveSprayWallLedSetupInput;
@@ -21868,6 +21980,9 @@ export type ResolversParentTypes = ResolversObject<{
   GymGradeComparison: GymGradeComparison;
   GymGradeComparisonBucket: GymGradeComparisonBucket;
   GymGradeInventoryBoard: GymGradeInventoryBoard;
+  GymGuestWifi: GymGuestWifi;
+  GymGuestWifiPassword: GymGuestWifiPassword;
+  GymGuestWifiPositionInput: GymGuestWifiPositionInput;
   GymKiosk: GymKiosk;
   GymKioskBoard: GymKioskBoard;
   GymMember: GymMember;
@@ -22139,6 +22254,7 @@ export type ResolversParentTypes = ResolversObject<{
   ResolveProposalInput: ResolveProposalInput;
   ResolvedBoard: ResolvedBoard;
   ResourcePrivacySettings: ResourcePrivacySettings;
+  RevealGymGuestWifiPasswordInput: RevealGymGuestWifiPasswordInput;
   RevertGymClaimInput: RevertGymClaimInput;
   RevertGymClaimResult: RevertGymClaimResult;
   ReviewGymClaimInput: ReviewGymClaimInput;
@@ -22147,6 +22263,7 @@ export type ResolversParentTypes = ResolversObject<{
   SaveAuroraCredentialInput: SaveAuroraCredentialInput;
   SaveClimbInput: SaveClimbInput;
   SaveClimbResult: SaveClimbResult;
+  SaveGymGuestWifiInput: SaveGymGuestWifiInput;
   SaveMoonBoardClimbInput: SaveMoonBoardClimbInput;
   SavePlaylistInput: SavePlaylistInput;
   SaveSprayWallLedSetupInput: SaveSprayWallLedSetupInput;
@@ -25677,6 +25794,7 @@ export type GymResolvers<
   slug?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   viewerCanPostGymNotice?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  viewerCanShareGuestWifi?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   website?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -25899,6 +26017,28 @@ export type GymGradeInventoryBoardResolvers<
   physicalBoardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   status?: Resolver<ResolversTypes['GymGradeInventoryStatus'], ParentType, ContextType>;
   variantCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGuestWifiResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGuestWifi'] = ResolversParentTypes['GymGuestWifi'],
+> = ResolversObject<{
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  passwordAccess?: Resolver<ResolversTypes['GymGuestWifiPasswordAccess'], ParentType, ContextType>;
+  ssid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  viewerCanRemove?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymGuestWifiPasswordResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymGuestWifiPassword'] = ResolversParentTypes['GymGuestWifiPassword'],
+> = ResolversObject<{
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  password?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  ssid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -27576,6 +27716,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRemoveFollowerArgs, 'userId'>
   >;
+  removeGymGuestWifi?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveGymGuestWifiArgs, 'gymUuid'>
+  >;
   removeGymMember?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -27875,6 +28021,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRetrySprayWallDetectionArgs, 'id'>
   >;
+  revealGymGuestWifiPassword?: Resolver<
+    Maybe<ResolversTypes['GymGuestWifiPassword']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationRevealGymGuestWifiPasswordArgs, 'input'>
+  >;
   revertGymClaim?: Resolver<
     ResolversTypes['RevertGymClaimResult'],
     ParentType,
@@ -27940,6 +28092,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSaveClimbVideoWatchesArgs, 'sentAt' | 'watches'>
+  >;
+  saveGymGuestWifi?: Resolver<
+    ResolversTypes['GymGuestWifi'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSaveGymGuestWifiArgs, 'input'>
   >;
   saveMoonBoardClimb?: Resolver<
     ResolversTypes['SaveClimbResult'],
@@ -30429,6 +30587,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryGymGradeComparisonArgs, 'input'>
+  >;
+  gymGuestWifi?: Resolver<
+    Maybe<ResolversTypes['GymGuestWifi']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymGuestWifiArgs, 'gymUuid'>
   >;
   gymKiosk?: Resolver<
     Maybe<ResolversTypes['GymKiosk']>,
@@ -33658,6 +33822,8 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymGradeComparison?: GymGradeComparisonResolvers<ContextType>;
   GymGradeComparisonBucket?: GymGradeComparisonBucketResolvers<ContextType>;
   GymGradeInventoryBoard?: GymGradeInventoryBoardResolvers<ContextType>;
+  GymGuestWifi?: GymGuestWifiResolvers<ContextType>;
+  GymGuestWifiPassword?: GymGuestWifiPasswordResolvers<ContextType>;
   GymKiosk?: GymKioskResolvers<ContextType>;
   GymKioskBoard?: GymKioskBoardResolvers<ContextType>;
   GymMember?: GymMemberResolvers<ContextType>;

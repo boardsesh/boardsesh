@@ -23,8 +23,10 @@ type BoardToolbarActionProps = {
  * right toolbar beside the lightbulb. Reads the active board itself and renders
  * nothing when none is set. The full board label ("Kilter • M • 45°") is the
  * VoiceOver label so the glyph stays self-describing; tapping opens the board
- * switcher (the caller injects what that does, the haptic fires here). Replaces
- * the old centred board pill, so the board never shows in a large centred form.
+ * switcher (the caller injects what that does, the haptic fires here). On the tabs
+ * with this glyph the board never shows in a large centred form: their bar has no
+ * room beside the climb and the angle. Home's bar is the one that names the board
+ * (`HomeBoardPill`).
  */
 export function BoardToolbarAction({ onPress, accessibilityHint, badge = false }: BoardToolbarActionProps) {
   const { systemColors, brandColors } = useTheme();

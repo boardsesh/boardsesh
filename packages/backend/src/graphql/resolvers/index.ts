@@ -100,6 +100,7 @@ import { socialGymInsightsQueries } from './social/gym-insights';
 import { gymGradeComparisonQueries, gymGradeComparisonMutations } from './social/gym-grade-comparison';
 import { gymPicksQueries, gymPicksMutations } from './social/gym-picks';
 import { gymTodayQueries } from './social/gym-today';
+import { gymGuestWifiFieldResolvers, gymGuestWifiMutations, gymGuestWifiQueries } from './social/gym-guest-wifi';
 import { gymNoticeFieldResolvers, gymNoticeMutations, gymNoticeQueries } from './social/gym-notices';
 import { gymReportingSettingsMutations } from './social/gym-reporting-settings';
 import { socialGymClaimQueries, socialGymClaimMutations, gymClaimFieldResolvers } from './social/gym-claims';
@@ -221,6 +222,7 @@ export const resolvers = {
     ...gymGradeComparisonQueries,
     ...gymPicksQueries,
     ...gymTodayQueries,
+    ...gymGuestWifiQueries,
     ...gymNoticeQueries,
     ...socialGymClaimQueries,
     ...socialGymDuplicateQueries,
@@ -306,6 +308,7 @@ export const resolvers = {
     ...gymReportingSettingsMutations,
     ...gymGradeComparisonMutations,
     ...gymPicksMutations,
+    ...gymGuestWifiMutations,
     ...gymNoticeMutations,
     ...gymActivityStatsMutations,
     ...setterSitemapMutations,
@@ -370,10 +373,15 @@ export const resolvers = {
   // Field-level resolvers
   ClimbSearchResult: climbFieldResolvers,
 
-  // `Gym.myPendingClaim`, `canDelete`, `deleteBlocker` and
-  // `viewerCanPostGymNotice` only — every other Gym field comes off the enriched
+  // `Gym.myPendingClaim`, `canDelete`, `deleteBlocker`, `viewerCanPostGymNotice` and
+  // `viewerCanShareGuestWifi` only — every other Gym field comes off the enriched
   // object the queries return, via the default resolver.
-  Gym: { ...gymClaimFieldResolvers, ...gymDeleteFieldResolvers, ...gymNoticeFieldResolvers },
+  Gym: {
+    ...gymClaimFieldResolvers,
+    ...gymDeleteFieldResolvers,
+    ...gymNoticeFieldResolvers,
+    ...gymGuestWifiFieldResolvers,
+  },
 
   // Climb type resolvers (derived fields)
   Climb: {

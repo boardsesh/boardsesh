@@ -1776,13 +1776,7 @@ describe('DrawerHostProvider play drawer board overrides', () => {
     );
     await waitFor(() => expect(hosts.at(-1)).toBeDefined());
 
-    const override: BoardConfig = {
-      boardName: 'tension',
-      layoutId: 8,
-      sizeId: 7,
-      setIds: '5,6',
-      angle: 35,
-    };
+    const override: BoardConfig = { boardName: 'tension', layoutId: 8, sizeId: 7, setIds: '5,6', angle: 35 };
     const firstClimb = makeQueueItem('queue-x', 'same-override-1').climb as unknown as Climb;
     const secondClimb = makeQueueItem('queue-y', 'same-override-2').climb as unknown as Climb;
 
@@ -1815,6 +1809,10 @@ describe('DrawerHostProvider play drawer board overrides', () => {
     });
     expect(routes.at(-1)?.playTarget?.nonce).not.toBe(firstNonce);
     expect(routes.at(-1)?.activeBoardConfig).toMatchObject(override);
+
+    // A switch outside the host (Home's board sheet) lets go of it.
+    act(() => hosts.at(-1)?.clearBoardOverride());
+    expect(routes.at(-1)?.activeBoardConfig?.boardName).toBe(hosts.at(-1)?.boardConfig?.boardName);
   });
 });
 

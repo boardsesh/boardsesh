@@ -6,15 +6,24 @@ vi.mock('../../chrome/use-root-bar-items', () => ({
   useBarItemsOnRail: () => ctrl.onRail,
   useNotificationsBarItem: (onOpen: () => void) => ({ type: 'button', label: 'notifications', onPress: onOpen }),
 }));
+// The pill has its own suite. This one draws how much room the bar says it has.
+vi.mock('../../home/board-pill/HomeBoardPill', async () => {
+  const { NativeTitleMaxWidthContext } = await import('../../chrome/native-header-action-context');
+  return {
+    HomeBoardPill: () => createElement('button', { 'data-board-pill': String(useContext(NativeTitleMaxWidthContext)) }),
+  };
+});
+vi.mock('../../home/board-pill/HomeBoardPillView', () => ({ HOME_BOARD_PILL_HEIGHT: 44 }));
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { act, render, fireEvent } from '@testing-library/react';
+import { createElement, useContext, type ReactNode } from 'react';
 
 const ctrl = vi.hoisted(() => ({
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
   nativeHeader: false,
   nativeBarItems: false,
   onRail: false,
+  layOutSlot: (_width: number): void => {},
   nativeHeaderProps: undefined as
     | {
         title?: string;
@@ -24,6 +33,10 @@ const ctrl = vi.hoisted(() => ({
         children?: ReactNode;
         leftItems?: () => BarItemStandIn[];
         rightItems?: () => BarItemStandIn[];
+        centerContent?: ReactNode;
+        centerContentHeight?: number;
+        centerContentAlign?: string;
+        centerItemSides?: object;
       }
     | undefined,
 }));
@@ -32,7 +45,7 @@ type BarItemStandIn = { label?: string; onPress?: () => void; icon?: { type: str
 
 type ViewMockProps = {
   children?: ReactNode;
-  onLayout?: (event: { nativeEvent: { layout: { height: number } } }) => void;
+  onLayout?: (event: { nativeEvent: { layout: { height: number; width: number } } }) => void;
 };
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => ctrl.nativeHeader }));
 vi.mock('../../chrome/NativeRootHeader', () => ({
@@ -43,15 +56,20 @@ vi.mock('../../chrome/NativeRootHeader', () => ({
 }));
 
 vi.mock('react-native', () => ({
-  View: ({ children, onLayout }: ViewMockProps) =>
-    createElement(
+  View: ({ children, onLayout }: ViewMockProps) => {
+    if (onLayout) {
+      // The pill's slot is the last one drawn: the bar around it draws first.
+      ctrl.layOutSlot = (width) => onLayout({ nativeEvent: { layout: { height: 44, width } } });
+    }
+    return createElement(
       'div',
       {
         'data-has-layout': onLayout ? 'true' : 'false',
-        onClick: onLayout ? () => onLayout({ nativeEvent: { layout: { height: 80 } } }) : undefined,
+        onClick: onLayout ? () => onLayout({ nativeEvent: { layout: { height: 80, width: 402 } } }) : undefined,
       },
       children,
-    ),
+    );
+  },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {}, hairlineWidth: 1 },
 }));
 
@@ -128,6 +146,8 @@ const searchAction = (root: HTMLElement) =>
 const bell = (root: HTMLElement, variant: 'glass' | 'material') =>
   root.querySelector(`[data-bell-variant="${variant}"]`) as HTMLButtonElement | null;
 
+const boardPill = (root: HTMLElement) => root.querySelector('[data-board-pill]');
+
 describe('HomeTopChrome', () => {
   beforeEach(() => {
     ctrl.variant = 'liquidGlass';
@@ -136,6 +156,14 @@ describe('HomeTopChrome', () => {
     ctrl.onRail = false;
     ctrl.nativeHeaderProps = undefined;
     routerMock.push.mockClear();
+  });
+
+  it.each(['liquidGlass', 'material'] as const)('tells the board how much room the %s bar has', (variant) => {
+    ctrl.variant = variant;
+    const { container } = render(<HomeTopChrome {...makeProps()} />);
+    act(() => ctrl.layOutSlot(214));
+    // Less the 8pt the slot keeps on each side, or the angle would be cut.
+    expect(boardPill(container)?.getAttribute('data-board-pill')).toBe('198');
   });
 
   describe('notifications bell', () => {
@@ -161,7 +189,7 @@ describe('HomeTopChrome', () => {
   });
 
   describe('Liquid Glass variant', () => {
-    it('draws no title on the native header', () => {
+    it('has the board where a title would be on the native header, in a slot as tall as its touch target', () => {
       ctrl.nativeHeader = true;
       const { container } = render(<HomeTopChrome {...makeProps()} />);
 
@@ -169,6 +197,8 @@ describe('HomeTopChrome', () => {
       expect(ctrl.nativeHeaderProps).toMatchObject({ leftActionsStandalone: true, titleHidden: true });
       expect(ctrl.nativeHeaderProps?.title).toBeUndefined();
       expect(ctrl.nativeHeaderProps?.children).toBeUndefined();
+      expect(ctrl.nativeHeaderProps).toMatchObject({ centerContentHeight: 44, centerContentAlign: 'start' });
+      expect(boardPill(render(<>{ctrl.nativeHeaderProps?.centerContent}</>).container)).not.toBeNull();
     });
 
     it('hands UIKit the bell and find-climbers as native items, and keeps the glass avatar, on the iOS 26 iPhone', () => {
@@ -177,6 +207,8 @@ describe('HomeTopChrome', () => {
       const onOpenSearch = vi.fn();
       render(<HomeTopChrome {...makeProps({ onOpenSearch })} />);
       expect(ctrl.nativeHeaderProps?.titleHidden).toBe(true);
+      expect(ctrl.nativeHeaderProps?.centerContentHeight).toBe(44);
+      expect(boardPill(render(<>{ctrl.nativeHeaderProps?.centerContent}</>).container)).not.toBeNull();
 
       // A horizontal bar keeps the glass avatar: round photo, initials without one.
       expect(ctrl.nativeHeaderProps?.leftItems).toBeUndefined();
@@ -203,11 +235,26 @@ describe('HomeTopChrome', () => {
       expect(leftItems.map((item) => item.label)).toEqual(['account']);
     });
 
-    it('renders the floating glass chrome (blur + avatar/search islands) with no title', () => {
+    it('keeps the board in the bar on the rail, and three items on the rail itself', () => {
+      ctrl.nativeHeader = true;
+      ctrl.nativeBarItems = true;
+      ctrl.onRail = true;
+      render(<HomeTopChrome {...makeProps()} />);
+      expect(boardPill(render(<>{ctrl.nativeHeaderProps?.centerContent}</>).container)).not.toBeNull();
+      const { leftItems, rightItems, centerItemSides } = ctrl.nativeHeaderProps ?? {};
+      const onTheRail = [...(leftItems?.() ?? []), ...(rightItems?.() ?? [])];
+      expect(onTheRail.map((item) => item.label)).toEqual(['account', 'notifications', 'searchLabel']);
+      // Nothing is left in the bar for the pill to make room for.
+      expect(centerItemSides).toEqual({ leading: {}, trailing: {} });
+    });
+
+    it('renders the floating glass chrome (blur + avatar/search islands) with the board and no title', () => {
       const { container } = render(<HomeTopChrome {...makeProps()} />);
       expect(container.querySelector('[data-blur]')).not.toBeNull();
       expect(container.querySelector('[data-avatar-variant="glass"]')).not.toBeNull();
+      // The bar writes no words itself: the board is the pill's to name.
       expect(container.textContent).toBe('');
+      expect(boardPill(container)).not.toBeNull();
       expect(searchAction(container)).not.toBeNull();
       // No M3 app bar on glass.
       expect(container.querySelector('[data-appbar-header]')).toBeNull();
@@ -233,12 +280,13 @@ describe('HomeTopChrome', () => {
       ctrl.variant = 'material';
     });
 
-    it('renders an M3 app bar with no title: avatar, bell and find-climbers, no glass chrome', () => {
+    it('renders an M3 app bar with no title: avatar, board, bell and find-climbers, no glass chrome', () => {
       const { container } = render(<HomeTopChrome {...makeProps()} />);
       expect(container.querySelector('[data-appbar-header]')).not.toBeNull();
       expect(container.querySelector('[data-avatar-variant="material"]')).not.toBeNull();
       expect(container.querySelector('[data-appbar-content]')).toBeNull();
       expect(container.textContent).toBe('');
+      expect(boardPill(container)).not.toBeNull();
       expect(bell(container, 'material')).not.toBeNull();
       expect(searchAction(container)).not.toBeNull();
       // No floating blur / glass islands on Material.

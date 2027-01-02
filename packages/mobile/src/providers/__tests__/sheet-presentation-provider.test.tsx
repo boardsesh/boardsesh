@@ -484,7 +484,7 @@ describe('SheetPresentationProvider coordinator', () => {
     // The pump immediately dismisses A (the dismiss half of the handoff).
     expect(a.dismiss).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(SETTLE_MS); // A dismiss settles
+    coordinator.notifyFullyDismissed('a');
     expect(b.present).toHaveBeenCalledTimes(1);
     expect(coordinator.isPresented('a')).toBe(false);
 
@@ -743,7 +743,7 @@ describe('SheetPresentationProvider coordinator', () => {
     await Promise.resolve(); // onDisplaced is delivered via microtask
     expect(a.onDisplaced).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(SETTLE_MS); // a's dismiss settles → b presents
+    coordinator.notifyFullyDismissed('a'); // → b presents
     vi.advanceTimersByTime(SETTLE_MS); // b's present settles
     expect(coordinator.isPresented('b')).toBe(true);
 
@@ -772,7 +772,7 @@ describe('SheetPresentationProvider coordinator', () => {
     await Promise.resolve();
     expect(a.onDisplaced).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(SETTLE_MS); // a's dismiss settles → b presents
+    coordinator.notifyFullyDismissed('a'); // → b presents
     vi.advanceTimersByTime(SETTLE_MS); // b's present settles
     coordinator.setDesiredOpen('b', false);
     vi.advanceTimersByTime(SETTLE_MS);
@@ -796,7 +796,7 @@ describe('SheetPresentationProvider coordinator', () => {
     await Promise.resolve();
     expect(a.onDisplaced).not.toHaveBeenCalled();
 
-    vi.advanceTimersByTime(SETTLE_MS); // a's dismiss settles
+    coordinator.notifyFullyDismissed('a');
     expect(b.present).toHaveBeenCalledTimes(1);
   });
 });
@@ -997,7 +997,7 @@ describe('useManagedSheet bridge', () => {
     });
     expect(onCloseA).toHaveBeenCalledTimes(1);
 
-    vi.advanceTimersByTime(SETTLE_MS); // A dismiss settles
+    act(() => managedA?.onFullyDismissed());
     expect(sheetApiB.snapToIndex).toHaveBeenCalledWith(0); // B presents
     vi.advanceTimersByTime(SETTLE_MS); // B present settles
 
@@ -1052,13 +1052,13 @@ describe('useManagedSheet bridge', () => {
 
     // The parent hides A in response (the picker keeps searching out of sight).
     rerender(createElement(Harness, { openA: false, openB: true }));
-    vi.advanceTimersByTime(SETTLE_MS); // A dismiss settles
+    vi.advanceTimersByTime(SETTLE_MS * 2); // A is gone without a native signal
     vi.advanceTimersByTime(SETTLE_MS); // B present settles
     expect(sheetApiB.snapToIndex).toHaveBeenCalledWith(0);
 
     // The parent asks for A again (the picker's list starts): it comes back.
     rerender(createElement(Harness, { openA: true, openB: true }));
-    vi.advanceTimersByTime(SETTLE_MS); // B displaced, dismiss settles
+    vi.advanceTimersByTime(SETTLE_MS * 2); // B displaced and gone
     expect(sheetApiA.snapToIndex).toHaveBeenCalledTimes(2);
     expect(onCloseA).not.toHaveBeenCalled();
   });

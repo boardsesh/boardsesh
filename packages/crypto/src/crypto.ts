@@ -1,15 +1,24 @@
 import crypto from 'crypto';
 import { deriveKey } from './key-derivation';
-import { getEncryptionSecret, getMoonBoardCredentialsSecret, getStravaCredentialsSecret } from './env';
+import {
+  getEncryptionSecret,
+  getGymWifiSecret,
+  getMoonBoardCredentialsSecret,
+  getStravaCredentialsSecret,
+} from './env';
 
 const ALGORITHM = 'aes-256-gcm';
 const IV_LENGTH = 16;
 const TAG_LENGTH = 16;
 
-function encryptWithKey(key: Buffer, text: string): string {
+/** With `context` the value opens only with the same one. It is checked, not stored. */
+function encryptWithKey(key: Buffer, text: string, context?: string): string {
   const iv = crypto.randomBytes(IV_LENGTH);
 
   const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
+  if (context !== undefined) {
+    cipher.setAAD(Buffer.from(context, 'utf8'));
+  }
 
   let encrypted = cipher.update(text, 'utf8', 'hex');
   encrypted += cipher.final('hex');
@@ -22,7 +31,7 @@ function encryptWithKey(key: Buffer, text: string): string {
   return combined.toString('base64');
 }
 
-function decryptWithKey(key: Buffer, encryptedText: string): string {
+function decryptWithKey(key: Buffer, encryptedText: string, context?: string): string {
   const combined = Buffer.from(encryptedText, 'base64');
 
   // Extract IV, authTag, and encrypted data
@@ -32,6 +41,9 @@ function decryptWithKey(key: Buffer, encryptedText: string): string {
 
   const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
   decipher.setAuthTag(authTag);
+  if (context !== undefined) {
+    decipher.setAAD(Buffer.from(context, 'utf8'));
+  }
 
   let decrypted = decipher.update(encrypted.toString('hex'), 'hex', 'utf8');
   decrypted += decipher.final('utf8');
@@ -117,6 +129,24 @@ export function encryptStravaCredential(text: string): string {
  */
 export function decryptStravaCredential(encryptedText: string): string {
   return decryptWithSecret(getStravaCredentialsSecret(), encryptedText);
+}
+
+const gymWifiContext = (gymUuid: string) => `gym-guest-wifi:${gymUuid}`;
+
+/**
+ * Encrypts a gym's guest Wi-Fi password with `GYM_WIFI_SECRET`, for that gym only: copied to
+ * another gym's row it can't be read. Never uses the shared key: a missing Wi-Fi secret throws.
+ */
+export function encryptGymWifiPassword(text: string, gymUuid: string): string {
+  return encryptWithKey(deriveKey(getGymWifiSecret()), text, gymWifiContext(gymUuid));
+}
+
+/**
+ * Decrypts a password that {@link encryptGymWifiPassword} made for the same gym.
+ * Never uses the shared key: a missing Wi-Fi secret throws.
+ */
+export function decryptGymWifiPassword(encryptedText: string, gymUuid: string): string {
+  return decryptWithKey(deriveKey(getGymWifiSecret()), encryptedText, gymWifiContext(gymUuid));
 }
 
 /**

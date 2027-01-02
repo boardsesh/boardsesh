@@ -9,7 +9,7 @@ import {
   type SectionLayoutSpec,
 } from './section-layout';
 
-/** The V1 sections that became another one. V1's `board` became the board card in Jump back in, which always shows. */
+/** The V1 sections that became another one. V1's `board` became Jump back in, which always shows. */
 const RENAMED: Readonly<Record<string, string>> = { climbingNow: 'rings' };
 
 /**

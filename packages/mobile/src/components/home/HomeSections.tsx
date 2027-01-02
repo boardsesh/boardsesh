@@ -27,7 +27,7 @@ type HomeSectionsProps = {
   cardsReady: boolean;
   /** False until the home board has resolved, so a cold start asks Fresh beta once. */
   boardReady: boolean;
-  /** Fresh beta's board: the home board, the one on Jump back in's card. Null is every board. */
+  /** Fresh beta's board: the home board, the one in Home's bar. Null is every board. */
   betaBoard: Pick<UserBoard, 'boardType' | 'layoutId' | 'angle'> | null;
 };
 

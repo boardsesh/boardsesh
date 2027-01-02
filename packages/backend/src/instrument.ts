@@ -105,8 +105,9 @@ Sentry.init({
   stackParser: boundedStackParser(Sentry.defaultStackParser),
   // Custom headers are still captured with PII off. Keep the origin proof out
   // of errors, transactions, and independently streamed spans, the recap share
-  // link's `sig` out of the URLs they copy (lib/redact-recap-signature), and the
-  // values of a failed query out of all of them (db/client/redact-query-values).
+  // link's `sig` out of the URLs they copy (lib/redact-recap-signature), the
+  // values of a failed query (db/client/redact-query-values) and the arguments of
+  // Redis commands (lib/redact-redis-spans) out of all of them.
   beforeSend: redactSentryPayload,
   beforeSendTransaction: redactSentryPayload,
   beforeSendSpan: (span) => redactSentryPayload(span),

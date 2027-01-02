@@ -21,6 +21,7 @@ vi.mock('expo-router', () => {
     },
   };
 });
+vi.mock('../../../components/home/board-switcher/HomeBoardSwitcher', () => ({ HomeBoardSwitcher: () => null }));
 vi.mock('../../../components/home/HomeView', () => ({
   HomeView: (props: { handleEndReached: () => void; loadNextPage: () => void }) => {
     list.reachEnd = props.handleEndReached;
@@ -78,6 +79,7 @@ vi.mock('../../../lib/routing/scoped-navigation', () => ({ useScopedRouter: () =
 vi.mock('../../../lib/session-feed-navigation', () => ({ navigateToSessionFeedItem: vi.fn() }));
 vi.mock('../../../components/feed/HomeTopChrome', () => ({ TOP_ISLAND_BAND: 56, HomeTopChrome: () => null }));
 vi.mock('../../../components/feed/NewClimbFeedCard', () => ({ NewClimbFeedCard: () => null }));
+vi.mock('../../../components/home/board-pill/HomeBoardPill', () => ({ HomeBoardPill: () => null }));
 vi.mock('../../../components/home/HomeCustomizeSheet', () => ({ HomeCustomizeSheet: () => null }));
 vi.mock('../../../components/home/HomeHeaderView', () => ({ HomeHeaderView: () => null }));
 vi.mock('../../../components/home/HomeSections', () => ({ HomeSections: () => null }));

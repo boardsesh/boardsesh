@@ -963,11 +963,11 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     // And the grants stop where they should.
     const routineDb = routine.boss.getDb();
     await expect(routineDb.executeSql('SELECT email FROM public.users LIMIT 1')).rejects.toThrow('permission denied');
-    await expect(routineDb.executeSql('DELETE FROM public.gyms WHERE false')).rejects.toThrow('permission denied');
-    for (const table of ['board_climb_holds', 'board_difficulty_grades']) {
-      await expect(routineDb.executeSql(`DELETE FROM public.${table} WHERE false`)).rejects.toThrow(
-        'permission denied',
-      );
+    // Kilter replaces stale hold rows when an existing climb changes.
+    await routineDb.executeSql('DELETE FROM public.board_climb_holds WHERE false');
+    for (const table of ['gyms', 'board_placements', 'board_difficulty_grades']) {
+      const deletion = routineDb.executeSql(`DELETE FROM public.${table} WHERE false`);
+      await expect(deletion).rejects.toThrow('permission denied');
     }
     await expect(
       routineDb.executeSql('UPDATE public.board_difficulty_grades SET difficulty = 1 WHERE false'),
@@ -975,6 +975,7 @@ async function proveRoutineGrants({ full, ownerUrl }: Proof) {
     await expect(routineDb.executeSql('SELECT body FROM public.comments LIMIT 1')).rejects.toThrow('permission denied');
     const maintenanceDb = maintenance.boss.getDb();
     for (const statement of [
+      'DELETE FROM public.board_climb_holds WHERE false',
       'SELECT id FROM public.aurora_credentials LIMIT 1',
       'SELECT 1 FROM public.aurora_credentials LIMIT 1',
       'UPDATE public.board_climbs SET name = name WHERE false',
@@ -1040,9 +1041,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** The test database's owner connection; empty when none is configured, which skips the proof. */
+/** Optional owner connections for the standard test schema and the fully migrated schema. */
 const TEST_OWNER_URL = process.env.DATABASE_URL ?? '';
-/** A migrated database for the full proof; empty (the usual case) skips it. */
 const MIGRATED_OWNER_URL = process.env.ROUTINE_GRANTS_DATABASE_URL ?? '';
 
 describe('routine-provider and maintenance-delivery worker grants', () => {

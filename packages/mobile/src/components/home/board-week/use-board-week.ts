@@ -18,7 +18,7 @@ import { useAuth } from '../../../providers/auth-provider';
 const STALE_MS = 15 * 60 * 1000;
 
 export type BoardWeek = GetWeekOnBoardQueryResponse['weekOnBoard'] & {
-  /** The board the lists are for, the one on Jump back in's card. */
+  /** The board the lists are for, the one in Home's bar. */
   board: UserBoard;
 };
 
