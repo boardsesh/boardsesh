@@ -23,6 +23,7 @@ import { bluetoothTransport } from './transport-runtime';
 // (The Bluetooth quickstart sheet, which took the slot, went in 2026-11.)
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { androidScanNeedsLocation, readAndroidScanBlock, type AndroidScanBlock } from './android-scan-access';
 import { advertisedBoardTypesBySerial, type AdvertisedBoardTypes } from './advertised-board-type';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { capture, track } from '../analytics';
@@ -81,8 +82,10 @@ export type BoardScanTrigger = 'picker_auto' | 'picker_tap' | 'app_open';
  * scanning again shows the dialog again. A blocked permission (iOS denial,
  * Android never-ask-again) is 'unauthorized', which only the Settings app fixes.
  * 'not_asked' is an iOS Bluetooth alert left unanswered: scanning again asks.
+ * An `AndroidScanBlock` is a build Android won't let scan without location
+ * (android-scan-access.ts); the slot offers location or Android's own list.
  */
-export type BoardScanUnavailableReason = 'permission_denied' | BluetoothUnavailableReason;
+export type BoardScanUnavailableReason = 'permission_denied' | BluetoothUnavailableReason | AndroidScanBlock;
 
 /** 'preempted': the scan gave the radio to a scan someone asked for. */
 type BoardScanOutcome = 'completed' | 'stopped' | 'error' | 'preempted';
@@ -252,6 +255,15 @@ export function useBoardScan({
         }
         trackBluetoothUnavailable(reason, 'quickstart_scan');
         showUnavailable(reason);
+        return;
+      }
+
+      const scanBlock = androidScanNeedsLocation() && !isSilent ? await readAndroidScanBlock() : null;
+      if (!isCurrentScanAttempt()) {
+        return;
+      }
+      if (scanBlock) {
+        showUnavailable(scanBlock);
         return;
       }
 

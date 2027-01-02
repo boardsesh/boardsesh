@@ -2,13 +2,8 @@ import { QUANTUM_RELEASED_MODELS } from '@boardsesh/board-constants/quantum';
 import { Platform } from 'react-native';
 import type { BleError, Characteristic, Device, Subscription } from 'react-native-ble-plx';
 import {
-  QUANTUM_LEGACY_SERVICE_UUID,
-  QUANTUM_METADATA_CHARACTERISTIC_UUID,
   QUANTUM_NOTIFY_CHARACTERISTIC_UUID,
   QUANTUM_REQUESTED_MTU,
-  QUANTUM_SERVICE_UUID,
-  QUANTUM_STATE_CHARACTERISTIC_UUID,
-  QUANTUM_WRITE_CHARACTERISTIC_UUID,
   QuantumCommand,
   assertQuantumWriteEligible,
   parseQuantumControllerMetadata,
@@ -20,7 +15,12 @@ import {
   type QuantumWritePreflight,
 } from '@boardsesh/ble-protocol/quantum';
 import { SCAN_TIMEOUT_MS, SERIAL_RECONNECT_GRACE_MS } from '@boardsesh/ble-protocol/scan-constants';
+import { androidScanNeedsLocation, readAndroidScanBlock, type AndroidScanBlock } from './android-scan-access';
 import { getBleManager } from './ble-manager';
+import { pickWithoutScan, type ScanlessDevice } from './connect-without-scan';
+import { rememberDeviceAddress } from './known-device-addresses-store';
+import { findKnownQuantumController, sameSerial } from './quantum-known-controller';
+import { discoverQuantumCharacteristics, type QuantumCharacteristics } from './quantum-characteristics';
 import {
   claimQuantumPhysicalOwnership,
   nextQuantumTransactionId,
@@ -34,7 +34,9 @@ import { upsertDiscoveredDevice } from './scan-device-cache';
 import type { DevicePickerFn, DiscoveredDevice } from './types';
 import {
   QuantumControllerModelMismatchError,
+  QuantumGattTimeoutError,
   QuantumNotificationInbox,
+  quantumConnectionCancelledError,
   type QuantumBluetoothTransport,
   type QuantumControllerConnection,
   type QuantumDisconnectInfo,
@@ -52,71 +54,10 @@ const NOTIFICATION_READY_POLL_MS = 25;
 // acknowledged write path used here.
 const IOS_ACKNOWLEDGED_WRITE_MAX_BYTES = 512;
 
-class QuantumGattTimeoutError extends Error {
-  constructor(readonly operation: string) {
-    super(`Quantum ${operation} timed out`);
-    this.name = 'QuantumGattTimeoutError';
-  }
-}
-
-function quantumConnectionCancelledError(): Error {
-  return new Error('Quantum connection attempt cancelled');
-}
-
-type QuantumCharacteristics = {
-  serviceUuid: string;
-  notify: Characteristic;
-  write: Characteristic;
-  state: Characteristic;
-  metadata: Characteristic;
-};
-
-function characteristicsByUuid(
-  serviceUuid: string,
-  characteristics: readonly Characteristic[],
-): QuantumCharacteristics | undefined {
-  const byUuid = new Map(characteristics.map((characteristic) => [characteristic.uuid.toLowerCase(), characteristic]));
-  const notify = byUuid.get(QUANTUM_NOTIFY_CHARACTERISTIC_UUID);
-  const write = byUuid.get(QUANTUM_WRITE_CHARACTERISTIC_UUID);
-  const state = byUuid.get(QUANTUM_STATE_CHARACTERISTIC_UUID);
-  const metadata = byUuid.get(QUANTUM_METADATA_CHARACTERISTIC_UUID);
-  if (notify && write && state && metadata) {
-    return {
-      serviceUuid,
-      notify,
-      write,
-      state,
-      metadata,
-    };
-  }
-  return undefined;
-}
-
-async function discoverQuantumCharacteristics(
-  device: Device,
-  assertCurrent: () => void,
-): Promise<QuantumCharacteristics | undefined> {
-  for (const serviceUuid of [QUANTUM_SERVICE_UUID, QUANTUM_LEGACY_SERVICE_UUID]) {
-    try {
-      assertCurrent();
-      const characteristics = await device.characteristicsForService(serviceUuid);
-      assertCurrent();
-      const resolved = characteristicsByUuid(serviceUuid, characteristics);
-      if (resolved) {
-        return resolved;
-      }
-    } catch {
-      assertCurrent();
-      // This controller generation does not expose the service; try the legacy
-      // UUID. Never combine characteristics across services.
-    }
-  }
-  return undefined;
-}
-
-function sameSerial(first?: string, second?: string): boolean {
-  return first !== undefined && second !== undefined && first.toLowerCase() === second.toLowerCase();
-}
+/** How an attempt finds its controller on an Android build that may not scan yet; absent, it scans. */
+type QuantumScanlessRoute =
+  | { known: ScanlessDevice }
+  | { known?: undefined; block: AndroidScanBlock; opensSystemList: boolean };
 
 /** Quantum's GATT contract is intentionally separate from the Aurora/MoonBoard
  * adapter: every frame is one mode-appropriate write and must never pass through
@@ -158,6 +99,43 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
     selectedModelId: QuantumBoardModelId,
     targetSerial?: string,
     targetDeviceId?: string,
+  ): Promise<QuantumControllerConnection> {
+    if (!androidScanNeedsLocation()) {
+      return this.attemptConnect(selectedModelId, targetSerial, targetDeviceId);
+    }
+    // A disconnect, or another connect, while these reads are out ends this one.
+    this.connectionAttemptGeneration += 1;
+    const tapGeneration = this.connectionAttemptGeneration;
+    const block = await readAndroidScanBlock();
+    const known = block ? await findKnownQuantumController(targetSerial, targetDeviceId) : null;
+    if (this.connectionAttemptGeneration !== tapGeneration) {
+      throw quantumConnectionCancelledError();
+    }
+    if (!block) {
+      return this.attemptConnect(selectedModelId, targetSerial, targetDeviceId);
+    }
+    if (known) {
+      const attempt = this.attemptConnect(selectedModelId, undefined, undefined, { known });
+      const attemptGeneration = this.connectionAttemptGeneration;
+      try {
+        return await attempt;
+      } catch (error) {
+        if (
+          error instanceof QuantumControllerModelMismatchError ||
+          this.connectionAttemptGeneration !== attemptGeneration
+        ) {
+          throw error;
+        }
+      } // Out of range, off, or at a new address: let the climber pick it.
+    }
+    return this.attemptConnect(selectedModelId, undefined, undefined, { block, opensSystemList: known !== null });
+  }
+
+  private async attemptConnect(
+    selectedModelId: QuantumBoardModelId,
+    targetSerial?: string,
+    targetDeviceId?: string,
+    route?: QuantumScanlessRoute,
   ): Promise<QuantumControllerConnection> {
     if (!QUANTUM_RELEASED_MODELS.some((modelId) => modelId === selectedModelId)) {
       throw new QuantumControllerModelMismatchError(selectedModelId);
@@ -219,7 +197,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
         selectionAbortController.signal,
       ).then(resolveSelection, rejectSelection);
     };
-    if (!autoSelecting) {
+    if (!autoSelecting && !route?.known) {
       openPicker();
     }
 
@@ -228,7 +206,8 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
     let selectedDeviceId: string;
     const scanOwnership = claimQuantumScan(manager, () => cancelSelection(quantumConnectionCancelledError()));
     this.scanOwnership = scanOwnership;
-    try {
+    let endWithoutScan: (() => void) | undefined;
+    const startScan = () => {
       void manager.startDeviceScan(null, HIGH_POWER_BOARD_SCAN_OPTIONS, (scanError, scannedDevice) => {
         if (this.connectionAttemptGeneration !== connectionAttemptGeneration || !scanOwnership.isCurrent()) {
           return;
@@ -285,6 +264,25 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
           scanStoppedListener?.();
         }
       }, SCAN_TIMEOUT_MS);
+    };
+    try {
+      if (route?.known) {
+        devices.set(route.known.deviceId, { ...route.known, rssi: -100 });
+        resolveSelection(route.known.deviceId);
+      } else if (route) {
+        endWithoutScan = pickWithoutScan({
+          target: 'quantum',
+          block: route.block,
+          opensSystemList: route.opensSystemList,
+          addDevice: (device) => {
+            devices.set(device.deviceId, device);
+            pushDevices();
+          },
+          startScan,
+        });
+      } else {
+        startScan();
+      }
       selectedDeviceId = await selectionPromise;
       assertCurrentAttempt();
     } finally {
@@ -297,6 +295,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
       if (scanTimeoutId) {
         clearTimeout(scanTimeoutId);
       }
+      endWithoutScan?.();
       scanOwnership.stop();
       scanOwnership.detachSupersededListener();
       if (this.scanOwnership === scanOwnership) {
@@ -472,6 +471,7 @@ export class RNQuantumBluetoothTransport implements QuantumBluetoothTransport {
       });
 
       assertCurrentAttempt();
+      void rememberDeviceAddress({ kind: 'quantum', deviceId: selectedDeviceId, name: deviceName });
       return { deviceId: selectedDeviceId, deviceName, serial, metadata };
     } catch (error) {
       clearAttemptHandles();

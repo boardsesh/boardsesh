@@ -179,6 +179,11 @@ export default defineConfig({
         find: /^(.*\/)?modules\/background-work\/src\/part-upload$/,
         replacement: fileURLToPath(new URL('./test/part-upload-stub.ts', import.meta.url)),
       },
+      // The same for modules/companion-pairing, absent here as in iOS and older binaries.
+      {
+        find: /^(.*\/)?modules\/companion-pairing\/src\/index$/,
+        replacement: fileURLToPath(new URL('./test/companion-pairing-stub.ts', import.meta.url)),
+      },
       // src/theme/animations.ts has `export type SpringPreset = keyof typeof springs`
       // and `export type TimingPreset = keyof typeof timing`. In CI's Rolldown worker
       // (Node.js 24), Rolldown's static analysis traverses into this file even when

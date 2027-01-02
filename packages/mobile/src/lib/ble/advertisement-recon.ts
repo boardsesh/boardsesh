@@ -15,6 +15,7 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { capture } from '../analytics';
 import { Platform } from 'react-native';
 import { BleEvidenceCollector, blePlxEvidencePacket, bleEvidenceProperties } from './controller-evidence';
+import { androidScanNeedsLocation, readAndroidScanBlock } from './android-scan-access';
 import { getBleManager } from './ble-manager';
 import { claimBleScan, releaseBleScan } from './ble-scan-slot';
 import { waitForBlePoweredOn } from './availability';
@@ -49,6 +50,10 @@ export async function runBleAdvertisementRecon(reconCorrelationId: string): Prom
   }
   const poweredOn = await waitForBlePoweredOn();
   if (!poweredOn) {
+    return 0;
+  }
+  // A bug report never asks for location: with no scan allowed it goes without.
+  if (androidScanNeedsLocation() && (await readAndroidScanBlock())) {
     return 0;
   }
 

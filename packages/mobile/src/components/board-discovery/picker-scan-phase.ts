@@ -42,6 +42,11 @@ export type PickerScanPhase =
    * so the slot says it could not reach it rather than "Turn on Bluetooth".
    */
   | 'unreachable'
+  /**
+   * This Android build may not scan without location, learned from a tap: say
+   * why, and offer location or Android's own device list.
+   */
+  | 'needs_location'
   /** Ready, waiting for a tap: auto-scan is switched off, a picker scan ended under 30 s ago, or another scan held the radio. */
   | 'tap_to_scan'
   /** Scanning, or about to. Rows may already hold boards heard so far. */
@@ -133,6 +138,9 @@ function phaseForUnavailable(reason: BoardScanUnavailableReason | null): PickerS
     // like the tap did nothing (#9018).
     case 'permission_denied':
       return 'permission_refused';
+    case 'location_permission':
+    case 'location_off':
+      return 'needs_location';
     // An iOS alert left unanswered: the button asks again.
     case 'not_asked':
       return 'needs_permission';
@@ -212,6 +220,10 @@ function resolvePhase(inputs: PickerScanInputs, scansByItself: boolean): PickerS
       return 'blocked_denied';
     case 'not_asked':
       return 'needs_permission';
+    // Nobody asked for a scan yet: the plain Scan card. Its tap finds out why
+    // not, and only then does the slot talk about location.
+    case 'needs_location':
+      return 'tap_to_scan';
     // Android's read takes a moment. Show what a granted read would, so the
     // common case doesn't flash the button before the scan starts.
     case 'checking':

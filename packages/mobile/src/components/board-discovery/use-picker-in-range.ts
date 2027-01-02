@@ -19,8 +19,9 @@ import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { useGymBoards } from '../../lib/graphql/hooks';
 import { usePickerAutoScanEnabled } from '../../providers/feature-flags-provider';
 import { useSetting } from '../../settings/hooks';
+import { useScanAccess } from '../../lib/ble/use-scan-access';
 import { bluetoothOffFix, type BluetoothOffFix } from './bluetooth-radio';
-import type { InRangeLocationHint } from './InRangeSection';
+import type { InRangeLocationHint } from './LocationHintBlock';
 import {
   buildPickerTopView,
   decidePickerTop,
@@ -45,7 +46,7 @@ export type PickerInRange = {
   topBoardUuids: ReadonlySet<string>;
   /** Each board the top lists, by key, with how a pick of it is reported. */
   topPicks: ReadonlyMap<string, PickerTopPick>;
-  /** Android hiding what the scan heard, and its fix; null otherwise. */
+  /** Android hiding what a scan heard, or not letting one run, and the ways on; null otherwise. */
   locationHint: InRangeLocationHint | null;
   bluetoothOffFix: BluetoothOffFix;
   /** Not now on the Bluetooth card: one line with Allow Bluetooth from then on. */
@@ -73,7 +74,7 @@ export function usePickerInRange({
   const autoStart = usePickerAutoScanEnabled();
   const isBoardConfigVisible = useIsBoardConfigVisible();
   const scan = usePickerBoardScan({ focused: focused && showsTop, autoStart, knownBoards });
-  const { phase, rows: allRows, lookup, start } = scan;
+  const { phase, rows: allRows, lookup, start, scanBlock, addPicked } = scan;
   const rows = useMemo(
     () =>
       allRows.filter(
@@ -112,7 +113,20 @@ export function usePickerInRange({
   const topPicks = useMemo(() => pickerTopPicks(topView), [topView]);
   // Android can withhold what a scan heard; when it heard nothing, the top
   // says why and offers the fix, which rescans when it works.
-  const locationHint = useInRangeLocationHint(topView.heardNothing, start);
+  const hiddenResultsHint = useInRangeLocationHint(topView.heardNothing, start);
+
+  const needsLocation = phase === 'needs_location' ? scanBlock : null;
+  const scanAccess = useScanAccess(
+    useMemo(
+      () => needsLocation && { target: 'board' as const, block: needsLocation, onPicked: addPicked, onAccess: start },
+      [needsLocation, addPicked, start],
+    ),
+  );
+
+  const locationHint = useMemo(
+    (): InRangeLocationHint | null => (scanAccess ? { kind: 'scan_access', access: scanAccess } : hiddenResultsHint),
+    [scanAccess, hiddenResultsHint],
+  );
 
   return {
     scan: { ...scan, rows },

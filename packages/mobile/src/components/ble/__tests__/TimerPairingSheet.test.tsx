@@ -52,6 +52,26 @@ const radio = vi.hoisted(() => ({
 vi.mock('../../../lib/ble/use-ble-permissions', () => ({
   requestBleRuntimePermissionStatus: async () => radio.permission,
 }));
+// An Android build that may not scan without location, and what the panel then
+// offers (use-scan-access.test.tsx covers its rules).
+const android = vi.hoisted(() => ({
+  block: null as 'location_permission' | 'location_off' | null,
+  access: null as null | { target: string; onPicked: (timer: DiscoveredDevice) => void; onAccess: () => void },
+  remember: vi.fn(async () => {}),
+}));
+vi.mock('../../../lib/ble/android-scan-access', () => ({
+  androidScanNeedsLocation: () => android.block !== null,
+  readAndroidScanBlock: async () => android.block,
+  isAndroidScanBlock: (reason: string | null) => reason === 'location_permission' || reason === 'location_off',
+}));
+vi.mock('../../../lib/ble/use-scan-access', () => ({
+  useScanAccess: (input: typeof android.access) => {
+    android.access = input;
+    return input;
+  },
+}));
+vi.mock('../ScanAccessPanel', () => ({ ScanAccessPanel: () => createElement('div', { 'data-scan-access': 'true' }) }));
+vi.mock('../../../lib/ble/known-device-addresses-store', () => ({ rememberDeviceAddress: android.remember }));
 vi.mock('../../../lib/ble/availability', () => ({ waitForBlePoweredOn: async () => radio.poweredOn }));
 vi.mock('../../../lib/ble/bluetooth-unavailable', () => ({
   readBluetoothUnavailableReason: async () => radio.unavailableReason,
@@ -142,6 +162,9 @@ function resetScan() {
   radio.poweredOn = true;
   radio.unavailableReason = 'unknown';
   radio.openAppSettings.mockClear();
+  android.block = null;
+  android.access = null;
+  android.remember.mockClear();
 }
 
 /** Render the sheet and let its permission and radio checks answer. */
@@ -271,6 +294,33 @@ describe('TimerPairingSheet', () => {
 
     act(() => (rows[0] as HTMLButtonElement).click());
     expect(onSelect).toHaveBeenCalledWith('Rogue Home Timer');
+    // Its address goes with it, for an Android phone that may not scan later.
+    expect(android.remember).toHaveBeenCalledWith({ kind: 'timer', deviceId: 'a', name: 'Rogue Home Timer' });
+  });
+
+  it('offers the ways on instead of a scan Android would refuse, then lists the pick', async () => {
+    android.block = 'location_permission';
+    const onSelect = vi.fn();
+    const { container } = await renderSheet(onSelect);
+    expect(scan.scanForTimers).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-scan-access]')).not.toBeNull();
+    expect(container.textContent).not.toContain('mobile.timerPair.empty');
+    expect(android.access?.target).toBe('timer');
+
+    act(() => android.access?.onPicked(device('a', 'Rogue Home Timer')));
+    expect(container.querySelector('[data-scan-access]')).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+    act(() => (container.querySelector('[data-row]') as HTMLButtonElement).click());
+    expect(onSelect).toHaveBeenCalledWith('Rogue Home Timer');
+  });
+
+  it('scans once location is allowed', async () => {
+    android.block = 'location_off';
+    const { container } = await renderSheet();
+    android.block = null;
+    await act(async () => android.access?.onAccess());
+    expect(scan.scanForTimers).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-scan-access]')).toBeNull();
   });
 
   it('keeps the rows in place once drawn, however the signals move (#9475)', async () => {

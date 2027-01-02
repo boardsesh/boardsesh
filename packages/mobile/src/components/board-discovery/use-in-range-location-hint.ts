@@ -6,7 +6,7 @@
 
 import { useCallback, useMemo } from 'react';
 import { useAndroidScanLocationHint } from '../../lib/ble/use-android-scan-location-hint';
-import type { InRangeLocationHint } from './InRangeSection';
+import type { HiddenResultsHint } from './LocationHintBlock';
 
 /** Which fix to offer, if any. The grant wins: on those binaries the switch is not the gate. */
 export function inRangeLocationHintKind({
@@ -15,7 +15,7 @@ export function inRangeLocationHintKind({
 }: {
   shouldOfferLocationGrant: boolean;
   shouldOfferLocationServicesEnable: boolean;
-}): InRangeLocationHint['kind'] | null {
+}): HiddenResultsHint['kind'] | null {
   if (shouldOfferLocationGrant) {
     return 'grant_location';
   }
@@ -29,7 +29,7 @@ export function inRangeLocationHintKind({
  * @param active The slot shows its nothing-heard state; nothing is read otherwise.
  * @param rescan Starts a fresh scan once the fix has worked.
  */
-export function useInRangeLocationHint(active: boolean, rescan: () => void): InRangeLocationHint | null {
+export function useInRangeLocationHint(active: boolean, rescan: () => void): HiddenResultsHint | null {
   const hint = useAndroidScanLocationHint(active);
   const {
     shouldOfferLocationGrant,

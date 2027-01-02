@@ -9,7 +9,7 @@
 // starts fine, reports no error, and finds nothing.
 //
 // Boardsesh's runtime request on API 31+ asks only for BLUETOOTH_SCAN /
-// BLUETOOTH_CONNECT (correct, and what we want long term), so a user who
+// BLUETOOTH_CONNECT, so on a binary without the flag a user who
 // declined the separate "find boards near you" location prompt gets a
 // permanently empty board picker with troubleshooting copy blaming their board.
 // This module decides when to swap the misleading hardware troubleshooting for
@@ -18,15 +18,20 @@
 //
 // WHY THE HINT IS RETIRED ON A VERSION CODE
 // ------------------------------------------
-// The flag is native: `plugins/with-android-bluetooth-feature.js` sets it on
-// `BLUETOOTH_SCAN` (commit db21745fe7), so it reaches only a binary built after
-// that commit. This module is JS and rides an OTA into every binary, old ones
-// included. So the gate reads the running binary's Android `versionCode`
-// (expo-application's `nativeBuildVersion`, read from the installed APK, which
-// no OTA can move) and treats the flag as present only from the first build
-// that carried it: 2000761 (`build-android-v2.3.0-2000761`, the first release
-// tag that contains db21745fe7; 2000754 is the last that doesn't). Every older
-// install keeps the hint it still needs.
+// The flag is native, so it reaches only a binary built with it: from 2000761
+// (`build-android-v2.3.0-2000761`, the first release tag that contains
+// db21745fe7; 2000754 is the last that doesn't) until early 2027, when
+// `plugins/with-android-bluetooth-feature.js` took it off again. This module is
+// JS and rides an OTA into every binary, old ones included. So the gate reads
+// the running binary's Android `versionCode` (expo-application's
+// `nativeBuildVersion`, read from the installed APK, which no OTA can move) and
+// treats the flag as present only from the first build that carried it. Every
+// older install keeps the hint it still needs.
+//
+// Builds after the removal never ask this module. They carry
+// modules/companion-pairing, which reads the flag off the installed app, and
+// android-scan-access.ts explains itself BEFORE the scan instead of after an
+// empty one (`useAndroidScanLocationHint` stays quiet there).
 //
 // An earlier revision keyed a floor to the LAST build without the flag, which
 // retired the hint for the very next build number, flag or not. The floor has
@@ -44,15 +49,6 @@
 //   can't happen today, because backports to an older fingerprint ship as OTAs
 //   only, never as new binaries. A native backport path would have to change
 //   this floor.
-//
-// (For the record, adding the flag is a one-line manifest edit, not a blocked
-// one. `packages/mobile/app.config.ts` says ble-plx would cap
-// ACCESS_FINE_LOCATION at `maxSdkVersion=30`; running `expo prebuild --platform
-// android` both ways shows the cap is real but the flag is not — Expo's
-// `android.permissions` mod declares `BLUETOOTH_SCAN` first and ble-plx's
-// `addScanPermissionToManifest` early-returns on an existing element, so its
-// prop is all cap and no flag. Setting the attribute ourselves gets the flag
-// without the cap.)
 
 /**
  * The first Android `versionCode` whose manifest declares `BLUETOOTH_SCAN` with
@@ -63,6 +59,8 @@ export const FIRST_ANDROID_BUILD_WITH_NEVER_FOR_LOCATION = 2_000_761;
 /**
  * Whether the running Android binary's manifest carries `neverForLocation`,
  * from its `versionCode` as expo-application reports it (a string on Android).
+ * Only an answer for binaries without modules/companion-pairing, whose own read
+ * of the manifest is exact.
  * False when the build number is missing or not a plain integer: the hint stays
  * for a binary we can't place.
  */

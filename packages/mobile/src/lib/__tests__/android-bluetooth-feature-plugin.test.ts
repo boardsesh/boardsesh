@@ -36,48 +36,39 @@ type ExpoConfigWithMods = {
 
 type BluetoothFeaturePlugin = ((config: ExpoConfigWithMods) => ExpoConfigWithMods) & {
   addBluetoothLeFeature(androidManifest: AndroidManifestShape): AndroidManifestShape;
-  addNeverForLocationScanFlag(androidManifest: AndroidManifestShape): AndroidManifestShape;
+  addCompanionDeviceFeature(androidManifest: AndroidManifestShape): AndroidManifestShape;
+  removeNeverForLocationScanFlag(androidManifest: AndroidManifestShape): AndroidManifestShape;
   FEATURE_NAME: string;
+  COMPANION_FEATURE_NAME: string;
   SCAN_PERMISSION_NAME: string;
 };
 
 const plugin = require('../../../plugins/with-android-bluetooth-feature.js') as BluetoothFeaturePlugin;
 
 function emptyManifest(): AndroidManifestShape {
-  return { manifest: {} };
+  return { manifest: { $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' } } };
 }
 
-describe('with-android-bluetooth-feature', () => {
-  it('adds a non-required bluetooth_le uses-feature', () => {
-    const result = plugin.addBluetoothLeFeature(emptyManifest());
+describe.each([
+  { feature: 'Bluetooth LE', add: plugin.addBluetoothLeFeature, name: plugin.FEATURE_NAME },
+  { feature: "Android's device picker", add: plugin.addCompanionDeviceFeature, name: plugin.COMPANION_FEATURE_NAME },
+])('the optional uses-feature for $feature', ({ add, name }) => {
+  const entriesOf = (result: AndroidManifestShape) =>
+    (result.manifest['uses-feature'] ?? []).filter((feature) => feature.$['android:name'] === name);
 
-    const features = result.manifest['uses-feature'] ?? [];
-    const ble = features.find((feature) => feature.$['android:name'] === plugin.FEATURE_NAME);
-
-    expect(ble).toBeDefined();
-    expect(ble?.$['android:required']).toBe('false');
+  it('is not required, so Play hides the app from nobody', () => {
+    expect(entriesOf(add(emptyManifest()))).toEqual([{ $: { 'android:name': name, 'android:required': 'false' } }]);
   });
 
-  it('preserves existing uses-feature entries', () => {
-    const manifest: AndroidManifestShape = {
-      manifest: { 'uses-feature': [{ $: { 'android:name': 'android.hardware.camera', 'android:required': 'false' } }] },
-    };
-
-    const result = plugin.addBluetoothLeFeature(manifest);
-    const names = (result.manifest['uses-feature'] ?? []).map((feature) => feature.$['android:name']);
-
-    expect(names).toContain('android.hardware.camera');
-    expect(names).toContain(plugin.FEATURE_NAME);
+  it('keeps the features already there', () => {
+    const camera = { $: { 'android:name': 'android.hardware.camera', 'android:required': 'false' } };
+    const result = add({ manifest: { 'uses-feature': [camera] } });
+    expect(result.manifest['uses-feature']).toContainEqual(camera);
+    expect(entriesOf(result)).toHaveLength(1);
   });
 
-  it('is idempotent — a second pass adds no duplicate', () => {
-    const once = plugin.addBluetoothLeFeature(emptyManifest());
-    const twice = plugin.addBluetoothLeFeature(once);
-
-    const bleEntries = (twice.manifest['uses-feature'] ?? []).filter(
-      (feature) => feature.$['android:name'] === plugin.FEATURE_NAME,
-    );
-    expect(bleEntries).toHaveLength(1);
+  it('is added once however often the plugin runs', () => {
+    expect(entriesOf(add(add(emptyManifest())))).toHaveLength(1);
   });
 });
 
@@ -97,92 +88,56 @@ function scanPermissionOf(result: AndroidManifestShape): UsesFeature | undefined
   );
 }
 
-describe('addNeverForLocationScanFlag', () => {
-  it('flags an existing BLUETOOTH_SCAN as neverForLocation', () => {
-    // The bug this whole change exists for: without the flag, Android 12+ drops
-    // every scan result for a caller that has no location permission — no error,
-    // no callback, just an empty board picker.
-    const result = plugin.addNeverForLocationScanFlag(manifestWithBaseScanPermission());
-    const scanPermission = scanPermissionOf(result);
-
-    expect(scanPermission?.$['android:usesPermissionFlags']).toBe('neverForLocation');
-    expect(scanPermission?.$['tools:targetApi']).toBe('31');
-  });
-
-  it('does not cap or otherwise modify location permissions', () => {
-    // The highest-consequence wrong fix is "simplify" this to ble-plx's
-    // `neverForLocation: true` prop, which caps ACCESS_COARSE/FINE_LOCATION at
-    // maxSdkVersion=30 and silently breaks nearby-boards + Google Maps on
-    // Android 12+. Nothing here may touch a location declaration.
-    const manifest: AndroidManifestShape = {
-      manifest: {
-        $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' },
-        'uses-permission': [
-          { $: { 'android:name': plugin.SCAN_PERMISSION_NAME } },
-          { $: { 'android:name': 'android.permission.ACCESS_FINE_LOCATION' } },
-          { $: { 'android:name': 'android.permission.ACCESS_COARSE_LOCATION' } },
-        ],
-        'uses-permission-sdk-23': [{ $: { 'android:name': 'android.permission.ACCESS_FINE_LOCATION' } }],
-      },
-    };
-
-    const result = plugin.addNeverForLocationScanFlag(manifest);
-    const locationEntries = [
-      ...(result.manifest['uses-permission'] ?? []),
-      ...(result.manifest['uses-permission-sdk-23'] ?? []),
-    ].filter((permission) => permission.$['android:name'].includes('_LOCATION'));
-
-    expect(locationEntries).toHaveLength(3);
-    for (const entry of locationEntries) {
-      expect(entry.$['android:maxSdkVersion']).toBeUndefined();
-      expect(entry.$['android:usesPermissionFlags']).toBeUndefined();
-    }
-  });
-
-  it('adds a flagged BLUETOOTH_SCAN when none is declared', () => {
-    // Find-or-create: a mod-ordering or `android.permissions` change that stops
-    // Expo's base mod from declaring BLUETOOTH_SCAN first would otherwise turn
-    // this whole fix into a silent no-op.
-    const result = plugin.addNeverForLocationScanFlag({
-      manifest: { $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' } },
+describe('removeNeverForLocationScanFlag', () => {
+  it('tells the manifest merger to drop the flag react-native-ble-plx declares', () => {
+    // Leaving the flag out is not enough: the merger copies a library's
+    // attribute onto the app's element, and ble-plx's manifest carries it.
+    const scanPermission = scanPermissionOf(plugin.removeNeverForLocationScanFlag(manifestWithBaseScanPermission()));
+    expect(scanPermission?.$).toEqual({
+      'android:name': plugin.SCAN_PERMISSION_NAME,
+      'tools:remove': 'android:usesPermissionFlags',
     });
-    const scanPermission = scanPermissionOf(result);
+  });
 
-    expect(scanPermission?.$['android:usesPermissionFlags']).toBe('neverForLocation');
+  it('takes the flag off an app manifest that already has it', () => {
+    const result = plugin.removeNeverForLocationScanFlag({
+      manifest: {
+        ...emptyManifest().manifest,
+        'uses-permission': [
+          {
+            $: { 'android:name': plugin.SCAN_PERMISSION_NAME, 'android:usesPermissionFlags': 'neverForLocation' },
+          },
+        ],
+      },
+    });
+    expect(scanPermissionOf(result)?.$['android:usesPermissionFlags']).toBeUndefined();
+  });
+
+  it('declares BLUETOOTH_SCAN when nothing else has yet', () => {
+    // Otherwise a change in mod order would bring the library's flag back silently.
+    const result = plugin.removeNeverForLocationScanFlag(emptyManifest());
     expect(result.manifest['uses-permission']).toHaveLength(1);
+    expect(scanPermissionOf(result)?.$['tools:remove']).toBe('android:usesPermissionFlags');
   });
 
-  it('is idempotent — a second pass leaves one flagged entry', () => {
-    const once = plugin.addNeverForLocationScanFlag(manifestWithBaseScanPermission());
-    const twice = plugin.addNeverForLocationScanFlag(once);
-
-    const scanEntries = (twice.manifest['uses-permission'] ?? []).filter(
-      (permission) => permission.$['android:name'] === plugin.SCAN_PERMISSION_NAME,
+  it('leaves one entry after a second pass', () => {
+    const twice = plugin.removeNeverForLocationScanFlag(
+      plugin.removeNeverForLocationScanFlag(manifestWithBaseScanPermission()),
     );
-    expect(scanEntries).toHaveLength(1);
-    expect(scanEntries[0]?.$['android:usesPermissionFlags']).toBe('neverForLocation');
+    expect(twice.manifest['uses-permission']).toHaveLength(1);
+    expect(scanPermissionOf(twice)?.$['tools:remove']).toBe('android:usesPermissionFlags');
   });
 
-  it('ensures the tools namespace so tools:targetApi is legal', () => {
-    // Emitting a tools: attribute into a manifest with no tools namespace fails
-    // the Android build. It happens to be present today only because of the
-    // unrelated BLUETOOTH_ADVERTISE `tools:node="remove"` block.
-    const result = plugin.addNeverForLocationScanFlag(manifestWithBaseScanPermission());
-
+  it('declares the tools namespace, without which the build fails', () => {
+    const result = plugin.removeNeverForLocationScanFlag(manifestWithBaseScanPermission());
     expect(result.manifest.$?.['xmlns:tools']).toBe('http://schemas.android.com/tools');
   });
 });
 
 /**
- * Registers the exported (run-once-wrapped) plugin on a bare config and runs the
- * android manifest mod @expo/config-plugins would run at prebuild time.
- *
- * This is the only assertion path that covers the plugin's *wiring*. Everything
- * else in this file calls the two exported transforms directly, so deleting
- * `modConfig.modResults = addNeverForLocationScanFlag(...)` from
- * `withAndroidBluetoothFeature` would leave those green while the flag silently
- * stopped reaching the generated manifest — and no CI job runs `expo prebuild`
- * to catch it downstream.
+ * Runs the android manifest mod the way prebuild does. The tests above call the
+ * transforms directly, so this is the only thing that notices one of them
+ * falling out of `withAndroidBluetoothFeature`.
  */
 async function runPluginManifestMod(androidManifest: AndroidManifestShape): Promise<AndroidManifestShape> {
   const config = plugin({ name: 'Boardsesh', slug: 'boardsesh' });
@@ -196,67 +151,30 @@ async function runPluginManifestMod(androidManifest: AndroidManifestShape): Prom
 }
 
 describe('withAndroidBluetoothFeature (the plugin as prebuild runs it)', () => {
-  it('applies both manifest mods', async () => {
+  it('applies all three changes to one manifest', async () => {
     const modResults = await runPluginManifestMod(manifestWithBaseScanPermission());
 
-    const bleFeature = (modResults.manifest['uses-feature'] ?? []).find(
-      (feature) => feature.$['android:name'] === plugin.FEATURE_NAME,
-    );
-    expect(bleFeature?.$['android:required']).toBe('false');
-
-    const scanPermission = scanPermissionOf(modResults);
-    expect(scanPermission?.$['android:usesPermissionFlags']).toBe('neverForLocation');
-    expect(scanPermission?.$['tools:targetApi']).toBe('31');
+    expect((modResults.manifest['uses-feature'] ?? []).map((feature) => feature.$)).toEqual([
+      { 'android:name': plugin.FEATURE_NAME, 'android:required': 'false' },
+      { 'android:name': plugin.COMPANION_FEATURE_NAME, 'android:required': 'false' },
+    ]);
+    expect(scanPermissionOf(modResults)?.$['tools:remove']).toBe('android:usesPermissionFlags');
     expect(modResults.manifest.$?.['xmlns:tools']).toBe('http://schemas.android.com/tools');
   });
 
-  it('leaves location permissions uncapped end to end', async () => {
+  it('never caps or flags a location permission: the gym finder and the scan both need it on Android 12+', async () => {
+    const location = ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'].map(
+      (name) => ({ $: { 'android:name': name } }),
+    );
     const modResults = await runPluginManifestMod({
       manifest: {
-        $: { 'xmlns:android': 'http://schemas.android.com/apk/res/android' },
-        'uses-permission': [
-          { $: { 'android:name': plugin.SCAN_PERMISSION_NAME } },
-          { $: { 'android:name': 'android.permission.ACCESS_FINE_LOCATION' } },
-        ],
-        'uses-permission-sdk-23': [{ $: { 'android:name': 'android.permission.ACCESS_FINE_LOCATION' } }],
+        ...emptyManifest().manifest,
+        'uses-permission': [{ $: { 'android:name': plugin.SCAN_PERMISSION_NAME } }, ...structuredClone(location)],
+        'uses-permission-sdk-23': structuredClone(location.slice(0, 1)),
       },
     });
 
-    const locationEntries = [
-      ...(modResults.manifest['uses-permission'] ?? []),
-      ...(modResults.manifest['uses-permission-sdk-23'] ?? []),
-    ].filter((permission) => permission.$['android:name'].includes('_LOCATION'));
-
-    expect(locationEntries).toHaveLength(2);
-    for (const entry of locationEntries) {
-      expect(entry.$['android:maxSdkVersion']).toBeUndefined();
-    }
-  });
-});
-
-describe('the two mods composed, as withAndroidBluetoothFeature runs them', () => {
-  it('keeps both results when chained through the same manifest object', () => {
-    // withAndroidBluetoothFeature assigns each mod's return value back onto
-    // modConfig.modResults, so the second mod's return has to still carry the
-    // first mod's mutations. AndroidConfig.Manifest.ensureToolsAvailable mutates
-    // in place today; if it ever started returning a fresh object, the
-    // uses-feature entry would silently vanish from the generated manifest.
-    const chained = plugin.addNeverForLocationScanFlag(plugin.addBluetoothLeFeature(manifestWithBaseScanPermission()));
-
-    const bleFeature = (chained.manifest['uses-feature'] ?? []).find(
-      (feature) => feature.$['android:name'] === plugin.FEATURE_NAME,
-    );
-    expect(bleFeature?.$['android:required']).toBe('false');
-    expect(scanPermissionOf(chained)?.$['android:usesPermissionFlags']).toBe('neverForLocation');
-    expect(chained.manifest.$?.['xmlns:tools']).toBe('http://schemas.android.com/tools');
-  });
-
-  it('is order-independent', () => {
-    const otherOrder = plugin.addBluetoothLeFeature(
-      plugin.addNeverForLocationScanFlag(manifestWithBaseScanPermission()),
-    );
-
-    expect(otherOrder.manifest['uses-feature']).toHaveLength(1);
-    expect(scanPermissionOf(otherOrder)?.$['android:usesPermissionFlags']).toBe('neverForLocation');
+    expect(modResults.manifest['uses-permission']?.slice(1)).toEqual(location);
+    expect(modResults.manifest['uses-permission-sdk-23']).toEqual(location.slice(0, 1));
   });
 });

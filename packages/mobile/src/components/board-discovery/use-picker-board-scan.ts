@@ -46,6 +46,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import type { UserBoard } from '@boardsesh/shared-schema';
+import { isAndroidScanBlock, type AndroidScanBlock } from '../../lib/ble/android-scan-access';
+import { classifyQuickstartDevice } from '../../lib/ble/quickstart-scan-device';
+import type { DiscoveredDevice } from '../../lib/ble/types';
 import { useBluetoothConnectedStatus } from '../../lib/ble/bluetooth-status-store';
 import {
   canScanForBoards,
@@ -61,6 +64,7 @@ import {
   listenedLongEnoughForSoleBox,
   PICKER_SCAN_COOLDOWN_MS,
   pickerScanPermission,
+  SOLE_BOX_MIN_LISTEN_MS,
   resolvePickerScan,
   type PickerScanPermission,
   type PickerScanPhase,
@@ -72,6 +76,10 @@ export type { PickerScanPhase } from './picker-scan-phase';
 
 export type PickerScan = {
   phase: PickerScanPhase;
+  /** What keeps this Android build from scanning, while `phase` is 'needs_location'. */
+  scanBlock: AndroidScanBlock | null;
+  /** The climber picked this box in Android's own list: show it as if a scan had heard it. */
+  addPicked: (device: DiscoveredDevice) => void;
   /** As `buildQuickstartRows`, strongest first, with recognised serial-less boxes named. */
   rows: QuickstartRow[];
   /**
@@ -208,7 +216,8 @@ export function usePickerBoardScan({
       setPermission(nextPermission);
       const { status: scanStatus, unavailableReason: reason, startPending: startOnItsWay } = scanStateRef.current;
       const refusedForPermission =
-        scanStatus === 'unavailable' && (reason === 'unauthorized' || reason === 'permission_denied');
+        scanStatus === 'unavailable' &&
+        (reason === 'unauthorized' || reason === 'permission_denied' || isAndroidScanBlock(reason));
       if (Platform.OS === 'android' && nextPermission === 'granted' && refusedForPermission && !startOnItsWay) {
         reset();
       }
@@ -412,6 +421,21 @@ export function usePickerBoardScan({
     finish();
   }, [finish]);
 
+  const addPicked = useCallback(
+    (device: DiscoveredDevice) => {
+      const picked = classifyQuickstartDevice({ ...device, name: device.name, serviceUuids: [] });
+      if (!picked) {
+        // Not a board this slot can show. The ways to look for another stay up.
+        return;
+      }
+      // One box, named by the climber: no second one is waiting to be heard.
+      scanEndedAtRef.current = Date.now();
+      scanStartedAtRef.current = scanEndedAtRef.current - SOLE_BOX_MIN_LISTEN_MS;
+      adopt({ devices: [picked] });
+    },
+    [adopt],
+  );
+
   const openSettings = useCallback(() => {
     void openAppSettings();
   }, []);
@@ -419,6 +443,8 @@ export function usePickerBoardScan({
   return useMemo(
     () => ({
       phase: resolution.phase,
+      scanBlock: isAndroidScanBlock(unavailableReason) ? unavailableReason : null,
+      addPicked,
       rows,
       lookup,
       listenedLongEnough,
@@ -427,6 +453,17 @@ export function usePickerBoardScan({
       openSettings,
       retryLookup,
     }),
-    [resolution.phase, rows, lookup, listenedLongEnough, start, stop, openSettings, retryLookup],
+    [
+      resolution.phase,
+      unavailableReason,
+      addPicked,
+      rows,
+      lookup,
+      listenedLongEnough,
+      start,
+      stop,
+      openSettings,
+      retryLookup,
+    ],
   );
 }

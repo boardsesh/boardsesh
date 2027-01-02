@@ -52,6 +52,8 @@ const { clearHeardSerialOffer, isHeardSerialOffered } = await import('../../../l
 const scanCtrl = { listenedLongEnough: true };
 const scan: PickerScan = {
   phase: 'done',
+  scanBlock: null,
+  addPicked: vi.fn(),
   rows: [],
   lookup: 'resolved',
   listenedLongEnough: () => scanCtrl.listenedLongEnough,

@@ -1,11 +1,11 @@
 const { AndroidConfig, createRunOncePlugin, withAndroidManifest } = require('expo/config-plugins');
 
-// Owns both of the app's Android Bluetooth manifest bits:
-//   1. the `<uses-feature android:name="android.hardware.bluetooth_le">` declaration, and
-//   2. the `neverForLocation` disavowal on `<uses-permission BLUETOOTH_SCAN>`.
-// Neither is expressible through `app.config.ts`'s `android.permissions` list,
-// and neither belongs to a dependency's plugin (see the BLUETOOTH_SCAN note
-// below for why react-native-ble-plx's `neverForLocation` prop is not usable).
+// Owns the app's Android Bluetooth manifest bits:
+//   1. the optional `<uses-feature>` declarations for Bluetooth LE and for
+//      Android's own device picker (CompanionDeviceManager), and
+//   2. taking `neverForLocation` off `<uses-permission BLUETOOTH_SCAN>`.
+// None of them is expressible through `app.config.ts`'s `android.permissions`
+// list.
 
 // Declares BLE as a *recommended* (not required) hardware feature. Play uses
 // <uses-feature> for store filtering and device-catalogue ranking. We use
@@ -16,29 +16,35 @@ const { AndroidConfig, createRunOncePlugin, withAndroidManifest } = require('exp
 // is the feature name itself — re-running prebuild finds it and no-ops.
 const FEATURE_NAME = 'android.hardware.bluetooth_le';
 
+// Android's own device picker, which modules/companion-pairing opens for a
+// climber who keeps location off. The system refuses the call unless the app
+// declares the feature. Optional, like BLE: the module checks for it first.
+const COMPANION_FEATURE_NAME = 'android.software.companion_device_setup';
+
 const SCAN_PERMISSION_NAME = 'android.permission.BLUETOOTH_SCAN';
 
 /**
- * Adds `<uses-feature android:name="android.hardware.bluetooth_le"
- * android:required="false" />` to the parsed AndroidManifest. Idempotent: a
- * second pass (or a double-registered plugin) leaves the manifest unchanged.
- * Pure transform over the @expo/config-plugins manifest object for testability.
+ * Adds `<uses-feature android:name="…" android:required="false" />` to the
+ * parsed AndroidManifest. Idempotent: a second pass (or a double-registered
+ * plugin) leaves the manifest unchanged. Pure transform over the
+ * @expo/config-plugins manifest object for testability.
  *
  * @param {{ manifest: { 'uses-feature'?: Array<{ $: Record<string, string> }> } }} androidManifest
+ * @param {string} featureName
  * @returns {typeof androidManifest}
  */
-function addBluetoothLeFeature(androidManifest) {
+function addOptionalFeature(androidManifest, featureName) {
   const manifest = androidManifest.manifest;
   const usesFeature = manifest['uses-feature'] ?? [];
 
-  const alreadyDeclared = usesFeature.some((feature) => feature?.$?.['android:name'] === FEATURE_NAME);
+  const alreadyDeclared = usesFeature.some((feature) => feature?.$?.['android:name'] === featureName);
   if (alreadyDeclared) {
     return androidManifest;
   }
 
   usesFeature.push({
     $: {
-      'android:name': FEATURE_NAME,
+      'android:name': featureName,
       'android:required': 'false',
     },
   });
@@ -47,40 +53,44 @@ function addBluetoothLeFeature(androidManifest) {
   return androidManifest;
 }
 
+/** @param {Parameters<typeof addOptionalFeature>[0]} androidManifest */
+function addBluetoothLeFeature(androidManifest) {
+  return addOptionalFeature(androidManifest, FEATURE_NAME);
+}
+
+/** @param {Parameters<typeof addOptionalFeature>[0]} androidManifest */
+function addCompanionDeviceFeature(androidManifest) {
+  return addOptionalFeature(androidManifest, COMPANION_FEATURE_NAME);
+}
+
 /**
- * Marks `BLUETOOTH_SCAN` with `android:usesPermissionFlags="neverForLocation"`.
+ * Takes `android:usesPermissionFlags="neverForLocation"` off `BLUETOOTH_SCAN`.
  *
- * Without it, Android 12+ (API 31) treats every BLE scan as potentially
- * location-deriving: AOSP's `Utils.hasDisavowedLocationForScan()` reads this
- * exact flag off the calling package's `BLUETOOTH_SCAN` declaration, and when
- * it is absent each delivered `ScanResult` is gated on the caller holding
- * ACCESS_FINE/COARSE_LOCATION. Results are dropped in the *delivery* loop, not
- * rejected at `startScan()` — so the app sees a scan that starts cleanly,
- * reports no error, and finds nothing. Boardsesh's runtime request asks only
- * for BLUETOOTH_SCAN/BLUETOOTH_CONNECT on API 31+, so anyone who declined the
- * separate "boards near you" location prompt got a permanently empty picker.
+ * The flag promises Android that no scan result is ever used to tell where the
+ * phone is. Android then drops every beacon frame before the app sees it, and
+ * a gym's beacons are exactly that: a way to tell where the phone is.
  *
- * Why this mod and not react-native-ble-plx's `neverForLocation: true` prop:
- * verified by running `expo prebuild --platform android` both ways. The prop
- * caps ACCESS_COARSE/FINE_LOCATION at `maxSdkVersion=30` (which would break
- * expo-location's nearby-boards and expo-maps on Android 12+) and leaves
- * BLUETOOTH_SCAN *completely untouched*, because Expo's base `android.permissions`
- * mod declares BLUETOOTH_SCAN first and ble-plx's `addScanPermissionToManifest`
- * early-returns on an existing element. All of the cost, none of the benefit.
+ * Not setting the flag is not enough. react-native-ble-plx declares
+ * `BLUETOOTH_SCAN` with the flag in its own library manifest, and the manifest
+ * merger copies a library's attribute onto the app's element when the app's
+ * doesn't carry it. `tools:remove` is the merger's way to say no to one
+ * attribute (checked against merger 32.3.1: without it the merged manifest
+ * still has the flag).
  *
- * Find-or-create rather than find-only: if a future mod-ordering change stops
- * Expo's base mod from declaring BLUETOOTH_SCAN before this one, the fix
- * degrades to "still correct" instead of silently reverting. Location
- * permissions are never touched here — they stay uncapped on purpose.
+ * The cost: on Android 12+ a scan now needs precise location allowed and
+ * Location switched on. A climber who keeps either off is served by
+ * src/lib/ble/android-scan-access.ts and modules/companion-pairing, which read
+ * the flag off the installed app, so JS never has to guess which build it is in.
+ *
+ * Find-or-create rather than find-only, so it holds whatever Expo's base
+ * permissions mod has declared by the time this runs. Location permissions are
+ * never touched here: they stay uncapped on purpose.
  *
  * @param {{ manifest: { $?: Record<string, string>, 'uses-permission'?: Array<{ $: Record<string, string> }> } }} androidManifest
  * @returns {typeof androidManifest}
  */
-function addNeverForLocationScanFlag(androidManifest) {
-  // `tools:targetApi` needs the tools namespace on <manifest>. It happens to be
-  // present today (the BLUETOOTH_ADVERTISE `tools:node="remove"` block puts it
-  // there), but emitting a tools: attribute without it fails the Android build,
-  // so don't depend on an unrelated block staying put.
+function removeNeverForLocationScanFlag(androidManifest) {
+  // A tools: attribute without the tools namespace on <manifest> fails the build.
   const withTools = AndroidConfig.Manifest.ensureToolsAvailable(androidManifest);
   const manifest = withTools.manifest;
   const usesPermission = manifest['uses-permission'] ?? [];
@@ -92,8 +102,8 @@ function addNeverForLocationScanFlag(androidManifest) {
     manifest['uses-permission'] = usesPermission;
   }
 
-  scanPermission.$['android:usesPermissionFlags'] = 'neverForLocation';
-  scanPermission.$['tools:targetApi'] = '31';
+  delete scanPermission.$['android:usesPermissionFlags'];
+  scanPermission.$['tools:remove'] = 'android:usesPermissionFlags';
 
   return withTools;
 }
@@ -101,13 +111,16 @@ function addNeverForLocationScanFlag(androidManifest) {
 function withAndroidBluetoothFeature(config) {
   return withAndroidManifest(config, (modConfig) => {
     modConfig.modResults = addBluetoothLeFeature(modConfig.modResults);
-    modConfig.modResults = addNeverForLocationScanFlag(modConfig.modResults);
+    modConfig.modResults = addCompanionDeviceFeature(modConfig.modResults);
+    modConfig.modResults = removeNeverForLocationScanFlag(modConfig.modResults);
     return modConfig;
   });
 }
 
-module.exports = createRunOncePlugin(withAndroidBluetoothFeature, 'with-android-bluetooth-feature', '1.1.0');
+module.exports = createRunOncePlugin(withAndroidBluetoothFeature, 'with-android-bluetooth-feature', '1.2.0');
 module.exports.addBluetoothLeFeature = addBluetoothLeFeature;
-module.exports.addNeverForLocationScanFlag = addNeverForLocationScanFlag;
+module.exports.addCompanionDeviceFeature = addCompanionDeviceFeature;
+module.exports.removeNeverForLocationScanFlag = removeNeverForLocationScanFlag;
 module.exports.FEATURE_NAME = FEATURE_NAME;
+module.exports.COMPANION_FEATURE_NAME = COMPANION_FEATURE_NAME;
 module.exports.SCAN_PERMISSION_NAME = SCAN_PERMISSION_NAME;

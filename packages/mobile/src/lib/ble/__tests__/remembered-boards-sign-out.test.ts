@@ -7,6 +7,7 @@ const mockStores = vi.hoisted(() => ({
   clearStoredLastConnectedBoard: vi.fn(async () => {}),
   setStoredKnownBoardDevices: vi.fn(async () => {}),
   clearRecognizedBoardDevices: vi.fn(async () => {}),
+  clearKnownDeviceAddresses: vi.fn(async () => {}),
 }));
 vi.mock('../last-connected-board-store', () => ({
   clearStoredLastConnectedBoard: mockStores.clearStoredLastConnectedBoard,
@@ -16,6 +17,9 @@ vi.mock('../known-board-devices-store', () => ({
 }));
 vi.mock('../recognized-board-devices-store', () => ({
   clearRecognizedBoardDevices: mockStores.clearRecognizedBoardDevices,
+}));
+vi.mock('../known-device-addresses-store', () => ({
+  clearKnownDeviceAddresses: mockStores.clearKnownDeviceAddresses,
 }));
 const pendingRecognition = vi.hoisted(() => ({ clear: vi.fn() }));
 vi.mock('../../boards/pending-board-recognition', () => ({
@@ -33,6 +37,7 @@ beforeEach(() => {
   mockStores.clearStoredLastConnectedBoard.mockReset().mockResolvedValue(undefined);
   mockStores.setStoredKnownBoardDevices.mockReset().mockResolvedValue(undefined);
   mockStores.clearRecognizedBoardDevices.mockReset().mockResolvedValue(undefined);
+  mockStores.clearKnownDeviceAddresses.mockReset().mockResolvedValue(undefined);
 });
 
 describe('forgetRememberedBoardsOnSignOut', () => {
@@ -42,6 +47,8 @@ describe('forgetRememberedBoardsOnSignOut', () => {
     expect(mockStores.setStoredKnownBoardDevices).toHaveBeenCalledExactlyOnceWith([]);
     // The boxes this phone names by Bluetooth id were bound by the same account.
     expect(mockStores.clearRecognizedBoardDevices).toHaveBeenCalledOnce();
+    // Nor may the next account connect by an address this one left behind.
+    expect(mockStores.clearKnownDeviceAddresses).toHaveBeenCalledExactlyOnceWith();
     // A box still waiting for its board must not be named by the next account.
     expect(pendingRecognition.clear).toHaveBeenCalledOnce();
     // Nor is the gym this climber was last found at anybody else's.
@@ -72,6 +79,7 @@ describe('forgetRememberedBoardsOnSignOut', () => {
     mockStores.clearStoredLastConnectedBoard.mockRejectedValue(new Error('disk full'));
     mockStores.setStoredKnownBoardDevices.mockRejectedValue(new Error('disk full'));
     mockStores.clearRecognizedBoardDevices.mockRejectedValue(new Error('disk full'));
+    mockStores.clearKnownDeviceAddresses.mockRejectedValue(new Error('disk full'));
     await expect(forgetRememberedBoardsOnSignOut()).resolves.toBeUndefined();
   });
 });

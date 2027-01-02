@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { BottomSheetFlatList, BottomSheetScrollView } from '@expo/ui/community/bottom-sheet';
 import { useTranslation } from 'react-i18next';
@@ -15,12 +15,16 @@ import { isPickerTarget, listPickerDevices, type PickerBoardTarget } from '../..
 import { noListedBoardMatchesSelectedType } from '../../lib/ble/picker-resolution-stats';
 import type { DevicePickerSeen } from '../../lib/ble/picker-seen';
 import { useScanTipsDue } from '../../lib/ble/scan-tips';
+import { useScanAccessSession } from '../../lib/ble/scan-access-session';
+import { useScanAccess } from '../../lib/ble/use-scan-access';
 import { useAndroidScanLocationHint } from '../../lib/ble/use-android-scan-location-hint';
 import { hapticSelection } from '../../lib/haptics';
 import { recordDevicePickerNoLights } from '../../lib/onboarding/device-picker-no-lights';
 import { Text } from '../Text';
 import { Button } from '../Button';
 import { DeviceCard } from './DeviceCard';
+import { ScanAccessPanel } from './ScanAccessPanel';
+import { ScanLocationHints } from './ScanLocationHints';
 import { ScanTips } from './ScanTips';
 import { useSteadyScanOrder } from './use-steady-scan-order';
 import { useTheme } from '../../providers/theme-provider';
@@ -195,14 +199,42 @@ export function DevicePickerSheet({
 
   const { systemColors } = theme;
 
+  // Android won't let this connect scan yet: the panel offers location or the
+  // system's own device list, and stands in for the scan's states and tips.
+  const scanAccess = useScanAccessSession();
+  const [pickedDeviceId, setPickedDeviceId] = useState<string | null>(null);
+  const access = useScanAccess(
+    useMemo(
+      () =>
+        scanAccess && {
+          ...scanAccess,
+          onPicked: (device: DiscoveredDevice) => {
+            scanAccess.onPicked(device);
+            setPickedDeviceId(device.deviceId);
+          },
+        },
+      [scanAccess],
+    ),
+  );
+  // The climber already chose, in Android's list. Once the box is in this list
+  // too, that counts as a tap on its row, wrong-board check included.
+  useEffect(() => {
+    if (pickedDeviceId !== null && devices.some((device) => device.deviceId === pickedDeviceId)) {
+      setPickedDeviceId(null);
+      onSelect(pickedDeviceId);
+    }
+  }, [pickedDeviceId, devices, onSelect]);
+
   const searching = mode === 'searching';
-  const showScanningState = !searching && isScanning && devices.length === 0;
-  const showEmptyState = !searching && !isScanning && devices.length === 0;
+  const blocked = access !== null;
+  const showScanningState = !blocked && !searching && isScanning && devices.length === 0;
+  const showEmptyState = !blocked && !searching && !isScanning && devices.length === 0;
+  const systemListHeardNothing = access?.listOutcome === 'none_found' && devices.length === 0;
 
   // Hold the tips until the auto-reconnect window ends. Nearby boards can
   // already be selected while the search is in progress.
   const tipsDue = useScanTipsDue(isScanning);
-  const tipsTime = !searching && (tipsDue || !isScanning);
+  const tipsTime = blocked ? systemListHeardNothing : !searching && (tipsDue || !isScanning);
   // Listing other boards should not suppress troubleshooting for the missing one.
   const boardNotHeard = listedDevices.length === 0 || targetNotListed;
 
@@ -222,18 +254,15 @@ export function DevicePickerSheet({
   // From 5 s that can land while the scan still runs, so Scan again comes with
   // it then too, not only once the scan ends.
   const locationFixedCopyShown = showLocationHint ? locationHint.wasGranted : locationHint.servicesWereEnabled;
-  const { requestLocationPermission, promptEnableLocationServices } = locationHint;
-  const handleGrantLocation = useCallback(() => {
-    void requestLocationPermission();
-  }, [requestLocationPermission]);
-  const handleEnableLocationServices = useCallback(() => {
-    void promptEnableLocationServices();
-  }, [promptEnableLocationServices]);
 
   // A scan that finished with ZERO devices is the only place this belongs. Boards
   // that WERE found but are the wrong type (`noneMatchedSelectedType`) mean there
   // is LED hardware in the room, so the offer would be misleading there.
-  const showNoLedsOffer = onNoLeds !== undefined && showEmptyState && !showLocationHint && !showLocationServicesHint;
+  const showNoLedsOffer =
+    onNoLeds !== undefined &&
+    (showEmptyState || systemListHeardNothing) &&
+    !showLocationHint &&
+    !showLocationServicesHint;
 
   const handleNoLeds = useCallback(() => {
     hapticSelection();
@@ -288,7 +317,7 @@ export function DevicePickerSheet({
   }, [hintsShown]);
 
   const targetRow =
-    searching || targetNotListed ? (
+    !blocked && (searching || targetNotListed) ? (
       <View style={styles.targetStatus}>
         {isScanning && <ActivityIndicator size="small" color={theme.systemColors.accent} />}
         <Text variant="subheadline" color={systemColors.secondaryLabel}>
@@ -299,87 +328,46 @@ export function DevicePickerSheet({
 
   // The way on without a board: close the picker and keep picking climbs as
   // previews. "This wall has no lights" instead takes the wall, no Bluetooth.
-  const browseForNow = showHints && onBrowseForNow && (
+  const browseForNow = (showHints || blocked) && onBrowseForNow && (
     <Button title={t('ble.browseForNow')} onPress={handleBrowseForNow} variant="text" size="medium" />
   );
 
-  const hints = showHints ? (
-    <View style={styles.hints}>
-      {/* The OS is withholding results — say so instead of blaming the board. */}
-      {showLocationHint && (
-        <View style={styles.troubleshoot}>
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {t('ble.locationHintTitle')}
-          </Text>
-          <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.troubleshootTip}>
-            {locationHint.wasGranted ? t('ble.locationHintGranted') : t('ble.locationHintBody')}
-          </Text>
-          {locationHint.shouldOfferLocationGrant && (
-            <Button
-              title={t('ble.locationHintGrant')}
-              onPress={handleGrantLocation}
-              variant="text"
-              size="medium"
-              loading={locationHint.isRequesting}
-            />
-          )}
-        </View>
-      )}
+  const hints =
+    showHints || blocked ? (
+      <View style={styles.hints}>
+        {access && <ScanAccessPanel access={access} />}
+        <ScanLocationHints hint={locationHint} />
 
-      {/* Android 11 and below: the permission is granted, but the system
-          Location toggle is off, so AOSP withholds every scan result. */}
-      {!showLocationHint && showLocationServicesHint && (
-        <View style={styles.troubleshoot}>
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {t('ble.locationServicesHintTitle')}
-          </Text>
-          <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.troubleshootTip}>
-            {locationHint.servicesWereEnabled
-              ? t('ble.locationServicesHintEnabled')
-              : t('ble.locationServicesHintBody')}
-          </Text>
-          {locationHint.shouldOfferLocationServicesEnable && (
-            <Button
-              title={t('ble.locationServicesHintEnable')}
-              onPress={handleEnableLocationServices}
-              variant="text"
-              size="medium"
-              loading={locationHint.isPromptingServices}
-            />
-          )}
-        </View>
-      )}
-
-      {showHardwareTips && (
-        <View style={styles.troubleshoot}>
-          <ScanTips boardName={tipsBoardName} />
-          {/* The wall may simply have no light kit. Offer to drive it anyway:
+        {showHardwareTips && (
+          <View style={styles.troubleshoot}>
+            <ScanTips boardName={tipsBoardName} />
+            {/* The wall may simply have no light kit. Offer to drive it anyway:
               everyone on the board feed (and the gym screen) still sees the
               climb. Session-local — nothing is written to the board record. */}
-          {showNoLedsOffer && (
-            <View style={styles.noLedsOffer}>
-              <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.troubleshootTip}>
-                {t('ble.noLedsBody')}
-              </Text>
-              <Button
-                title={t('ble.noLedsCta')}
-                onPress={handleNoLeds}
-                variant="text"
-                size="medium"
-                icon="pin"
-                // The handler fires hapticSelection itself so the tap keeps one
-                // haptic; takeVirtualWall's own hapticLight lands after the
-                // dismissal, alongside the "You've got the wall" toast.
-                haptic={false}
-              />
-            </View>
-          )}
-        </View>
-      )}
+            {showNoLedsOffer && (
+              <View style={styles.noLedsOffer}>
+                <Text variant="caption1" color={systemColors.secondaryLabel} style={styles.troubleshootTip}>
+                  {t('ble.noLedsBody')}
+                </Text>
+                <Button
+                  title={t('ble.noLedsCta')}
+                  onPress={handleNoLeds}
+                  variant="text"
+                  size="medium"
+                  icon="pin"
+                  // The handler fires hapticSelection itself so the tap keeps one
+                  // haptic; takeVirtualWall's own hapticLight lands after the
+                  // dismissal, alongside the "You've got the wall" toast.
+                  haptic={false}
+                />
+              </View>
+            )}
+          </View>
+        )}
 
-      {listedDevices.length > 0 && browseForNow}
-    </View>
-  ) : undefined;
+        {(blocked || listedDevices.length > 0) && browseForNow}
+      </View>
+    ) : undefined;
 
   // ModalSheet hands the native sheet a single flex child and pads the body for
   // the window bottom inset. Cancel sits in the top bar. The body is always one
@@ -474,7 +462,7 @@ export function DevicePickerSheet({
           )}
 
           {/* Above the tips or location hint, which can run past a medium detent. */}
-          {browseForNow}
+          {!blocked && browseForNow}
           {hints}
         </BottomSheetScrollView>
       )}

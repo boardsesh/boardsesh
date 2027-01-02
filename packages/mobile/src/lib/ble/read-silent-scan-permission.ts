@@ -3,6 +3,7 @@
 // through `PermissionsAndroid.check`.
 
 import { Platform } from 'react-native';
+import { androidScanNeedsLocation, readAndroidScanBlock } from './android-scan-access';
 import { hasBluetoothAuthorizationRead, readBluetoothAuthorization } from './bluetooth-authorization';
 import { silentScanPermissionFromAuthorization, type SilentScanPermission } from './silent-scan-permission';
 import { bluetoothTransport } from './transport-runtime';
@@ -26,5 +27,9 @@ export async function readSilentScanPermission(): Promise<SilentScanPermission> 
     return readIosSilentScanPermission();
   }
   // A check that threw reads as not granted: only a tap may find out.
-  return (await hasAndroidBleScanPermissions()) === true ? 'granted' : 'not_asked';
+  if ((await hasAndroidBleScanPermissions()) !== true) {
+    return 'not_asked';
+  }
+  // Asked only of a build whose scans need location, so the others answer as soon as they did.
+  return androidScanNeedsLocation() && (await readAndroidScanBlock()) ? 'needs_location' : 'granted';
 }

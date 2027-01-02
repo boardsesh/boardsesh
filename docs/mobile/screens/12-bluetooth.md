@@ -159,6 +159,39 @@ switch, each rescanning once it works. A radio the scan could not read
 (`unknown`) says "Couldn't reach Bluetooth" with Scan again, never "Turn on
 Bluetooth".
 
+**Android 12 and newer without location.** Until early 2027 the app promised
+Android (`neverForLocation` on `BLUETOOTH_SCAN`) that no scan tells where the
+phone is. Android then needs no location for a scan, and drops every beacon
+before the app sees it. `plugins/with-android-bluetooth-feature.js` takes the
+promise off, with `tools:remove` because react-native-ble-plx declares it in its
+own manifest. A build without it may scan only with precise location allowed and
+Location switched on; ble-plx fails the scan at once otherwise. So there are
+three ways to a board (`lib/ble/android-scan-access.ts`):
+
+1. Precise location allowed and Location on: scan, as everywhere else.
+2. Not allowed to scan, but this phone connected to the board before: connect to
+   its address with no scan (`known-device-addresses-store.ts`, recorded on every
+   Android connect, cleared on sign-out). A box that doesn't answer, or changed
+   its address, opens the third way without another tap.
+3. Otherwise the picker says why Android wants location and offers Allow location
+   or Android's own device list (`modules/companion-pairing`, over
+   `CompanionDeviceManager`). The system scans for that list, so it needs no
+   location permission, but it does need Location switched on. Saying no to
+   location, or allowing only the approximate one, opens the list. A pick there
+   joins the picker and counts as a tap on its row, wrong-board check included.
+
+Nothing asks for location before a tap, and no scan that starts by itself runs
+while Android wants it (`SilentScanPermission` `needs_location`). The bulb in the
+session notification goes to a known address even when a scan is allowed, because
+"While using the app" doesn't reach a scan with the app off screen. Quantum, the
+rest timer and Spraywall lights take the same three ways. The rest timer and a
+lit climb connect by themselves, so they only ever use a known address and never
+ask. The bug report's list of nearby advertisements stays empty.
+
+Which build is running comes from `isScanNeverForLocation()`, a native read of
+the installed app's manifest. It is null on iOS, on Android 11 and older, and in
+a binary without the module, and those scan as they always have.
+
 **Bluetooth off or not allowed in the picker.** Over 60 days 333 climbers reached
 the picker with the radio off and 67 with the permission blocked, so the off line
 leads with the fix (`bluetooth-radio.ts`). On Android it says "Bluetooth is off."

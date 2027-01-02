@@ -13,13 +13,15 @@
 // phone recognises by Bluetooth id (recognized-board-devices-store.ts) were
 // bound by the same account, so they go too, and so does a box still waiting
 // for its board (pending-board-recognition.ts): the next account's first bind
-// must not name it. The gym the app last found this climber at goes as well
+// must not name it. So do the addresses Android reconnects to without a scan
+// (known-device-addresses-store.ts). The gym the app last found this climber at goes as well
 // (gym-arrival/arrival-store.ts).
 
 import { clearArrival } from '../gym-arrival/arrival-store';
 import { clearPendingBoardRecognition } from '../boards/pending-board-recognition';
 import { clearStoredLastConnectedBoard } from './last-connected-board-store';
 import { setStoredKnownBoardDevices } from './known-board-devices-store';
+import { clearKnownDeviceAddresses } from './known-device-addresses-store';
 import { clearRecognizedBoardDevices } from './recognized-board-devices-store';
 
 type SignOutListener = () => void;
@@ -49,5 +51,6 @@ export async function forgetRememberedBoardsOnSignOut(): Promise<void> {
     clearStoredLastConnectedBoard(),
     setStoredKnownBoardDevices([]),
     clearRecognizedBoardDevices(),
+    clearKnownDeviceAddresses(),
   ]);
 }
