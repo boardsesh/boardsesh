@@ -1,6 +1,6 @@
-import { memo, useCallback, useMemo, type ComponentType } from 'react';
+import { memo, useCallback, useMemo, useState, type ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View, useWindowDimensions, type FlatListProps } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions, type FlatListProps } from 'react-native';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useWindowBottomInset } from '../../../hooks/use-window-bottom-inset';
 import { useTheme } from '../../../providers/theme-provider';
@@ -9,15 +9,18 @@ import { topBarFor } from '../../../theme/top-bar';
 import { ChromeIconButton } from '../../ChromeIconButton';
 import { InlineSheetError } from '../../InlineSheetError';
 import { ModalSheet } from '../../ModalSheet';
+import { SHEET_TOP_BAR_HEIGHT } from '../../SheetTopBarLayout';
 import { BottomSheetFlatList } from '../../sheet-presentation';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../../sheet-snap-points';
+import { LARGE_SNAP_POINTS } from '../../sheet-snap-points';
 import { SheetTopBar } from '../../SheetTopBar';
 import { Text } from '../../Text';
+import { TextAction } from '../../TextAction';
 import type { SwitcherBoards } from './home-switcher-boards';
 import { homeSwitcherItems, type SwitcherItem } from './home-switcher-items';
 import { SwitcherBoardRow, SWITCHER_ROW_ART_SIZE } from './SwitcherBoardRow';
 import { SwitcherCovers } from './SwitcherCovers';
 import { SwitcherNoteRow } from './SwitcherNoteRow';
+import { switcherDetent, switcherListMaxHeight } from './switcher-sheet-height';
 import type { SwitcherNote } from './use-home-board-switcher';
 
 const SheetList = BottomSheetFlatList as unknown as ComponentType<FlatListProps<SwitcherItem>>;
@@ -29,6 +32,8 @@ export type HomeBoardSwitcherSheetViewProps = {
   visible: boolean;
   boards: SwitcherBoards;
   isLoadingOwn: boolean;
+  /** They have more boards than `boards` holds. */
+  hasMoreOwn: boolean;
   note: SwitcherNote | null;
   /** The app opened it, to ask which board the climber is at. */
   isAsking?: boolean;
@@ -36,6 +41,8 @@ export type HomeBoardSwitcherSheetViewProps = {
   error: string | null;
   onSelect: (board: UserBoard) => void;
   onClose: () => void;
+  /** Another sheet took its place. */
+  onDisplaced?: () => void;
   /** All boards: search, near you, and adding one. */
   onOpenPicker: () => void;
   onSignIn: () => void;
@@ -49,11 +56,13 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
   visible,
   boards,
   isLoadingOwn,
+  hasMoreOwn,
   note,
   isAsking = false,
   error,
   onSelect,
   onClose,
+  onDisplaced,
   onOpenPicker,
   onSignIn,
   onRetry,
@@ -63,11 +72,23 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
   const { t } = useTranslation('feed');
   const { t: tBoards } = useTranslation('boards');
   const bottomInset = useWindowBottomInset();
-  const isStacked = useWindowDimensions().fontScale > STACKED_FONT_SCALE;
+  const { width, height, fontScale } = useWindowDimensions();
+  const isAndroid = Platform.OS === 'android';
+  const isStacked = fontScale > STACKED_FONT_SCALE;
+  const snapPoints = useMemo(() => {
+    const opensAt = switcherDetent({ width, height }, bottomInset);
+    return opensAt === null ? LARGE_SNAP_POINTS : [opensAt, ...LARGE_SNAP_POINTS];
+  }, [width, height, bottomInset]);
+  // The bar, and under it a switch that failed.
+  const [headerHeight, setHeaderHeight] = useState(SHEET_TOP_BAR_HEIGHT);
+  const listStyle = useMemo(
+    () => (isAndroid ? { maxHeight: switcherListMaxHeight({ width, height }, bottomInset, headerHeight) } : undefined),
+    [isAndroid, width, height, bottomInset, headerHeight],
+  );
   const hasNote = note !== null;
   const items = useMemo(
-    () => homeSwitcherItems({ boards, isLoadingOwn, hasNote, isStacked }),
-    [boards, isLoadingOwn, hasNote, isStacked],
+    () => homeSwitcherItems({ boards, isLoadingOwn, hasMore: hasMoreOwn, hasNote, isStacked }),
+    [boards, isLoadingOwn, hasMoreOwn, hasNote, isStacked],
   );
 
   const renderItem = useCallback(
@@ -90,11 +111,22 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
           return <SwitcherBoardRow board={item.board} isStacked={isStacked} onSelect={onSelect} />;
         case 'skeleton':
           return <RowSkeleton />;
+        case 'more':
+          return (
+            <View style={styles.more}>
+              <TextAction
+                label={t('mobile.home.boardSwitcher.allBoards')}
+                onPress={onOpenPicker}
+                chevron
+                testID="home-board-switcher-more"
+              />
+            </View>
+          );
         case 'note':
           return note ? <SwitcherNoteRow note={note} onSignIn={onSignIn} onRetry={onRetry} /> : null;
       }
     },
-    [t, tBoards, isStacked, note, onSelect, onSignIn, onRetry],
+    [t, tBoards, isStacked, note, onSelect, onOpenPicker, onSignIn, onRetry],
   );
 
   const header = (
@@ -115,11 +147,14 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
     <ModalSheet
       surfaceSize="list"
       visible={visible}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      snapPoints={snapPoints}
+      androidContentSized
       header={header}
+      onHeaderLayout={isAndroid ? setHeaderHeight : undefined}
       scrollable={false}
       bodyClearsBottomInset
       onClose={onClose}
+      onDisplaced={onDisplaced}
       onFullyDismissed={onFullyDismissed}
       onPresented={onPresented}
     >
@@ -127,6 +162,7 @@ export const HomeBoardSwitcherSheetView = memo(function HomeBoardSwitcherSheetVi
         data={items}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        style={listStyle}
         contentContainerStyle={{ paddingBottom: bottomInset + spacing[6] }}
         testID="home-board-switcher"
       />
@@ -207,6 +243,11 @@ const styles = StyleSheet.create({
   },
   secondHeading: {
     paddingTop: spacing[6],
+  },
+  more: {
+    alignItems: 'flex-start',
+    paddingHorizontal: spacing[4],
+    paddingTop: spacing[3],
   },
   skeletonRow: {
     flexDirection: 'row',

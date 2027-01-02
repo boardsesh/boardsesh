@@ -33,14 +33,16 @@
  * fixed per-platform timer is the fallback: it's the only settle signal on
  * Android (Compose has no post-animation event), and on iOS it's the ceiling for
  * the rare case the native event is late or never arrives (e.g. a Host torn down
- * mid-animation).
+ * mid-animation). Then the next present still waits a little for that event.
  */
 
 import { publishSheetVisibility } from '../lib/sheet-visibility-store';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { getOpeningInput } from '../lib/opening-input';
-import { beginDiagnosticOperation, type DiagnosticOperation } from '../lib/mobile-diagnostics';
+import { beginDiagnosticOperation } from '../lib/mobile-diagnostics';
+import { isOnScreen, type GroupState } from './sheet-group-state';
+import { LATE_DISMISS_HOLD_MS, SHEET_SETTLE_MS } from './sheet-settle';
 import type {
   DismissAndWaitResult,
   PresenterGroup,
@@ -60,45 +62,8 @@ const ABORTED_RESULT: DismissAndWaitResult = { status: 'aborted' };
 const PRESENTED_RESULT: WaitForPresentationResult = { status: 'presented' };
 const PRESENTATION_ABORTED_RESULT: WaitForPresentationResult = { status: 'aborted' };
 
-/** How long after JS asks a native sheet to dismiss we treat it as still
- * animating (the ceiling before we let the next transition run). iOS modal sheet
- * present/dismiss is ~0.4-0.5s; Android material is quicker. This is the primary
- * settle signal on Android and the fallback ceiling on iOS (where the accurate
- * native `onDismiss` normally resolves the settle first, unless a Host was torn
- * down mid-animation and the event never arrives). */
-const IOS_SHEET_SETTLE_MS = 550;
-const ANDROID_SHEET_SETTLE_MS = 350;
-/**
- * Ceiling for "a dismissed sheet is fully gone". Exported so a caller that has to
- * act AFTER a native sheet has left the screen — raising a toast, which is a
- * root-level JS view and would otherwise render behind it — waits the same amount
- * of time this coordinator does, instead of guessing its own number.
- */
-export const SHEET_SETTLE_MS = Platform.OS === 'ios' ? IOS_SHEET_SETTLE_MS : ANDROID_SHEET_SETTLE_MS;
+export { SHEET_SETTLE_MS } from './sheet-settle';
 const SETTLE_MS = SHEET_SETTLE_MS;
-
-type InFlight = {
-  diagnostic: DiagnosticOperation;
-  op: 'present' | 'dismiss';
-  id: string;
-  timer: ReturnType<typeof setTimeout>;
-  /** True when an accurate native `onDismiss` is expected to resolve this settle
-   * (an iOS coordinator- or user-driven dismiss of a still-registered sheet). If
-   * the ceiling timer fires first for one of these, the animation genuinely
-   * outran the ceiling — the one case the __DEV__ warning is meant to catch.
-   * False on Android (no native signal) and for unmount teardowns (the
-   * registration is gone, so notifyFullyDismissed can never match). */
-  expectNative: boolean;
-  /** Native teardown finished, but dependent children still guard the presenter. */
-  settledViaCeiling?: boolean;
-};
-
-type GroupState = {
-  /** The sheet currently presented (a present transition has settled and no
-   * dismiss has settled since). Null = nothing up in this group. */
-  presentedId: string | null;
-  inFlight: InFlight | null;
-};
 
 const SheetPresentationContext = createContext<SheetCoordinator | null>(null);
 
@@ -131,7 +96,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     function groupState(group: PresenterGroup): GroupState {
       let state = groups.current.get(group);
       if (!state) {
-        state = { presentedId: null, inFlight: null };
+        state = { presentedId: null, inFlight: null, lateDismiss: null };
         groups.current.set(group, state);
       }
       return state;
@@ -239,7 +204,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
 
     function pruneGroups(): void {
       for (const [group, state] of groups.current) {
-        if (group === 'root' || state.presentedId !== null || state.inFlight !== null) {
+        if (group === 'root' || isOnScreen(state)) {
           continue;
         }
         if ([...registrations.current.values()].some((registration) => registration.group === group)) {
@@ -298,9 +263,7 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
     }
 
     function publishVisibility(): void {
-      publishSheetVisibility(
-        [...groups.current.values()].some((state) => state.presentedId !== null || state.inFlight !== null),
-      );
+      publishSheetVisibility([...groups.current.values()].some(isOnScreen));
     }
 
     function onSettle(group: PresenterGroup, viaCeiling: boolean): void {
@@ -331,6 +294,10 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         settlePresentationWaiters(inFlight.id, stillWanted ? PRESENTED_RESULT : PRESENTATION_ABORTED_RESULT);
       } else {
         state.presentedId = null;
+        if (viaCeiling && inFlight.expectNative) {
+          const timer = setTimeout(() => releaseLateDismiss(group), LATE_DISMISS_HOLD_MS);
+          state.lateDismiss = { id: inFlight.id, timer, whenGone: [] };
+        }
         // Resolve before the consumer's onFullyDismissed callback: that callback
         // may unmount/unregister the Host, which is an abort only while a native
         // dismissal is still outstanding, not after it has settled.
@@ -345,6 +312,16 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         }
       }
       pruneAncestry(inFlight.id);
+      pumpAll();
+      publishVisibility();
+    }
+
+    function releaseLateDismiss(group: PresenterGroup): void {
+      const state = groupState(group);
+      const late = state.lateDismiss;
+      clearTimeout(late?.timer);
+      state.lateDismiss = null;
+      late?.whenGone.forEach((run) => run());
       pumpAll();
       publishVisibility();
     }
@@ -411,15 +388,12 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         // can't start a second transition for this group. Re-resolve the
         // registration inside the task: if the sheet unmounted meanwhile, the
         // notification is correctly a no-op. A parent that responds to
-        // onDisplaced/onClose by re-opening (setDesiredOpen true) queues a
-        // legitimate re-present after the displacer closes — that's the
-        // deliberate escape hatch for a sheet that truly must resume; nothing
-        // uses it today.
+        // onDisplaced/onClose by re-opening queues a legitimate re-present.
         if (displacedPending.current.delete(have)) {
           notifyDisplaced(have);
         }
       } else {
-        if (want !== null && !parentsPermit(want, true)) {
+        if (state.lateDismiss || (want !== null && !parentsPermit(want, true))) {
           return;
         }
         startTransition(group, 'present', want as string);
@@ -609,6 +583,8 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
         const state = groupState(group);
         if (state.inFlight && state.inFlight.op === 'dismiss' && state.inFlight.id === id) {
           onSettle(group, false);
+        } else if (state.lateDismiss?.id === id) {
+          releaseLateDismiss(group);
         }
       },
 
@@ -640,6 +616,15 @@ export function SheetPresentationProvider({ children }: { children: ReactNode })
           publishVisibility();
         }
         pumpAll();
+      },
+
+      whenGone(run, group = 'root') {
+        const late = groups.current.get(group)?.lateDismiss;
+        if (late) {
+          late.whenGone.push(run);
+        } else {
+          run();
+        }
       },
 
       isPresented(id) {

@@ -23,6 +23,7 @@
       "boardSwitcher": {
         "title": "训练板",
         "otherBoards": "你的其他训练板",
+        "allBoards": "查看你的所有训练板",
         "search": "搜索训练板",
         "onlyOne": "目前只有这一块。点按 + 再添加一块，或搜索附近的训练板。",
         "offline": "恢复联网后会显示你的其他训练板。"

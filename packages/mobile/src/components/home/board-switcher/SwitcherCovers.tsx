@@ -29,6 +29,13 @@ export function coverWidthFor(listWidth: number, coverCount: number): number {
   return Math.min(MAX_COVER_WIDTH, Math.floor(room / (hasMore ? COVERS_IN_VIEW + PEEK : COVERS_IN_VIEW)));
 }
 
+const coverArtHeight = (width: number) => Math.round(width * COVER_RATIO);
+/** The name and the angle under the art, on a line each. */
+const COVER_WORDS_HEIGHT = spacing[2] + 20 + 18;
+/** The row of covers in a list this wide. */
+export const coversHeightFor = (listWidth: number) =>
+  Math.ceil(RING_OUTSET) + coverArtHeight(coverWidthFor(listWidth, COVERS_IN_VIEW)) + COVER_WORDS_HEIGHT;
+
 const keyExtractor = ({ board }: SwitcherBoard) => board.uuid;
 const Gap = () => <View style={styles.gap} />;
 
@@ -81,7 +88,7 @@ const BoardCover = memo(function BoardCover({
 }) {
   const { systemColors } = useTheme();
   const handlePress = useCallback(() => onSelect(board.board), [onSelect, board.board]);
-  const artSize = useMemo(() => ({ width, height: Math.round(width * COVER_RATIO) }), [width]);
+  const artSize = useMemo(() => ({ width, height: coverArtHeight(width) }), [width]);
   return (
     <PressableSurface
       onPress={handlePress}
@@ -114,7 +121,7 @@ const BoardCover = memo(function BoardCover({
 
 function CoverSkeletons({ width }: { width: number }) {
   const { systemColors } = useTheme();
-  const tile = { width, height: Math.round(width * COVER_RATIO), backgroundColor: systemColors.fill };
+  const tile = { width, height: coverArtHeight(width), backgroundColor: systemColors.fill };
   return (
     <View style={styles.skeletons} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={[styles.skeleton, tile]} />

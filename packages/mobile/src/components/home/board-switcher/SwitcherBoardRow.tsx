@@ -12,6 +12,9 @@ import { switcherBoardLabel } from './switcher-board-label';
 import { SwitcherBoardDetail } from './SwitcherBoardDetail';
 
 export const SWITCHER_ROW_ART_SIZE = 54;
+const ROW_PADDING = 7;
+/** With a name of one line. */
+export const SWITCHER_ROW_HEIGHT = SWITCHER_ROW_ART_SIZE + 2 * ROW_PADDING;
 const CHECK_SIZE = 20;
 
 /** One board of the list. The whole row switches to it, so it has no chevron. */
@@ -55,7 +58,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing[3],
     paddingHorizontal: spacing[4],
-    paddingVertical: 7,
+    paddingVertical: ROW_PADDING,
   },
   words: {
     flex: 1,

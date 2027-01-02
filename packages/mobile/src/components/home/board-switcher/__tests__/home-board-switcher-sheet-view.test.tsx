@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { createElement, Fragment, type ComponentProps, type ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
-const look = vi.hoisted(() => ({ fontScale: 1, variant: 'liquidGlass' }));
+const look = vi.hoisted(() => ({
+  fontScale: 1,
+  variant: 'liquidGlass',
+  os: 'ios',
+  version: '26.1',
+  sheet: null as unknown,
+}));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native', async () => {
@@ -14,19 +20,28 @@ vi.mock('react-native', async () => {
     renderItem: (info: { item: unknown }) => ReactNode;
     keyExtractor: (item: unknown) => string;
     ListFooterComponent?: ReactNode;
+    style?: unknown;
+    testID?: string;
   };
   return {
-    Platform: { OS: 'ios' },
+    Platform: {
+      get OS() {
+        return look.os;
+      },
+      get Version() {
+        return look.version;
+      },
+    },
     PlatformColor: (name: string) => name,
     DynamicColorIOS: (appearances: { light: string }) => appearances.light,
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
     useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: look.fontScale }),
     View: ({ children, testID, style }: { children?: ReactNode; testID?: string; style?: unknown }) =>
       createElement('div', { 'data-testid': testID, 'data-style': JSON.stringify(flattenStyle(style)) }, children),
-    FlatList: ({ data, renderItem, keyExtractor, ListFooterComponent }: ListProps) =>
+    FlatList: ({ data, renderItem, keyExtractor, ListFooterComponent, style, testID }: ListProps) =>
       createElement(
         'div',
-        null,
+        { 'data-testid': testID, 'data-style': JSON.stringify(flattenStyle(style)) },
         data.map((item) => createElement(Fragment, { key: keyExtractor(item) }, renderItem({ item }))),
         ListFooterComponent,
       ),
@@ -35,10 +50,13 @@ vi.mock('react-native', async () => {
 vi.mock('../../../../providers/theme-provider', () => ({
   useTheme: () => ({ variant: look.variant, systemColors: { accent: 'accent', label: 'label', fill: 'fill' } }),
 }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 47, bottom: 34 }) }));
 vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 34 }));
 vi.mock('../../../ModalSheet', () => ({
-  ModalSheet: ({ header, children }: { header: ReactNode; children: ReactNode }) =>
-    createElement('div', null, header, children),
+  ModalSheet: ({ header, children, ...props }: { header: ReactNode; children: ReactNode }) => {
+    look.sheet = props;
+    return createElement('div', null, header, children);
+  },
 }));
 vi.mock('../../../sheet-presentation', async () => ({
   BottomSheetFlatList: (await import('react-native')).FlatList,
@@ -105,6 +123,7 @@ vi.mock('../../../boards/BoardThumbnail', () => ({ BoardThumbnail: () => null })
 import { homeSwitcherBoards } from '../home-switcher-boards';
 import { HomeBoardSwitcherSheetView } from '../HomeBoardSwitcherSheetView';
 import { coverWidthFor } from '../SwitcherCovers';
+import { switcherDetent, switcherListMaxHeight } from '../switcher-sheet-height';
 
 const board = (uuid: string, name: string, gymName: string | null, angle: number) =>
   ({
@@ -137,6 +156,7 @@ const show = (more: Partial<ComponentProps<typeof HomeBoardSwitcherSheetView>> =
         rememberedAngles: {},
       }),
       isLoadingOwn: false,
+      hasMoreOwn: false,
       note: null,
       error: null,
       onSelect: taps.select,
@@ -153,6 +173,8 @@ const rows = () => screen.queryAllByTestId('home-board-switcher-row');
 
 beforeEach(() => {
   look.fontScale = 1;
+  look.os = 'ios';
+  look.version = '26.1';
 });
 afterEach(() => {
   cleanup();
@@ -219,6 +241,55 @@ it('says why boards are missing, and what to do', () => {
   cleanup();
   show({ note: { kind: 'downloaded', notice: 'pickerNoticeOfflineMode' } });
   expect(screen.getByText('mobile.offline.pickerNoticeOfflineMode')).toBeTruthy();
+});
+
+it('ends with the way to all their boards when there are more than it lists', () => {
+  show();
+  expect(screen.queryByText('mobile.home.boardSwitcher.allBoards')).toBeNull();
+  cleanup();
+  show({ hasMoreOwn: true });
+  const more = screen.getByText('mobile.home.boardSwitcher.allBoards');
+  expect(rows()[0].compareDocumentPosition(more)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  fireEvent.click(more);
+  expect(taps.picker).toHaveBeenCalledOnce();
+});
+
+it('opens over a bit more than half of the screen, and drags to the large height', () => {
+  show();
+  const { snapPoints } = look.sheet as { snapPoints: [number, string] };
+  expect(look.sheet).toMatchObject({ snapPoints: [expect.any(Number), '90%'], androidContentSized: true });
+  // iOS 26 adds the inset of 34, scales the sheet to the card between its margins, and floats it 8 off the bottom.
+  const card = (snapPoints[0] + 34) * ((390 - 16) / 390);
+  expect((card + 8) / 844).toBeCloseTo(0.57, 2);
+  expect(screen.getByTestId('home-board-switcher').dataset.style).toBe('{}');
+  cleanup();
+  look.version = '18.5';
+  show();
+  expect(look.sheet).toMatchObject({ snapPoints: [Math.round(844 * 0.57 - 34), '90%'] });
+});
+
+it('is as tall on Android with all around its list, also once a switch failed', () => {
+  look.os = 'android';
+  show();
+  const listHeight = () => screen.getByTestId('home-board-switcher').dataset.style;
+  // Around it: the drag handle, the header, and the navigation bar that Material keeps free.
+  expect(listHeight()).toBe(JSON.stringify({ maxHeight: 481 - 48 - 56 - 34 }));
+  const { onHeaderLayout } = look.sheet as { onHeaderLayout: (height: number) => void };
+  act(() => onHeaderLayout(56 + 40));
+  expect(listHeight()).toBe(JSON.stringify({ maxHeight: 481 - 48 - 96 - 34 }));
+});
+
+it('opens higher in a short window, where the climber’s other boards would be out of sight', () => {
+  // A phone on its side only has room for the large height.
+  expect(switcherDetent({ width: 874, height: 402 }, 21)).toBeNull();
+  const listIn = (width: number, height: number) => switcherListMaxHeight({ width, height }, 24, 56);
+  expect(listIn(411, 915) + 48 + 56 + 24).toBe(Math.round(915 * 0.57));
+  // A short phone opens further, for most of the first other board and not only its heading.
+  expect(listIn(411, 731) + 48 + 56 + 24).toBe(460);
+  // On its side, half of a split screen, and a strip that has no room for more than two rows.
+  expect(listIn(915, 412)).toBeGreaterThan(226);
+  expect(listIn(411, 300)).toBeGreaterThanOrEqual(136);
+  expect(listIn(411, 200)).toBe(136);
 });
 
 it('shows a failed switch', () => {
