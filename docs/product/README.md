@@ -47,6 +47,7 @@ a production rollout or a physical-device result.
 | [Account, activity, session and home-board privacy](privacy.md) | `privacy.md` |
 | [Referrals and creator deals](referrals.md) | `referrals.md` |
 | [Rest timer](rest-timer.md) | `rest-timer.md` |
+| [The session page](session-page.md) | `session-page.md` |
 | [Spray recognition: homelab rollout](spray-recognition-rollout.md) | `spray-recognition-rollout.md` |
 | [Spray walls](spray-walls.md) | `spray-walls.md` |
 | [Climbing data exports](user-data-exports.md) | `user-data-exports.md` |

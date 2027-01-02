@@ -42,6 +42,7 @@ import { feedbackTypeDefs } from './feedback';
 import { qaTypeDefs } from './qa';
 import { hostedBetaTypeDefs } from './hosted-beta';
 import { climbVideosTypeDefs } from './climb-videos';
+import { sessionDetailPageTypeDefs } from './session-detail-page';
 import { logExtrasTypeDefs } from './log-extras';
 import { climbVideoReportsTypeDefs } from './climb-video-reports';
 import { climbVideoNotificationsTypeDefs } from './climb-video-notifications';
@@ -130,6 +131,7 @@ export const typeDefs = [
   betaLinksTypeDefs,
   hostedBetaTypeDefs,
   climbVideosTypeDefs,
+  sessionDetailPageTypeDefs,
   logExtrasTypeDefs,
   climbVideoReportsTypeDefs,
   climbVideoWatchesTypeDefs,

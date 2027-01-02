@@ -210,7 +210,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     gives this viewer too. Show the video and leave those cards out: it is the same send. Empty
     for one that is not ready or is taken down, also for its climber: the links are back then.
     betaLinks keeps giving them, for apps and pages that have no player for this video. Only
-    climbVideos, userVideos, climbVideo and climbVideoFeed look them up; elsewhere it is empty.
+    climbVideos, userVideos, climbVideo, climbVideoFeed and sessionDetail look them up; elsewhere
+    it is empty.
     """
     linksElsewhere: [String!]!
     "Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1."

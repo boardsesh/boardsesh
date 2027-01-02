@@ -348,6 +348,25 @@ export const GET_SESSION_DETAIL = GET_SESSION_DETAIL_WITH_ARTWORK.replace(
   'GetSessionDetail',
 ).replace('      artworkScope\n', '');
 
+/**
+ * The session screen of the app, which also has the videos. Nothing else that reads a session asks for those. It keeps
+ * the name of the query it grew from: recorded answers to that one play back for it (`replaySessionPage`).
+ */
+export const GET_SESSION_PAGE = `${GET_SESSION_DETAIL_WITH_ARTWORK.replace(
+  'GetSessionDetailWithArtwork',
+  'GetSessionDetail',
+).replace(
+  '      artworkScope\n',
+  `      artworkScope
+      gymName
+      videos {
+        ...ClimbVideoFields
+        largePosterUrl
+        linksElsewhere
+      }
+`,
+)}${CLIMB_VIDEO_FIELDS}`;
+
 /** Only what names a log. A log without a session is on its day: `daily:<userId>:<date>`. */
 export const GET_SESSION_LOG_NAMES = gql`
   query GetSessionLogNames($sessionId: ID!) {

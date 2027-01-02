@@ -2651,7 +2651,8 @@ export type ClimbVideo = {
    * gives this viewer too. Show the video and leave those cards out: it is the same send. Empty
    * for one that is not ready or is taken down, also for its climber: the links are back then.
    * betaLinks keeps giving them, for apps and pages that have no player for this video. Only
-   * climbVideos, userVideos, climbVideo and climbVideoFeed look them up; elsewhere it is empty.
+   * climbVideos, userVideos, climbVideo, climbVideoFeed and sessionDetail look them up; elsewhere
+   * it is empty.
    */
   linksElsewhere: Array<Scalars['String']['output']>;
   /**
@@ -16898,6 +16899,8 @@ export type SessionDetail = {
   firstTickAt: Scalars['String']['output'];
   goal?: Maybe<Scalars['String']['output']>;
   gradeDistribution: Array<SessionGradeDistributionItem>;
+  /** The gym it was at. Null without one, for a viewer who may not know, and where the page leaves a climber unnamed. */
+  gymName?: Maybe<Scalars['String']['output']>;
   hardestGrade?: Maybe<Scalars['String']['output']>;
   healthKitWorkoutId?: Maybe<Scalars['String']['output']>;
   lastTickAt: Scalars['String']['output'];
@@ -16917,6 +16920,11 @@ export type SessionDetail = {
   totalFlashes: Scalars['Int']['output'];
   totalSends: Scalars['Int']['output'];
   upvotes: Scalars['Int']['output'];
+  /**
+   * The newest videos on the session's logs that the viewer may watch, at most 100, newest first. None of a
+   * climber whom the session doesn't name, and empty for a viewer who can't watch videos.
+   */
+  videos: Array<ClimbVideo>;
   voteScore: Scalars['Int']['output'];
 };
 

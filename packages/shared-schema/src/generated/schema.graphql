@@ -8980,7 +8980,8 @@ type ClimbVideo {
   gives this viewer too. Show the video and leave those cards out: it is the same send. Empty
   for one that is not ready or is taken down, also for its climber: the links are back then.
   betaLinks keeps giving them, for apps and pages that have no player for this video. Only
-  climbVideos, userVideos, climbVideo and climbVideoFeed look them up; elsewhere it is empty.
+  climbVideos, userVideos, climbVideo, climbVideoFeed and sessionDetail look them up; elsewhere
+  it is empty.
   """
   linksElsewhere: [String!]!
   "Everyone who liked it. Like and unlike it with vote: entityType climb_video, the id, value 1."
@@ -9185,6 +9186,16 @@ extend type Mutation {
   NOT_FOUND for a comment that is on neither.
   """
   removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
+}
+
+extend type SessionDetail {
+  """
+  The newest videos on the session's logs that the viewer may watch, at most 100, newest first. None of a
+  climber whom the session doesn't name, and empty for a viewer who can't watch videos.
+  """
+  videos: [ClimbVideo!]!
+  "The gym it was at. Null without one, for a viewer who may not know, and where the page leaves a climber unnamed."
+  gymName: String
 }
 
 "The likes, comments and videos of one log, for this viewer."

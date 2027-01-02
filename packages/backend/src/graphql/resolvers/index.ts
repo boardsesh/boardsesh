@@ -75,6 +75,7 @@ import { setterFollowQueries, setterFollowMutations, setterProfileFieldResolvers
 import { socialFeedQueries } from './social/feed';
 import { climbLogsQueries } from './social/climb-logs';
 import { activityFeedQueries } from './social/activity-feed';
+import { sessionDetailGymName, sessionDetailVideos } from './social/session-detail-page';
 import { sessionFeedQueries } from './social/session-feed';
 import { logbookSessionFeedQueries } from './social/session-summaries';
 import { followedAuthorQueries } from './social/followed-authors';
@@ -161,7 +162,13 @@ import { compQueries, compMutations, compSubscriptions } from './comps';
 export const resolvers = {
   // Scalar types
   JSON: GraphQLJSON,
-  SessionDetail: { artworkScope: sessionArtworkScope, previewNames, previewGrades },
+  SessionDetail: {
+    artworkScope: sessionArtworkScope,
+    previewNames,
+    previewGrades,
+    videos: sessionDetailVideos,
+    gymName: sessionDetailGymName,
+  },
 
   // Root operation types
   Query: {
